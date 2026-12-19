@@ -1,0 +1,63 @@
+package com.goldai.analyst.analysis
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class AnalysisControlRoomEngineTest {
+    private fun report() = AnalysisReport(
+        AnalysisReport.CURRENT_CONTRACT_VERSION,
+        "control-room-test",
+        AnalysisMode.EDUCATIONAL,
+        "XAUUSD",
+        1_000L,
+        900L,
+        MarketRegime.BULLISH,
+        AnalysisScenario(AnalysisDirection.WAIT, "Educational report only", null),
+        listOf(EvidenceItem("ema", EvidencePolarity.NEUTRAL, "EMA context", "XAUUSD", "5m", 900L, "fixture", 0.5)),
+        emptyList(),
+        emptyList(),
+        0.5
+    )
+
+    private fun candle(t: Long, volume: Double? = 10.0) =
+        Candle(t, 100.0, 102.0, 98.0, 101.0, volume)
+
+    @Test fun clearWhenReportAndDatasetAreConsistent() {
+        val diagnostics = CandleDatasetDiagnosticsEngine.inspect(
+            listOf(candle(0), candle(60_000), candle(120_000))
+        )!!
+        val result = AnalysisControlRoomEngine.review(report(), diagnostics)
+        assertEquals(ControlRoomStatus.CLEAR, result.status)
+        assertTrue(result.notices.isEmpty())
+    }
+
+    @Test fun missingDatasetPassportRequiresReview() {
+        val result = AnalysisControlRoomEngine.review(report())
+        assertEquals(ControlRoomStatus.REVIEW_REQUIRED, result.status)
+        assertTrue(result.notices.any { it.contains("در دسترس نیست") })
+    }
+
+    @Test fun gapsAndMissingVolumeAreSurfacedWithoutInventingADataBlocker() {
+        val diagnostics = CandleDatasetDiagnosticsEngine.inspect(
+            listOf(candle(0), candle(60_000), candle(600_000, null))
+        )!!
+        val result = AnalysisControlRoomEngine.review(report(), diagnostics)
+        assertEquals(ControlRoomStatus.REVIEW_REQUIRED, result.status)
+        assertTrue(result.notices.any { it.contains("فاصله زمانی") })
+        assertTrue(result.notices.any { it.contains("حجم") })
+    }
+
+    @Test fun provenanceBlockerDominatesAllOtherStatuses() {
+        val invalid = report().copy(
+            supportingEvidence = listOf(
+                EvidenceItem("foreign", EvidencePolarity.NEUTRAL, "foreign evidence", "BTCUSD", "5m", 900L, "fixture", 0.5)
+            )
+        )
+        val diagnostics = CandleDatasetDiagnosticsEngine.inspect(
+            listOf(candle(0), candle(60_000), candle(120_000))
+        )!!
+        val result = AnalysisControlRoomEngine.review(invalid, diagnostics)
+        assertEquals(ControlRoomStatus.BLOCKED, result.status)
+        assertTrue(result.consistency.isBlocked)
+    }
+}
