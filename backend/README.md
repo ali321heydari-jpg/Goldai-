@@ -6,18 +6,20 @@ This folder contains a provider gateway template for simultaneous OpenAI + Gemin
 - Vendor API keys stay in server-side environment secrets, never in the APK, Android preferences, logs, or public source.
 - Both providers are queried concurrently and their independent responses are returned with provider labels.
 - The mobile app must pass closed, timestamped market candles; the gateway rejects unordered, malformed, future-dated, or undersized candle sets.
+- The gateway requires a server-side bearer token, restricts configured browser origins, caps request bodies at 256 KB, and sends the Gemini key in a request header rather than its URL.
 - The gateway does not create BUY/SELL instructions. The Android deterministic validator and consensus gate must validate provider evidence before presenting research bias.
 
 ## Required secrets and configuration
 Set these only in the chosen hosting provider's secret manager:
 - OPENAI_API_KEY
 - GEMINI_API_KEY
+- PADRA_GATEWAY_TOKEN (high-entropy private token shared only with an authenticated backend/client flow)
 - ALLOWED_ORIGIN (exact production app/web origin; configure deliberately)
 Optional model names:
 - OPENAI_MODEL (defaults to gpt-4o-mini)
 - GEMINI_MODEL (defaults to gemini-2.0-flash)
 
-Do not commit secret values. Do not deploy until authentication, rate limiting, abuse protection, privacy notice, provider retention review, and a real origin policy are configured. The starter worker currently demonstrates the provider transport boundary; it is not production-ready authentication.
+Do not commit secret values. Do not deploy until authentication is integrated with a proper user/session system, rate limiting, abuse protection, privacy notice, provider retention review, monitoring, and a real origin policy are configured. The current bearer-token check is a minimal gateway gate, not production-grade user authentication or rate limiting. Do not ship a shared gateway token inside a public APK.
 
 ## Request contract
 POST /v1/analyze with JSON:
