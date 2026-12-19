@@ -305,3 +305,16 @@ Next: verify CI for the latest HEAD, then implement the real authenticated uploa
 - Zero-cost constraint: continue with Kotlin/JVM unit tests, free CI, and architecture/code work. Do not add paid cloud resources, paid datasets, paid APIs, or heavy model runtime dependencies without explicit approval. Actual vendor inference requires user-managed credentials and may incur charges.
 
 Next: check runs #97–#100 and fix any failures; then implement a provider-neutral gateway/backend contract without embedding secrets in Android, improve deterministic market-structure analysis with fixture-based tests, and resume the selected original PADRA logo/media-picker UI work.
+
+
+## 2026-12-20 continuation — market structure and AI provider contracts
+
+- Latest previously completed CI runs #97–#101 succeeded, including the corrected media mapping and AI consensus engine/tests. This confirms those earlier commits only; newer changes below are pending CI.
+- Added `analysis/MarketStructureEngine.kt` (commit f9a43527c777d41432f8cb8951126746e193ce17): deterministic swing-high/low pivots, basic BOS detection, three-candle FVG candidates, and heuristic supply/demand origin zones. Explicitly documents that these are approximate educational observations, not institutional order blocks or volume-at-price truth.
+- Added `MarketStructureEngineTest.kt` (commit 4d7880e9a3dde8e9736ea3f6ef0a6eb27ce429c0) for insufficient input, FVG detection and zone validity.
+- Added `analysis/AiProviderContracts.kt` (commit 4e3e7f84246e449a63614bd8fdda17abb0389157): provider-neutral request/response contracts, evidence-reference validation, timestamp binding, and adapter/router interfaces for OpenAI, Gemini and PADRA local. These are contracts only; no API transport or live model is connected.
+- Added `AiProviderContractsTest.kt` (commit 950175093414535dfb86d3f5726918fd782ce3f6) for request timestamp and response evidence integrity.
+- CI runs #102 and #103 were in progress, #104 queued at last check. Do not claim these new tests pass until CI finishes.
+- User explicitly requested zero-cost-first parallel progress: prioritize fastest possible genuine OpenAI/Gemini integration, development of PADRA's own model, and completion of the deterministic analysis engine. No paid services, paid APIs, cloud server, datasets or model training spend are authorized. Do not put vendor API keys in the Android app or repository. A secure backend and user-provided credentials are prerequisites for real provider calls; until then, only contracts and local tests can be completed without cost.
+
+Next: check CI #102–#104, fix any failures; add tests and integrate MarketStructureEngine evidence into TechnicalAnalysisEngine; then build an Android-to-backend client contract and backend deployment plan. Local model path remains a provider slot only until an open model/runtime and actual device/server capacity are assessed.
