@@ -19,12 +19,15 @@ class AnalysisControlRoomEngineTest {
         0.5
     )
 
-    private fun candle(t: Long, volume: Double? = 10.0) =
-        Candle(t, 100.0, 102.0, 98.0, 101.0, volume)
+    private fun series(gapAt: Int? = null, missingVolumeAt: Int? = null): List<Candle> =
+        (0 until 60).map { index ->
+            val timestamp = index.toLong() * 60_000L + if (gapAt != null && index >= gapAt) 600_000L else 0L
+            Candle(timestamp, 100.0, 102.0, 98.0, 101.0, if (index == missingVolumeAt) null else 10.0)
+        }
 
     @Test fun clearWhenReportAndDatasetAreConsistent() {
         val diagnostics = CandleDatasetDiagnosticsEngine.inspect(
-            listOf(candle(0), candle(60_000), candle(120_000))
+            series()
         )!!
         val result = AnalysisControlRoomEngine.review(report(), diagnostics)
         assertEquals(ControlRoomStatus.CLEAR, result.status)
@@ -39,7 +42,7 @@ class AnalysisControlRoomEngineTest {
 
     @Test fun gapsAndMissingVolumeAreSurfacedWithoutInventingADataBlocker() {
         val diagnostics = CandleDatasetDiagnosticsEngine.inspect(
-            listOf(candle(0), candle(60_000), candle(600_000, null))
+            series(gapAt = 30, missingVolumeAt = 40)
         )!!
         val result = AnalysisControlRoomEngine.review(report(), diagnostics)
         assertEquals(ControlRoomStatus.REVIEW_REQUIRED, result.status)
