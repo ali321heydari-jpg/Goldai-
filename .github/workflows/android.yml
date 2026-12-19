@@ -4,8 +4,9 @@ on:
   push:
     branches: [ main ]
     paths:
-      - '**.kt'
-      - '**.kts'
+      - '**/*.kt'
+      - '**/*.kts'
+      - '*.kts'
       - 'app/src/**'
       - '.github/workflows/android.yml'
 permissions:
