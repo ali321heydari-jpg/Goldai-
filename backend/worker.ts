@@ -16,11 +16,12 @@ type AnalysisInput = {
   note?: string;
 };
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-  });
+const json = (body: unknown, status = 200, extraHeaders?: Headers) => {
+  const headers = new Headers(extraHeaders);
+  headers.set("content-type", "application/json; charset=utf-8");
+  headers.set("cache-control", "no-store");
+  return new Response(JSON.stringify(body), { status, headers });
+};
 
 function validInput(x: any): x is AnalysisInput {
   if (!x || !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR"].includes(x.instrument)) return false;
@@ -109,15 +110,15 @@ export default {
     const headers = cors(origin, env.ALLOWED_ORIGIN || "");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
-    if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok", providersConfigured: Boolean(env.OPENAI_API_KEY && env.GEMINI_API_KEY) });
-    if (url.pathname !== "/v1/analyze" || request.method !== "POST") return json({ error: "not_found" }, 404);
-    if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
-    if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503);
+    if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok", providersConfigured: Boolean(env.OPENAI_API_KEY && env.GEMINI_API_KEY) }, 200, headers);
+    if (url.pathname !== "/v1/analyze" || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
+    if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
+    if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503, headers);
     const declaredLength = Number(request.headers.get("content-length") || "0");
-    if (declaredLength > 256_000) return json({ error: "payload_too_large" }, 413);
+    if (declaredLength > 256_000) return json({ error: "payload_too_large" }, 413, headers);
     let input: unknown;
-    try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
-    if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422);
+    try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+    if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
     const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
     const providers = results.map((r) => r.status === "fulfilled"
       ? r.value
@@ -126,6 +127,6 @@ export default {
       requestAsOfMillis: input.asOfMillis,
       providers,
       note: "Provider opinions are independent research inputs. A deterministic validator must verify evidence and timestamps before any consensus or trading scenario is shown.",
-    });
+    }, 200, headers);
   },
 };
