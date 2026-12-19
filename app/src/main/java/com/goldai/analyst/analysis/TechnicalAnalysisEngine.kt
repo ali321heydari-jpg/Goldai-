@@ -63,8 +63,8 @@ object TechnicalAnalysisEngine {
             val trendText = when (regime) {
                 MarketRegime.BULLISH -> "قیمت بالاتر از EMA20 و EMA20 بالاتر از EMA50 است."
                 MarketRegime.BEARISH -> "قیمت پایین‌تر از EMA20 و EMA20 پایین‌تر از EMA50 است."
-                else -> "چیدمان قیمت و میانگین‌ها روند هم‌جهت و روشنی نشان نمی‌دهد."
                 MarketRegime.UNKNOWN -> "وضعیت روند نامشخص است."
+                else -> "چیدمان قیمت و میانگین‌ها روند هم‌جهت و روشنی نشان نمی‌دهد."
             }
             val trend = EvidenceItem(
                 "trend-ema20-ema50", trendPolarity, trendText, instrument,
