@@ -154,4 +154,48 @@ class TechnicalAnalysisEngineTest {
         assertFalse(report.supportingEvidence.any { it.id.startsWith("market-structure-") })
     }
 
+
+    @Test fun zoneLifecycleIsIntegratedAndUsesOnlyPostFormationClosedCandles() {
+        val candles = listOf(
+            Candle(60_000L, 10.0, 11.0, 9.0, 10.5, 100.0),
+            Candle(120_000L, 10.5, 13.0, 10.2, 12.8, 100.0),
+            Candle(180_000L, 12.8, 14.0, 11.5, 13.5, 100.0),
+            Candle(240_000L, 13.5, 14.0, 11.2, 12.0, 100.0),
+            Candle(300_000L, 11.0, 11.2, 10.0, 10.5, 100.0)
+        )
+        val quality = MarketDataQualityResult(
+            MarketDataQualityStatus.READY, candles.size, 300_000L, emptyList()
+        )
+
+        val report = TechnicalAnalysisEngine.buildReport(
+            "r10", "XAUUSD", Timeframe.M5, "test-feed", 400_000L, 110.0,
+            complete, quality, closedCandles = candles
+        )
+        val lifecycle = report.supportingEvidence.single {
+            it.id == "market-structure-zone-lifecycle"
+        }
+
+        assertTrue(report.isValid)
+        assertEquals(EvidencePolarity.NEUTRAL, lifecycle.polarity)
+        assertTrue(lifecycle.summary.contains("ابطال‌شده"))
+        assertTrue(lifecycle.summary.contains("برخوردهای تخمینی"))
+        assertEquals(300_000L, lifecycle.observedAtMillis)
+        assertEquals(AnalysisDirection.WAIT, report.scenario.direction)
+    }
+
+    @Test fun lifecycleEvidenceIsExcludedWhenClosedCandlePrefixContainsFutureData() {
+        val candles = (1..7).map { i ->
+            Candle(i * 60_000L, 10.0, 11.0, 9.0, 10.5, 100.0)
+        }
+        val quality = MarketDataQualityResult(
+            MarketDataQualityStatus.READY, candles.size, 300_000L, emptyList()
+        )
+        val report = TechnicalAnalysisEngine.buildReport(
+            "r11", "XAUUSD", Timeframe.M5, "test-feed", 500_000L, 110.0,
+            complete, quality, closedCandles = candles
+        )
+        assertTrue(report.isValid)
+        assertFalse(report.supportingEvidence.any { it.id.startsWith("market-structure-zone-") })
+    }
+
 }
