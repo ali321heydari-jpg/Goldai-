@@ -913,3 +913,25 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - CI runs #199 (parser), #200 (parser tests), #201 (test-vector correction), and #202 (Android UI integration) were in progress/queued at the time of this update. Do not claim these commits passed until the latest relevant run completes successfully.
 - Important limitation: CSV timestamps in this first version are epoch milliseconds or ISO-8601 with an explicit offset; epoch seconds are intentionally not guessed because seconds-versus-milliseconds ambiguity can shift data by decades. Multi-line quoted CSV cells are not supported. The parser is intentionally conservative.
 - Next high-value engineering step: add a dataset diagnostics/passport layer (timestamp range, median interval, gaps, volume coverage, and instrument/timeframe provenance) and only then connect imported candles to the offline analysis engine with a historical/replay mode that does not confuse old data with live data.
+
+
+## 2026-12-20 engineering update — dataset integrity passport and CSV import UI
+
+- Added `CandleDatasetDiagnosticsEngine` and immutable diagnostics output:
+  - candle count and first/last timestamps;
+  - median and largest observed interval;
+  - gap count using a robust median-interval threshold (greater than 1.5× median);
+  - volume coverage percentage;
+  - observed low/high price bounds;
+  - warnings for short history, gaps, missing volume and single-candle datasets.
+- Diagnostics rejects empty, invalid, duplicate-time and unordered input instead of attempting repairs.
+- Added deterministic tests for median interval, price range, volume coverage, large-gap detection, single-candle behavior and invalid input.
+- Integrated the diagnostics into the Android CSV-import summary. The user can now see structural file quality immediately after import. The app still explicitly does not treat the imported dataset as a live feed or silently connect it to the synthetic demo chart.
+- Commits:
+  - `3021066d44c2ca21c18cf52a8ed4327635c43f5a` diagnostics engine.
+  - `1736cf44314c5f3d3632e6b8e26c6ef33882fa5c` diagnostics tests.
+  - `21d5221bcd500a4926adb6e06beff02df4931a2e` UI diagnostics integration.
+- CI investigation: run #199 (parser-only commit) succeeded. Run #200 (parser tests at commit `bffd61c`) failed with one failure in `parsesIso8601UtcAndOptionalVolume`; the failure was at the success assertion. The ISO timestamp parser was then hardened to try canonical `Instant.parse` first and explicit-offset `OffsetDateTime.parse` second in commit `603fce8994ea9c8fcab2a514786f85084f118b63`. This is a targeted correction, not yet verified by CI at the time of this note.
+- Runs #201–207 were in progress or queued at checkpoint time. Verify the newest run after all queued commits before marking this series green.
+- Quality note: CSV file-size checks use provider-declared file size when available and the parser enforces a 25 MB character limit after reading. A future hardening step should stream-read with a hard byte cap even when a document provider omits size metadata, rather than relying only on the post-read parser limit.
+- Next: verify CI, then harden bounded stream reading and add a golden end-to-end import fixture that checks parse → diagnostics → offline analysis readiness without treating historical data as current market data.
