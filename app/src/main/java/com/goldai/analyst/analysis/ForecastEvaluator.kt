@@ -17,7 +17,9 @@ data class DirectionalForecast(
     val predictedClass: ForecastClass,
     val flatThresholdFraction: Double,
     val modelVersion: String,
-    val dataSnapshotId: String
+    val dataSnapshotId: String,
+    /** Latest market-data timestamp visible to the forecaster; must not exceed creation time. */
+    val dataAsOfMillis: Long = createdAtMillis
 ) {
     fun validationErrors(): List<String> {
         val errors = mutableListOf<String>()
@@ -29,6 +31,9 @@ data class DirectionalForecast(
             errors += "آستانه حرکت خنثی نامعتبر است."
         }
         if (modelVersion.isBlank() || dataSnapshotId.isBlank()) errors += "نسخه مدل و شناسه داده الزامی است."
+        if (dataAsOfMillis < 0L || dataAsOfMillis > createdAtMillis) {
+            errors += "زمان داده ورودی نمی‌تواند بعد از زمان تولید پیش‌بینی باشد؛ احتمال نشت اطلاعات آینده وجود دارد."
+        }
         return errors
     }
 }
