@@ -2,27 +2,33 @@ package com.goldai.analyst.analysis
 
 /**
  * Deterministic candle-by-candle replay harness.
- *
- * A signal is observed only after candle i has closed and is filled at candle i+1 open.
- * If stop and target are both touched inside one candle, stop is assumed first (conservative).
- * Costs are expressed in price units per unit traded, per side; callers must convert venue fees
- * and spread into the instrument's price units before running a replay.
+ * Signals are evaluated after a closed candle; entry is attempted at the next candle open.
+ * Stops win ambiguous same-candle stop/target touches. Gap-through exits fill at the opening
+ * price (plus adverse slippage), not at the stale stop/target level.
  */
 enum class ReplaySide { LONG, SHORT }
 
 data class ReplayPlan(
     val side: ReplaySide,
     val stopLoss: Double,
-    val takeProfit: Double
+    val takeProfit: Double,
+    val entryZoneLow: Double? = null,
+    val entryZoneHigh: Double? = null
 ) {
-    fun isValid(): Boolean =
-        stopLoss.isFinite() && takeProfit.isFinite() &&
+    fun isValid(): Boolean {
+        val levelsValid = stopLoss.isFinite() && takeProfit.isFinite() &&
             stopLoss > 0.0 && takeProfit > 0.0 &&
             if (side == ReplaySide.LONG) stopLoss < takeProfit else stopLoss > takeProfit
+        val hasZone = entryZoneLow != null || entryZoneHigh != null
+        return levelsValid && (!hasZone ||
+            (entryZoneLow != null && entryZoneHigh != null &&
+                entryZoneLow.isFinite() && entryZoneHigh.isFinite() &&
+                entryZoneLow > 0.0 && entryZoneHigh >= entryZoneLow))
+    }
 }
 
 fun interface ReplaySignalProvider {
-    /** Called once for each fully closed candle. Return null when there is no setup. */
+    /** Receives only candles available at the close of the signal candle. */
     fun signalAfterClose(historyThroughSignalCandle: List<Candle>): ReplayPlan?
 }
 
@@ -67,18 +73,14 @@ data class ReplayMetrics(
 )
 
 enum class ReplayStatus { COMPLETE, INVALID_INPUT, INSUFFICIENT_DATA }
-
 data class ReplayResult(val status: ReplayStatus, val metrics: ReplayMetrics?)
 
 object HistoricalReplayEngine {
-    fun run(
-        candles: List<Candle>,
-        config: ReplayConfig,
-        signalProvider: ReplaySignalProvider
-    ): ReplayResult {
+    fun run(candles: List<Candle>, config: ReplayConfig, signalProvider: ReplaySignalProvider): ReplayResult {
         fun invalid(status: ReplayStatus, warning: String) = ReplayResult(
             status,
-            ReplayMetrics(0, 0, 0, null, 0.0, config.initialEquity, 0.0, null, null, emptyList(), listOf(warning))
+            ReplayMetrics(0, 0, 0, null, 0.0, config.initialEquity.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                0.0, null, null, emptyList(), listOf(warning))
         )
         if (!config.isValid()) return invalid(ReplayStatus.INVALID_INPUT, "تنظیمات سرمایه، حجم یا هزینه‌ها معتبر نیست.")
         if (candles.size < 3) return invalid(ReplayStatus.INSUFFICIENT_DATA, "برای بازپخش حداقل سه کندل لازم است.")
@@ -98,30 +100,38 @@ object HistoricalReplayEngine {
             } catch (_: Exception) {
                 return invalid(ReplayStatus.INVALID_INPUT, "ارائه‌دهنده سیگنال هنگام بازپخش خطا داد.")
             }
-            if (plan == null) {
-                index++
-                continue
-            }
-            if (!plan.isValid()) return invalid(ReplayStatus.INVALID_INPUT, "سطوح حد ضرر یا هدف سیگنال معتبر نیستند.")
+            if (plan == null) { index++; continue }
+            if (!plan.isValid()) return invalid(ReplayStatus.INVALID_INPUT, "سطوح حد ضرر، هدف یا محدوده ورود معتبر نیستند.")
 
             val entryCandle = candles[index + 1]
-            val adverse = config.slippagePerUnitPerSide
-            val entry = if (plan.side == ReplaySide.LONG) entryCandle.open + adverse
-                else entryCandle.open - adverse
-            val stopAlreadyCrossed = if (plan.side == ReplaySide.LONG) entry <= plan.stopLoss
-                else entry >= plan.stopLoss
-            val targetAlreadyCrossed = if (plan.side == ReplaySide.LONG) entry >= plan.takeProfit
-                else entry <= plan.takeProfit
-            if (stopAlreadyCrossed || targetAlreadyCrossed) {
-                index++
-                continue
-            }
+            val rawEntry = entryCandle.open
+            if (plan.entryZoneLow != null &&
+                (rawEntry < plan.entryZoneLow || rawEntry > plan.entryZoneHigh!!)
+            ) { index++; continue }
+
+            val slip = config.slippagePerUnitPerSide
+            val entry = if (plan.side == ReplaySide.LONG) rawEntry + slip else rawEntry - slip
+            val stopAlreadyCrossed = if (plan.side == ReplaySide.LONG) entry <= plan.stopLoss else entry >= plan.stopLoss
+            val targetAlreadyCrossed = if (plan.side == ReplaySide.LONG) entry >= plan.takeProfit else entry <= plan.takeProfit
+            if (stopAlreadyCrossed || targetAlreadyCrossed) { index++; continue }
 
             var exitIndex = index + 1
             var rawExit = entryCandle.close
             var reason = "پایان داده"
             while (exitIndex < candles.size) {
                 val bar = candles[exitIndex]
+                val gapStop = if (plan.side == ReplaySide.LONG) bar.open <= plan.stopLoss else bar.open >= plan.stopLoss
+                val gapTarget = if (plan.side == ReplaySide.LONG) bar.open >= plan.takeProfit else bar.open <= plan.takeProfit
+                if (gapStop) {
+                    rawExit = bar.open
+                    reason = "شکاف نامطلوب از حد ضرر؛ خروج با قیمت بازشدن"
+                    break
+                }
+                if (gapTarget) {
+                    rawExit = bar.open
+                    reason = "شکاف مطلوب از حد هدف؛ خروج با قیمت بازشدن"
+                    break
+                }
                 val stopHit = if (plan.side == ReplaySide.LONG) bar.low <= plan.stopLoss else bar.high >= plan.stopLoss
                 val targetHit = if (plan.side == ReplaySide.LONG) bar.high >= plan.takeProfit else bar.low <= plan.takeProfit
                 if (stopHit) {
@@ -129,28 +139,21 @@ object HistoricalReplayEngine {
                     reason = if (targetHit) "حد ضرر و هدف در یک کندل؛ فرض محافظه‌کارانه حد ضرر" else "حد ضرر"
                     break
                 }
-                if (targetHit) {
-                    rawExit = plan.takeProfit
-                    reason = "حد سود"
-                    break
-                }
+                if (targetHit) { rawExit = plan.takeProfit; reason = "حد سود"; break }
                 exitIndex++
             }
             if (exitIndex >= candles.size) {
                 exitIndex = candles.lastIndex
                 rawExit = candles.last().close
             }
-            val exit = if (plan.side == ReplaySide.LONG) rawExit - adverse else rawExit + adverse
+            val exit = if (plan.side == ReplaySide.LONG) rawExit - slip else rawExit + slip
             val direction = if (plan.side == ReplaySide.LONG) 1.0 else -1.0
             val gross = (exit - entry) * direction * config.quantity
-            val costs = 2.0 * (config.feePerUnitPerSide + config.slippagePerUnitPerSide) * config.quantity
+            // Slippage is already reflected in fill prices; only explicit fees belong here.
+            val costs = 2.0 * config.feePerUnitPerSide * config.quantity
             val net = gross - costs
-            val trade = ReplayTrade(
-                signalCandle.timestampMillis, entryCandle.timestampMillis,
-                candles[exitIndex].timestampMillis, plan.side, entry, exit,
-                gross, costs, net, reason
-            )
-            trades += trade
+            trades += ReplayTrade(signalCandle.timestampMillis, entryCandle.timestampMillis,
+                candles[exitIndex].timestampMillis, plan.side, entry, exit, gross, costs, net, reason)
             equity += net
             peakEquity = maxOf(peakEquity, equity)
             if (peakEquity > 0.0) maxDrawdown = maxOf(maxDrawdown, (peakEquity - equity) / peakEquity)
@@ -164,25 +167,17 @@ object HistoricalReplayEngine {
         val net = trades.sumOf { it.netPnl }
         val warnings = listOf(
             "بازپخش آموزشی است؛ نتیجه به کیفیت و پوشش داده تاریخی وابسته است.",
-            "سیگنال پس از بسته‌شدن کندل و ورود در بازشدن کندل بعدی شبیه‌سازی می‌شود.",
-            "اگر حد ضرر و هدف در یک کندل لمس شوند، حد ضرر مقدم فرض می‌شود.",
-            "هزینه‌ها فقط مطابق مقادیر ورودی اعمال شده‌اند؛ مالیات، funding، محدودیت نقدشوندگی و شکاف قیمت باید جداگانه مدل شوند.",
-            "این موتور از سیگنال آینده استفاده نمی‌کند، اما اعتبار راهبرد به آزمون خارج از نمونه و داده واقعی نیاز دارد."
+            "سیگنال پس از بسته‌شدن کندل و ورود در بازشدن کندل بعدی شبیه‌سازی می‌شود؛ محدوده ورود نیز کنترل می‌شود.",
+            "در برخورد هم‌زمان حد ضرر و هدف، حد ضرر مقدم است؛ شکاف قیمت با قیمت بازشدن مدل می‌شود.",
+            "لغزش فقط در قیمت اجرا اعمال شده و دوباره به هزینه‌ها اضافه نمی‌شود؛ کارمزد فقط از هزینه‌ها کسر می‌شود.",
+            "مالیات، نقدشوندگی، funding، partial fills و محدودیت صف سفارش هنوز مدل نشده‌اند.",
+            "افت سرمایه بر اساس معاملات بسته‌شده است، نه افت درون‌معامله‌ای؛ ارزیابی خارج از نمونه همچنان ضروری است."
         )
-        return ReplayResult(
-            ReplayStatus.COMPLETE,
-            ReplayMetrics(
-                trades.size, wins, losses,
-                if (trades.isEmpty()) null else wins.toDouble() / trades.size,
-                net, equity, maxDrawdown,
-                if (trades.isEmpty()) null else net / trades.size,
-                when {
-                    grossLosses > 0.0 -> grossWins / grossLosses
-                    grossWins > 0.0 -> Double.POSITIVE_INFINITY
-                    else -> null
-                },
-                trades, warnings
-            )
-        )
+        return ReplayResult(ReplayStatus.COMPLETE, ReplayMetrics(
+            trades.size, wins, losses, if (trades.isEmpty()) null else wins.toDouble() / trades.size,
+            net, equity, maxDrawdown, if (trades.isEmpty()) null else net / trades.size,
+            when { grossLosses > 0.0 -> grossWins / grossLosses; grossWins > 0.0 -> Double.POSITIVE_INFINITY; else -> null },
+            trades, warnings
+        ))
     }
 }
