@@ -9,6 +9,7 @@ import com.goldai.analyst.media.MediaKind
 import com.goldai.analyst.market.Timeframe
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,6 +43,31 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.max
+
+/**
+ * Decode chart previews at a bounded resolution. Decoding the original full-size
+ * gallery image can allocate hundreds of MB and crash low-memory phones.
+ */
+private fun decodePreviewBitmap(context: Context, uri: Uri, maxDimension: Int = 1600): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, bounds)
+    } ?: return null
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || maxDimension <= 0) return null
+
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > maxDimension ||
+        bounds.outHeight / sampleSize > maxDimension) {
+        sampleSize *= 2
+    }
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    return context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    }
+}
 
 private val demoCloses = listOf(2320.0,2324.0,2318.0,2327.0,2331.0,2328.0,2336.0,2332.0,2340.0,2344.0,2339.0,2347.0,2351.0,2348.0,2355.0,2352.0,2360.0,2357.0,2364.0,2368.0,2362.0,2370.0,2374.0,2371.0,2378.0,2375.0,2382.0,2386.0,2380.0,2389.0)
 private val demoCandles = demoCloses.mapIndexed { index, close ->
@@ -101,7 +127,7 @@ class MainActivity : ComponentActivity() {
                 uris.forEach { uri ->
                     try {
                         when (selectedMediaTypes[uri]) {
-                        "تصویر" -> context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.let(images::add)
+                        "تصویر" -> decodePreviewBitmap(context, uri)?.let(images::add)
                         "ویدئو" -> if (frames.size < 48) {
                             val retriever = MediaMetadataRetriever()
                             try {
