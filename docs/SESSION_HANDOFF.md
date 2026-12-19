@@ -424,3 +424,9 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 - Bearer token is a basic service gate, not user authentication or rate limiting.
 - Provider outputs still require the Android consensus validator; no automated entry/SL/TP is generated.
 - No live market feed, screenshot vision upload, or trained PADRA model is connected.
+
+
+### CI test-fix note
+- The first gateway provenance-test commit exposed a syntax error in the test file (an extra closing block). The failure was confirmed from the GitHub Actions job log, not assumed.
+- Commits 6cc0f458bd6e300f43f2183fa1b3e47ea31b5ca2 and 130b4190ac0875025a83f3c9e9a50dd1aa4eedd8 corrected the test block closure and removed the redundant final close.
+- Run 127 (50539672703) is the verification run for the corrected tests; do not treat it as passed until the job finishes successfully.
