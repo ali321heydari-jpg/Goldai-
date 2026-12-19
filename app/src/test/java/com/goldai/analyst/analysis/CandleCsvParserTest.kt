@@ -30,7 +30,7 @@ class CandleCsvParserTest {
     }
 
     @Test fun supportsQuotedFieldsAndUtf8Bom() {
-        val result = CandleCsvParser.parse("\uFEFFtimestamp,open,high,low,close,volume\n1000,10,12,9,11,5")
+        val result = CandleCsvParser.parse("\uFEFF\"timestamp\",\"open\",\"high\",\"low\",\"close\",\"volume\"\n1000,10,12,9,11,5")
         assertTrue(result.errors.toString(), result.isSuccess)
     }
 
@@ -71,6 +71,6 @@ class CandleCsvParserTest {
     }
 
     private object InstantMillis {
-        const val value = 1_797_806_400_000L
+        const val value = 1_797_760_800_000L
     }
 }
