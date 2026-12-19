@@ -715,3 +715,37 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Added live-data and UI acceptance tests for stale feeds, reconnect, timestamp skew, duplicates, gaps, provisional candles, market sessions and contract metadata.
 - Roadmap update commit: `574e6bdb98accc01a2f21f8a9a8bc2ec57f403fc`.
 - Reminder: roadmap entries are planned, not implemented. Maintain zero-cost/offline-first approach; no paid services or provider calls without approval. Continue checking latest CI after the prior test fix before claiming validation.
+
+
+## 29. Zone taxonomy, strategy library and first lifecycle implementation (2026-12-20)
+
+### User-approved scope
+- User approved adding all newly proposed PADRA ideas and asked to continue implementation autonomously.
+- Added roadmap sections 52-55 covering expanded zone taxonomy, strategy families/governance, initial zone lifecycle implementation boundary, and additional ideas such as session/auction maps, multi-resolution zones, pattern grammar, rule-interaction audits, synthetic/adversarial tests and data lineage.
+- Roadmap commit: `08265b60246ff47d4eb758a894a26f1c1293a1b9`.
+
+### CI failure diagnosed and corrected in source
+- Main HEAD before this work was `5f5e63f9172e8711d6655a2a78a91b34ca450b68`.
+- Workflow run #176, ID `50550832261`, failed at `testDebugUnitTest`: 103 tests completed, one failed. Backend validation and Kotlin production/test compilation succeeded; APK assembly was skipped.
+- Exact failing test: `AdvancedIndicatorEngineTest.anchoredVwapUsesOnlyCandlesAtOrAfterExplicitAnchor`, line 34.
+- Root cause: test expected typical price using open instead of low, while the implementation correctly uses (high + low + close) / 3. Corrected only the expected-value fixture to use low.
+- Fix commit: `d8807742c87be367c35a2c729bcc5fc9c891a496`.
+- No passing CI run has yet been observed after this fix; do not claim tests pass.
+
+### New implementation
+- Added `ZoneLifecycleEngine.kt` with FRESH / TESTED / INVALIDATED states, OHLC overlap touch counting, first/last touch timestamps, close-based invalidation by zone polarity, and exclusion of formation/earlier candles.
+- Added `ZoneLifecycleEngineTest.kt` for formation-candle exclusion, repeated touches, bullish/bearish invalidation and invalid-input handling.
+- Source commit: `897d5c3f4f2534b5c58c01e1d33f3959cce3ca1c`.
+- Test commit / current observed main HEAD at time of this note: `f3d412b86ec53bd321d3d9a4033c9b6c0b8750ed`.
+- Roadmap update followed as noted above.
+- Important limitation: lifecycle engine is currently standalone, not integrated into analysis reports or chart UI. Touches are OHLC approximations; actual intrabar sequence and resting liquidity are unknown.
+- GitHub Actions query for push runs associated with `f3d412b86ec53bd321d3d9a4033c9b6c0b8750ed` returned no runs. Recheck repository Actions; do not infer CI success from source commits.
+
+### Next exact engineering actions
+1. Confirm all commits are present on main and inspect latest CI.
+2. Run/trigger the existing Android workflow through an authorized mechanism if available; otherwise make a minimal meaningful source/test push and inspect its run.
+3. Validate the ADX Wilder calculation against a published numeric reference vector; current boundedness-only test is insufficient.
+4. Add report-integration tests proving zone lifecycle consumes only validated closed candles and reports freshness/touches/invalidation without look-ahead.
+5. Define versioned strategy contracts and no-trade/abstention semantics before implementing individual strategy rules.
+6. Continue zero-cost/offline-first; no paid feeds, model APIs, hosting, provider calls, deployment or auto-execution without explicit approval.
+7. Update this handoff after the next meaningful implementation session.
