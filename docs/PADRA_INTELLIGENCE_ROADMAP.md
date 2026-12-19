@@ -248,3 +248,31 @@ It classifies a supplied zone as FRESH, TESTED or INVALIDATED, counts later OHLC
 - **Personal research notebook:** let the user annotate charts and attach a hypothesis to a zone/strategy, then test it blind against later bars.
 - **Data lineage explorer:** trace each report field back to source quotes, candle rows, calculation version and assumptions.
 - **Cross-platform golden vectors:** ensure Android, web and any future PADRA-owned analysis implementation produce identical outputs from identical normalized inputs.
+
+
+## 56. Zero-known-critical-defect release gate and Android direct-install delivery (approved 2026-12-20)
+
+### Quality policy
+- Do not promise mathematically impossible "zero bugs"; target zero open release-blocking/high-severity defects and no known unresolved defects without an explicit documented risk acceptance.
+- A release candidate is blocked until unit, integration, regression, static/lint, security/dependency, data-integrity, accessibility, UI, install/upgrade and device compatibility checks pass.
+- CI must build the exact commit intended for release; artifact SHA-256, versionCode/versionName, applicationId, signing certificate fingerprint and build provenance must be recorded.
+- Test both clean install and upgrade over the previous signed version, app launch after install, permissions, offline/error states, data migration, backup/restore expectations and uninstall behavior.
+- Keep a release checklist and known-limitations register. A passing test suite is evidence, not proof of no defects.
+
+### Direct APK delivery requirements
+- The final user-facing Android link must point directly to a standalone `.apk` asset, not a ZIP containing the APK and not a repository folder/artifact browser page.
+- Preferred delivery: attach the APK as a standalone asset to a versioned GitHub Release and provide the direct asset URL. The asset must have `.apk` MIME/type and be verified downloadable from a mobile browser.
+- On Android, the direct URL should lead to download and then the system package installer when the user opens the downloaded APK. Android/browser security may still require the user to permit installation from that browser/source; do not claim silent one-tap installation or bypass platform security.
+- Provide a concise fallback install guide only if the device/browser cannot launch the package installer automatically.
+- Never point to an APK inside a ZIP or ask the user to browse the Downloads folder as the normal flow.
+
+### Signing and update continuity
+- A release APK must be signed with a stable release key so future updates install over the existing app. Never publish a release-signed APK with a throwaway CI/debug key.
+- Keep keystore and passwords outside Git; use protected CI secrets only after the owner has securely provisioned them. If a signing key has not been provisioned, the build may be tested as debug but must not be presented as the final updatable release.
+- Verify signature identity and versionCode monotonicity before publishing updates. Document key backup/recovery; losing the key can prevent in-place updates.
+
+### Current repository findings (2026-12-20)
+- `app/build.gradle.kts` currently sets `applicationId = "com.goldai.analyst.test"`, `versionCode = 2`, and `versionName = "0.1.1-test"`. These are test identity/version values and must be reviewed before first public release; do not change package identity casually after distribution.
+- Existing `.github/workflows/android.yml` builds `assembleDebug` and uploads the APK using GitHub Actions artifact storage. Such artifacts are commonly packaged for download and do not satisfy the requested direct standalone APK release link.
+- No production release signing configuration or owner-provisioned signing secret was verified during this inspection.
+- No public release asset has been created. Do not send an installation link until a standalone APK release asset exists and has been tested from Android.
