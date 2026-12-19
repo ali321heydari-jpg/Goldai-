@@ -461,3 +461,25 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 3. Add a concrete Android media upload client only after auth/session design is secure; maintain explicit user consent before sending screenshots.
 4. Continue live market-data feed and chart UI work; current chart still uses demo/synthetic values.
 5. Keep no-cost rule: no provider credentials, paid requests, hosting or deployment without explicit approval.
+
+
+## 19. Iranian 18k fair-value calculation foundation (2026-12-20)
+
+### Implemented
+- Added `IranianGoldFairValueEngine.kt` with the documented raw-metal formula:
+  `(XAUUSD / 31.1034768 grams per troy ounce) × IRR per USD × 0.750`.
+- The result is explicitly an indicative raw-metal reference, not a local executable price. It excludes local premium, taxes, fees, spreads, workmanship, and venue-specific quote conventions.
+- Calculates the local 18k quote premium/discount against the derived reference.
+- Enforces canonical instrument/unit combinations, valid quote values, freshness thresholds, and maximum timestamp skew across the three inputs. Invalid or stale inputs abstain with a typed reason.
+- Added five unit tests covering formula/premium arithmetic, unit mismatch, stale input, timestamp skew, and invalid configuration.
+
+### Commits
+- `3c317f45f928587f91ea885194199d1c02c56649` — add fair-value engine.
+- `a222b539bb0c8e8c89b0db7d604c22710453fd6a` — add fair-value tests.
+- `9fdeb614134cb2d826bf409685a40d6f149a6181` — remove unused import.
+
+### Not yet complete
+- No market-data providers are connected; this engine cannot produce live fair value until validated XAU/USD, USD/IRR, and local 18k quotes are supplied.
+- The calculation is not yet surfaced in the Android UI and has not yet been verified by the next CI run.
+- The formula does not calculate the melted-gold quote (mazaneh); its unit/purity convention must be explicitly specified and validated before implementation.
+- No provider credentials, paid data, hosting, or deployment were enabled.
