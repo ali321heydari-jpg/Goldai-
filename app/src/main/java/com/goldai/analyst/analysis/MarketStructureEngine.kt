@@ -44,11 +44,14 @@ object MarketStructureEngine {
             val current = candles[i]
             val left = candles.subList(i - pivotStrength, i)
             val right = candles.subList(i + 1, i + pivotStrength + 1)
+            // A pivot is only knowable after the right-side confirmation candles close.
+            // Use that confirmation timestamp as its lifecycle start to avoid look-ahead.
+            val confirmedAtMillis = candles[i + pivotStrength].timestampMillis
             if (left.all { current.high > it.high } && right.all { current.high >= it.high }) {
-                highs += PriceZone(current.high, current.high, ZoneKind.RESISTANCE, current.timestampMillis, "pivot-high")
+                highs += PriceZone(current.high, current.high, ZoneKind.RESISTANCE, confirmedAtMillis, "pivot-high-confirmed")
             }
             if (left.all { current.low < it.low } && right.all { current.low <= it.low }) {
-                lows += PriceZone(current.low, current.low, ZoneKind.SUPPORT, current.timestampMillis, "pivot-low")
+                lows += PriceZone(current.low, current.low, ZoneKind.SUPPORT, confirmedAtMillis, "pivot-low-confirmed")
             }
         }
 
@@ -81,10 +84,10 @@ object MarketStructureEngine {
             val displacement = current.close - current.open
             if (displacement > 0.0 && previous.close < previous.open &&
                 displacement >= range * 1.5
-            ) zones += PriceZone(previous.low, previous.high, ZoneKind.DEMAND, previous.timestampMillis, "opposite-candle-displacement-heuristic")
+            ) zones += PriceZone(previous.low, previous.high, ZoneKind.DEMAND, current.timestampMillis, "opposite-candle-displacement-heuristic")
             if (displacement < 0.0 && previous.close > previous.open &&
                 -displacement >= range * 1.5
-            ) zones += PriceZone(previous.low, previous.high, ZoneKind.SUPPLY, previous.timestampMillis, "opposite-candle-displacement-heuristic")
+            ) zones += PriceZone(previous.low, previous.high, ZoneKind.SUPPLY, current.timestampMillis, "opposite-candle-displacement-heuristic")
         }
 
         return MarketStructureSnapshot(
