@@ -958,3 +958,7 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Follow-up roadmap commit: `bb03e1e` adds section 57 specifying the independent contradiction/provenance review layer and severity semantics.
 - CI checkpoint after the latest code/docs commits: #209–212 were still in progress and #213 (roadmap documentation) was queued. No success claim is made for those runs yet.
 - Important integration boundary: the checker is implemented and unit-tested in source, but it is not yet connected to the report-generation/UI path. Next step is to verify the report lifecycle and then surface BLOCKER/WARNING/INFO states in UI without turning them into trade instructions.
+
+- Added `AnalysisControlRoomEngine.kt` and unit tests. It aggregates independent report-consistency review with candle dataset diagnostics into CLEAR / REVIEW_REQUIRED / BLOCKED. Missing passport, gaps and partial volume coverage require review; provenance/contract blockers dominate and block the report.
+- Test fixture correction: control-room clear-path tests use 60 candles to avoid the dataset engine's intentional short-history warning.
+- New CI for control-room source/tests and roadmap is pending at the current checkpoint; verify before claiming pass.
