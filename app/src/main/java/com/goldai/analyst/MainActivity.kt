@@ -250,9 +250,11 @@ class MainActivity : ComponentActivity() {
                                 instrumentLabel = market,
                                 timeframe = when (timeframe) {
                                     "۱ دقیقه" -> Timeframe.M1
+                                    "۱۰ دقیقه" -> Timeframe.M10
                                     "۱۵ دقیقه" -> Timeframe.M15
                                     "۳۰ دقیقه" -> Timeframe.M30
                                     "۱ ساعت" -> Timeframe.H1
+                                    "۲ ساعت" -> Timeframe.H2
                                     else -> Timeframe.M5
                                 },
                                 userNote = analysisNote.takeIf { it.isNotBlank() }
@@ -279,7 +281,7 @@ class MainActivity : ComponentActivity() {
             if(tab=="نمودار") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it},label={Text(it,fontSize=10.sp)}) } }
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it},label={Text(it,fontSize=10.sp)}) } }
                     PriceChart(demoCloses)
                     Text("تایم‌فریم انتخابی: $timeframe • داده ساختگی آموزشی",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
