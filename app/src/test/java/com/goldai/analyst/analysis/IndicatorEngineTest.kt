@@ -10,7 +10,7 @@ class IndicatorEngineTest {
                 timestampMillis = index * 60_000L,
                 open = close,
                 high = close + 1.0,
-                low = close - 1.0,
+                low = maxOf(close - 1.0, 0.01),
                 close = close
             )
         }
