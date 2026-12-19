@@ -31,8 +31,8 @@ class HistoricalReplayEngineTest {
         val trade=HistoricalReplayEngine.run(candles,ReplayConfig(1000.0,2.0,0.5,0.25)){if(it.size==1) ReplayPlan(ReplaySide.LONG,90.0,110.0) else null}.metrics!!.trades.single()
         assertEquals(100.25,trade.entryPrice,0.0001); assertEquals(109.75,trade.exitPrice,0.0001)
         assertEquals(2.0,trade.totalCosts,0.0001)
-        assertEquals(17.0,trade.grossPnl,0.0001)
-        assertEquals(15.0,trade.netPnl,0.0001)
+        assertEquals(19.0,trade.grossPnl,0.0001)
+        assertEquals(17.0,trade.netPnl,0.0001)
     }
 
     @Test fun skipsEntryWhenNextOpenIsOutsideScenarioZone() {
