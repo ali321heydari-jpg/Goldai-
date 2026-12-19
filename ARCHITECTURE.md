@@ -81,3 +81,38 @@ The product separates **UI locale** from **market configuration**. A user's disp
 - Translation keys are stable identifiers, not embedded prose. Pluralization and locale-aware formatting belong to the presentation layer.
 
 This separation is a release requirement for the future multi-country product and for consistent output between the app and the companion chart indicator.
+
+
+## Future global platform architecture
+
+The long-term product is a modular platform, not a monolithic Android app. The following bounded services are planned; implement them only when their phase is reached.
+
+- **Identity & Access service:** verified email, unique username, password hashing, MFA/passkeys, access/refresh sessions, device registry, concurrent sessions, session revocation, account recovery, RBAC, and server-side authorization.
+- **Entitlement & Billing service:** subscription plans, invoices, payment intents, provider webhooks, receipts, refunds, renewals, cancellations, tax/currency metadata, and entitlement state. Payment adapters are provider-specific; entitlements are authoritative on the server.
+- **Market Data service:** provider adapters, normalized instruments, venue metadata, OHLCV, ticks, order books where licensed, freshness, source provenance, and feed-health monitoring.
+- **Chart service:** provider-independent chart model and rendering API, drawing objects, indicators, replay, annotations, and shared versioned indicator definitions.
+- **Analysis & Model Evaluation service:** deterministic feature pipeline, AI interpretation gateway, model registry, immutable predictions, outcome attribution, calibration, backtest jobs, experiment tracking, release approvals, staged rollout, and rollback.
+- **Backtest & Strategy service:** point-in-time datasets, event-driven simulation, execution-cost models, strategy definitions, replay, reproducibility manifests, and isolated paper-trading execution.
+- **Broker/Exchange services (separate regulated domain):** order management, matching/execution, balances, ledger, custody, deposits/withdrawals, conversion, reconciliation, surveillance, KYC/AML, and jurisdiction policy. Never merge these privileges into the analysis service.
+- **Copy & Social service:** opt-in trader profiles, strategy publication, follower consent, paper-copy simulation, performance verification, fee/high-water-mark ledger, risk controls, pause/revoke, and dispute workflows.
+- **Referral service:** attribution, code issuance, eligibility, subscription credits, caps, fraud controls, reversals, and immutable reward ledger.
+- **Learning & Community service:** multilingual course content, progress, educator profiles, moderation, community charts, reporting, and anti-manipulation controls.
+- **Audit, Notifications & Support services:** security/audit events, user notifications, operational status, support cases, and privacy-aware telemetry.
+
+### Concurrent sessions and account security
+A subscription belongs to a verified account, not a handset. Multiple active sessions across Android, tablet, and web are supported by policy. Use short-lived access tokens, rotating refresh tokens, server-side session records, revocation, device visibility, optional MFA/passkeys, rate limiting, and suspicious-login controls. Do not use a single shared device token or trust local entitlement state.
+
+### AI improvement governance
+Separate inference from research. Production models are immutable versioned releases. The research pipeline evaluates predictions against later outcomes and can propose candidates, but only signed, reviewed, reproducible releases pass deployment gates. Keep a complete lineage from raw data snapshot to feature version, model/prompt version, prediction, outcome, and evaluation. Use shadow/canary deployment and automatic rollback on regression. Prevent training/test contamination and look-ahead leakage.
+
+### Broker/exchange security boundary
+The future exchange/broker must use separate services, credentials, permissions, ledgers, and operational controls. Analysis services receive no trading permission by default. Custody and signing keys require hardened key-management infrastructure and independent security review. Regulatory obligations must be assessed separately for every jurisdiction before launch.
+
+### Copy-trading fee accounting
+Use an auditable fee ledger and define profit sharing on realized net gains only, with a high-water mark and explicit treatment of losses, fees, funding, withdrawals, and strategy changes. User consent and revocation must be recorded. Never allow a trader to debit a follower outside the agreed authorization scope.
+
+### Payment and referral accounting
+Payment provider events are verified server-side and idempotent. Entitlements derive from reconciled ledger entries, not client callbacks. Crypto payments must bind the exact asset, chain, address, amount, expiry, and confirmation policy. Referral rewards are separate ledger entries with caps, eligibility, fraud reversals, and tax/accounting metadata.
+
+### Data isolation and privacy
+Use explicit data classifications and retention policies for identity, KYC, financial, trading, media, community, and analytics data. Apply least privilege, encryption, key rotation, audit trails, deletion/export workflows, and region-specific data residency where required. Do not send sensitive identity or financial data to AI providers unless necessary, consented, and contractually protected.

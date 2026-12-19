@@ -121,3 +121,55 @@ Build a trustworthy, Persian-first gold-market research and education platform, 
 - A separate companion chart indicator is planned for concise chart-native markers/alerts. The app provides the detailed explanation and learning context. Both must share versioned analysis definitions through a documented contract and pass synchronization/data/timeframe tests before parity is claimed.
 - A comprehensive multilingual learning centre is planned for a later phase, from beginner to advanced, linked to concepts in analysis reports. It is not a current priority.
 - Analytical quality outranks signal frequency. Use reproducible and out-of-sample validation, independent fixtures, calibration, false-positive reporting, realistic simulated costs, immutable analysis history, and abstention when data/evidence is inadequate. No flawless-signal claims.
+
+
+## Strategic expansion — global multi-product ecosystem (2026-12-19)
+
+These are approved product directions for architecture and roadmap planning, not claims that the features exist today.
+
+### Phase 0 — Foundations (current)
+- Finish stable Android prototype, correct approved brand artwork, media-contract validation, per-asset timeframe selection, and reliable CI.
+- Keep provider credentials and future account/payment secrets off-device and out of the public repository.
+- Stabilize versioned domain contracts and define backend API boundaries before adding complex UI.
+
+### Phase 1 — Global account and multi-device foundation
+- Build backend identity, verified email, unique username, secure password storage, account recovery, optional MFA/passkeys, session/device registry, and revoke-session controls.
+- Support concurrent sessions across phone, tablet, and web under configurable security policy.
+- Introduce server-side subscription entitlements and role-based access; no client-only premium checks.
+
+### Phase 2 — Market data and first-party charting
+- Validate Iranian and international market feeds, normalized instruments, venue/timezone/unit metadata, and real historical OHLCV.
+- Build provider-independent charting, drawing tools, indicators, and reliable chart data APIs.
+- Keep broker/exchange execution out of this phase.
+
+### Phase 3 — Analysis, replay, and rigorous backtesting
+- Complete evidence-based analysis and historical replay/backtesting.
+- Add point-in-time data, fees/spread/slippage/funding, anti-look-ahead controls, walk-forward and out-of-sample evaluation, reproducibility, and benchmark comparisons.
+- Launch AI evaluation loop: immutable prediction log, outcome scoring, calibration, error diagnosis, candidate experiments, human-reviewed release gates, canary, rollback.
+- Demo/paper only until independently validated and legally reviewed.
+
+### Phase 4 — Learning academy and global research room
+- Add multilingual beginner-to-advanced education, contextual lessons, moderated research rooms, shared charts, educator tools, reporting, and anti-scam/manipulation safeguards.
+
+### Phase 5 — Subscription and global payment
+- Add plans, billing portal, renewals, cancellation, receipts, refunds, tax and currency handling.
+- Integrate compliant local and international bank/card providers per jurisdiction.
+- Evaluate BTC and USDT subscription payment only after chain-specific custody/settlement security, AML/sanctions, tax, refunds, and legal reviews.
+- Add referral codes and subscription credits with proposed 5 percentage-point discount per qualifying referral, capped at 50%, subject to abuse controls and commercial validation.
+
+### Phase 6 — Copy-trading marketplace
+- Start with opt-in trader profiles, verified performance, strategy publication, and paper-copy simulation.
+- Only after regulatory and operational approval consider real-money copy execution.
+- Proposed 10% profit share must be defined on realized net gains, with high-water mark, fee/funding treatment, consent, risk caps, pause/revoke, and auditable statements.
+
+### Phase 7 — Regulated broker/exchange expansion
+- Treat brokerage, crypto exchange, conversion, custody, deposits/withdrawals, and commission-based execution as separate regulated businesses and services.
+- Complete licensing, KYC/AML, sanctions, custody, cybersecurity, market surveillance, financial controls, consumer protection, and jurisdiction-specific legal review before any customer funds or orders are accepted.
+- Start with market data and paper trading; do not imply exchange/broker capabilities until actually licensed, integrated, tested, and operational.
+
+### Product design recommendations
+- Offer one unified account and consistent cross-device workspace, with separate permission scopes for analysis, community, billing, and any future trading/exchange service.
+- Add a personal "research desk": watchlists, multi-chart layouts, alerts, notes, strategy versions, replay bookmarks, and an auditable journal.
+- Create a transparent "AI performance centre" showing sample size, methodology, out-of-sample results, calibration, drawdown, regime breakdown, model version, and known limitations.
+- Give users granular privacy controls for profile visibility, copy-trading consent, community activity, and data retention.
+- Use modular add-ons and staged launch gates rather than bundling unproven financial services into the first release.

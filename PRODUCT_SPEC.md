@@ -74,3 +74,64 @@
 - The indicator and app must share versioned analysis definitions and compatible data/time semantics through a documented contract. Validate feed differences, symbol mapping, timeframe alignment, candle-close behavior, latency, alerts, and platform constraints before claiming parity. No order execution.
 - Plan a substantial multilingual learning centre from beginner to advanced, connected contextually to concepts shown in analysis reports. It is a later priority; do not divert current effort from reliable data and analysis.
 - Quality is pursued through reproducible tests, independent reference fixtures, held-out and walk-forward evaluation, calibration, false-positive tracking, realistic simulated costs, and conservative abstention. Never promise flawless predictions or hide failures.
+
+
+## International platform, accounts, markets, and financial services (strategic scope)
+
+### Identity, authentication, and concurrent sessions
+- Each person has one Padra account with a unique verified email, unique username, and securely hashed password; support secure password reset, email verification, optional MFA/passkeys, session revocation, and account recovery.
+- One paid entitlement is associated with the account, not a single device. The product should support concurrent signed-in sessions on phone, tablet, and laptop/web, subject to a configurable fair-use device/session policy.
+- Show a session/device list (device label, platform, last activity, approximate sign-in time); allow the account owner to revoke individual sessions and sign out everywhere.
+- Enforce entitlements and subscription expiry server-side. Never trust a client-side "premium" flag. Keep authentication, authorization, billing, and session management separate from the Android UI.
+- Plan for account privacy, data export/deletion, consent, audit logs, abuse detection, and secure handling of credentials. Never store plaintext passwords or API/payment secrets in the app or public repository.
+
+### International charting, broker, and exchange architecture
+- Design the chart/data layer to accept multiple independent venues and providers: Iranian markets and international markets, spot/CFD/reference feeds, equities/FX/commodities, and crypto venues where legally and technically supported.
+- Canonical instrument identifiers, quote/base currency, venue, market session, precision, lot/contract rules, timezone, and trading calendar must be explicit. Never silently merge prices from incompatible venues or instrument types.
+- Build a first-party charting workspace that can later support exchange/broker integrations without coupling chart rendering to a single provider.
+- A future Padra brokerage/exchange business is a distinct regulated product, not just another chart connector. Before offering custody, deposits, withdrawals, fiat/crypto conversion, or buy/sell execution, complete jurisdiction-by-jurisdiction licensing, AML/KYC, sanctions screening, custody/key management, market surveillance, consumer protection, capital, audit, and operational-resilience assessments.
+- Separate market-data access, charting, paper trading, broker execution, exchange matching, custody, and settlement into independent services and permission scopes. Default analysis and chart features must not have order-placement privileges.
+- Model transaction fees, spreads, funding, withdrawal/network fees, and maker/taker rules transparently. Commission revenue must never be confused with investment performance.
+
+### Backtesting, replay, and continuous model evaluation
+- Provide a TradingView-like historical replay and strategy backtesting workspace, initially demo/paper only.
+- Backtests must use point-in-time data where available and explicitly model fees, spread, slippage, latency, funding, liquidity/market impact, corporate actions where relevant, and missing data.
+- Guard against look-ahead bias, data leakage, survivorship bias, overfitting, cherry-picked windows, and unrealistic fills. Support train/validation/test separation, walk-forward tests, multiple market regimes, benchmark strategies, and reproducible configuration.
+- Persist every strategy, model, prompt, feature set, data snapshot/version, parameter set, and result so a historical result can be reproduced.
+- The AI may continuously evaluate its forecasts and strategies against later market outcomes, identify systematic errors, propose candidate changes, and run offline experiments. It must not silently rewrite or deploy its own production strategy.
+- Improvement loop: collect outcomes → score forecasts and calibration → diagnose failure modes → propose versioned candidate → run independent and out-of-sample tests → compare against baseline → human approval/release gate → staged rollout → monitor → rollback if degraded.
+- Track more than win rate: expectancy, profit factor, drawdown, tail loss, calibration, precision/recall, false positives, false negatives, turnover, capacity, latency, and performance by regime/instrument/timeframe. Publish limitations and sample sizes.
+- A model must abstain when evidence or data quality is inadequate. No guaranteed-profit claims or "self-improving" marketing without measurable evidence.
+
+### Copy trading and trader-following marketplace
+- Plan a consent-based strategy/trader directory. A trader must explicitly opt in, choose which performance and identity details are public, define eligible followers, and accept a clear revenue-sharing agreement.
+- Support read-only strategy following and paper-copy simulation first. Real-money copy execution, if ever launched, requires a separately approved regulated execution path and explicit follower consent.
+- The proposed 10% share of follower profits is a configurable commercial concept, not a fixed promise. Define "net profit" precisely (fees, funding, losses, high-water mark, crystallization period, refunds, and withdrawal treatment) and ensure the fee cannot be charged on gross or unrealized gains.
+- Show verified track record, account age, risk, maximum drawdown, leverage, exposure, sample size, strategy changes, and conflicts. Never rank traders solely by return or imply past performance predicts future outcomes.
+- Provide pause/stop/unfollow, risk caps, loss limits, notifications, dispute handling, and full activity/fee statements. A follower must retain control and be able to revoke consent.
+
+### Referral, rewards, and subscription discounts
+- Referral codes may grant the referred user a subscription discount and a referrer reward, but the reward base and duration must be explicit and auditable.
+- The proposed discount is 5 percentage points per qualifying referral, capped at 50% of subscription price. Treat this as a product hypothesis to validate, not an unconditional promise.
+- Avoid paying rewards from a percentage of trading losses or encouraging excessive trading. Prefer transparent subscription-credit rewards or a legally reviewed share of net subscription revenue.
+- Add fraud controls: self-referral prevention, duplicate-account detection, refund/chargeback reversal, abuse limits, clear attribution windows, and tax/accounting records.
+- Referral balances, earned credits, expiry, and redemption must be visible to the user.
+
+### Global subscription and payment rails
+- Design a provider-neutral billing and entitlement service supporting local bank/card gateways and internationally available payment providers, subject to country and platform rules.
+- Plan multi-currency pricing (for example IRR, USD, GBP, EUR) with clear taxes, FX conversion timestamp, renewal amount, billing period, cancellation, refunds, and receipts.
+- Consider BTC and USDT subscription settlement only after legal, sanctions, tax, payment-provider, wallet security, chain/network, confirmation, refund, and accounting reviews in each target jurisdiction. Do not treat "Tether" as one universal network; display and validate the exact supported chain and asset.
+- Never ask users to send funds to an unverified wallet address. Reconcile payment events server-side, use idempotent webhooks, and grant entitlements only after verified settlement.
+- Mobile and web billing must comply with applicable app-store billing policies and local laws. Keep billing provider adapters replaceable.
+
+### Learning centre and global trading room
+- Build a multilingual learning academy from beginner to advanced: market basics, technical/fundamental analysis, crypto, risk, backtesting, market microstructure, portfolio concepts, and responsible use of AI.
+- Add a moderated international trading/research room with educational discussion, shared charts, watchlists, scheduled sessions, and expert-led content. Clearly distinguish education, commentary, and regulated financial advice.
+- Include user reporting, moderation, anti-scam controls, verified educator credentials where claimed, and protection against pump-and-dump/manipulation.
+- Do not let community popularity override evidence quality or create artificial urgency.
+
+### Platform security, trust, and operations
+- Plan tenant/account isolation, role-based access, least privilege, encryption in transit/at rest, secure secret management, key rotation, backups, disaster recovery, incident response, vulnerability management, penetration testing, and independent security audits.
+- Separate production, staging, research, and backtest datasets/environments. Restrict staff access and log sensitive administrative actions.
+- Define service-level objectives for data freshness, chart availability, authentication, billing reconciliation, and incident communication.
+- Provide transparent privacy, retention, deletion, terms, risk disclosures, fee schedules, and support channels for each launch jurisdiction.
