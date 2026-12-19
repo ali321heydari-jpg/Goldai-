@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var videoFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var mediaStatus by remember { mutableStateOf("هنوز رسانه‌ای پردازش نشده است.") }
+    var requestStatus by remember { mutableStateOf("برای آماده‌سازی درخواست، عکس یا ویدئو و توضیحات را اضافه کن.") }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "تصویر" } }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "ویدئو" } }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) selectedAudio = uri }
@@ -132,6 +133,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Text("این نسخه تصویر را می‌خواند و از ویدئو فریم استخراج می‌کند؛ تفسیر هوشمند رسانه و تبدیل فایل صوتی به متن هنوز متصل نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+                Divider()
+                Text("خلاصه درخواست تحلیل",fontWeight=FontWeight.SemiBold)
+                Text("بازار: " + market + " • تایم‌فریم: " + timeframe,fontSize=12.sp)
+                Text("توضیحات: " + if (analysisNote.isBlank()) "ثبت نشده" else analysisNote,fontSize=12.sp)
+                Text("فایل صوتی: " + if (selectedAudio == null) "ندارد" else "انتخاب شده؛ هنوز تبدیل به متن نشده",fontSize=12.sp)
+                Button(onClick={
+                    requestStatus = if (selectedMedia == null) "برای ساخت درخواست، ابتدا عکس یا ویدئو انتخاب کن."
+                    else "ورودی‌ها آماده‌اند؛ ارسال به موتور هوش مصنوعی هنوز به سرویس تحلیل متصل نیاز دارد."
+                },modifier=Modifier.fillMaxWidth()) { Text("بررسی آمادگی درخواست تحلیل") }
+                Text(requestStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
+
 
             } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
