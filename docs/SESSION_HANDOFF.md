@@ -954,3 +954,7 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 2. Integrate checker into the analysis report/UI only after confirming the app's report production path; display blockers as "analysis withheld" and warnings as "review required", never as trade instructions.
 3. Add deterministic tests for report-to-UI status mapping and keep dataset provenance (symbol/timeframe/source) explicit user-supplied metadata; never infer it from OHLC values.
 4. Continue offline-first and no-cost. No provider/API spend, live feed, hosting, deployment, or automated execution without explicit approval.
+
+- Follow-up roadmap commit: `bb03e1e` adds section 57 specifying the independent contradiction/provenance review layer and severity semantics.
+- CI checkpoint after the latest code/docs commits: #209–212 were still in progress and #213 (roadmap documentation) was queued. No success claim is made for those runs yet.
+- Important integration boundary: the checker is implemented and unit-tested in source, but it is not yet connected to the report-generation/UI path. Next step is to verify the report lifecycle and then surface BLOCKER/WARNING/INFO states in UI without turning them into trade instructions.
