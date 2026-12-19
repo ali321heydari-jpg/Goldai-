@@ -889,3 +889,27 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - The two latest changes were committed sequentially. Their CI runs must be checked before claiming these new changes pass.
 - Current UI remains a clearly labeled demo shell. Media is previewed and request metadata validated locally; no AI media request is sent. The chart is synthetic and not a market feed. The timeframe selector is request metadata only, not a resampling engine.
 - Next: verify CI for commits `0b767cf` and `3702193`; then prioritize a real local CSV candle-import and validation path, so the existing offline analysis engine can receive user-supplied historical data without paid providers or network access. Keep the import format explicit and reject malformed, unordered, duplicate-time, or incomplete OHLCV rows rather than silently repairing them.
+
+
+## 2026-12-20 engineering update — first local historical-data import path
+
+- Latest CI check before this work: runs #196, #197 and #198 all completed successfully, including unit tests, backend validation and debug APK assembly.
+- Added `CandleCsvParser` as a dependency-free strict parser for local historical OHLCV files:
+  - comma or semicolon delimiter;
+  - UTF-8 BOM handling and quoted CSV cells;
+  - standard English headers plus common aliases;
+  - Unix epoch milliseconds or ISO-8601 timestamps with explicit timezone;
+  - optional volume column; decimal separator remains dot;
+  - rejects invalid OHLCV, negative values, non-finite numbers, missing required columns, malformed quotes, duplicate/out-of-order timestamps, empty datasets and oversized input;
+  - all-or-nothing behavior: if any data row is invalid, no partial candle list is returned; input is never silently sorted, repaired or dropped.
+  - 25 MB text and configurable row-count safety limits.
+- Added parser regression tests for standard/alias headers, UTC timestamps, optional volume, semicolon delimiter, BOM/quoted headers, ordering, OHLC validity, malformed rows, invalid values and limits.
+- Commits:
+  - `ccf7e67e6ce44b9d56a77fd7c5b03659ad6aa4e6` parser.
+  - `bffd61c4e888e330a5e57e8cdf41cdbe145e4d52` parser tests.
+  - `1a3b9e72deaffdf23c3d85b3b2f0da4a4e0a409c` corrected ISO timestamp test vector and covered quoted headers.
+  - `d8c9f030be73b2e6bf2597599a48b1f5613c207d` Android local CSV picker and validation status.
+- Android UI now lets the user choose a local CSV file, validates it off the main thread, and reports accepted candle count and latest timestamp. It explicitly states that validated data is not yet connected to the displayed chart or analysis engine. It also warns that candle closure, timeframe/instrument identity and historical continuity require separate verification.
+- CI runs #199 (parser), #200 (parser tests), #201 (test-vector correction), and #202 (Android UI integration) were in progress/queued at the time of this update. Do not claim these commits passed until the latest relevant run completes successfully.
+- Important limitation: CSV timestamps in this first version are epoch milliseconds or ISO-8601 with an explicit offset; epoch seconds are intentionally not guessed because seconds-versus-milliseconds ambiguity can shift data by decades. Multi-line quoted CSV cells are not supported. The parser is intentionally conservative.
+- Next high-value engineering step: add a dataset diagnostics/passport layer (timestamp range, median interval, gaps, volume coverage, and instrument/timeframe provenance) and only then connect imported candles to the offline analysis engine with a historical/replay mode that does not confuse old data with live data.
