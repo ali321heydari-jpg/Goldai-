@@ -14,6 +14,7 @@ enum class Instrument(val displayName: String) {
 enum class Timeframe(val durationMillis: Long, val displayName: String) {
     M1(60_000L, "1m"),
     M5(5 * 60_000L, "5m"),
+    M10(10 * 60_000L, "10m"),
     M15(15 * 60_000L, "15m"),
     M30(30 * 60_000L, "30m"),
     H1(60 * 60_000L, "1h"),
