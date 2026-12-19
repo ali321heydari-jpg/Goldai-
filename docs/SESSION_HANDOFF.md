@@ -2,10 +2,10 @@
 
 > **Purpose:** This is the durable handoff record for continuing work if the ChatGPT conversation is lost or a new chat is opened. Read this file first, then inspect the live GitHub repository and latest CI before changing code. Update this file at the end of every meaningful work session.
 >
-> Last verified: 2026-12-19 20:01 UTC
+> Last verified: 2026-12-19 20:22 UTC
 > Repository: https://github.com/ali321heydari-jpg/Goldai-
-> Main branch HEAD: `d3e03132bb89cda17b1b52154090a607e6f8a1ea` (`d3e0313`)
-> Latest observed CI: run #84, ID `50533882313`, for commit `896816f`; **in progress at last check**. The later image-decoder correction is included in HEAD `d3e0313` and needs a fresh CI run.
+> Main branch HEAD before this handoff update: `d71d229d1aa171ec7c769acf080237910c582b21` (`d71d229`)
+> Latest observed CI before this handoff update: run #92, ID `50535238772`, queued for the chart-timeframe update. Runs #90 and #91 were in progress at the same check.
 
 ## 0. Instructions for the next assistant/session
 
@@ -252,3 +252,26 @@ Implement the missing media-analysis transport/provider seam and its tests witho
 - At the latest check it was still in progress at Gradle setup; unit tests, APK assembly and artifact upload had not yet run. No APK artifact is available for this commit yet.
 - Run URL: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50534669398
 - The dashboard now displays the existing vector lion emblem, but the exact approved full-resolution PADRA logo artwork is still not embedded. Treat this as a partial brand integration, not completion of the original raster-logo request.
+
+
+## 14. Chart timeframe coverage update (2026-12-19)
+
+### Implemented
+- Added the missing canonical 10-minute interval (`Timeframe.M10`, 600,000 ms) to the market domain contract.
+- Expanded the chart timeframe selector to the requested set: 1m, 5m, 10m, 15m, 30m, 1h and 2h.
+- Corrected media-analysis request mapping so selecting 10m or 2h records the corresponding domain timeframe instead of silently falling back to 5m.
+- Added unit assertions for the 10m and 2h durations.
+
+### Commits
+- `d0b7f32ac8f3b438b6b974f6bba1f59af8245da9` — Add ten-minute market timeframe.
+- `d488f45c95c08df2afc9d1660c03c5879ed8bb42` — Test ten-minute and two-hour timeframe durations.
+- `d71d229d1aa171ec7c769acf080237910c582b21` — Expose complete requested chart timeframes.
+
+### Verification status
+- CI runs #90 (ID `50535231503`) and #91 (ID `50535234284`) were in progress; run #92 (ID `50535238772`) was queued for the latest code commit when checked.
+- The previous dashboard/logo code had successful CI in run #89 (ID `50534714601`), but that success does not validate these timeframe changes.
+- No real market feed or AI provider was added by this change. The chart remains explicitly Demo-only.
+
+### Next exact action
+- Verify the latest CI run after this handoff update.
+- Continue the core media-analysis transport/backend boundary without embedding credentials or inventing a model response. Provider selection remains an external decision; the Android app must call a PADRA-controlled backend rather than a vendor API directly.
