@@ -346,3 +346,33 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 3. Continue deterministic analysis quality: candle finality, market-data freshness, multi-timeframe alignment, and backtest/forward-test evaluation harness.
 4. Evaluate local model feasibility against Android device memory/CPU constraints before selecting or downloading any model weights.
 5. For OpenAI/Gemini, prepare a backend-only gateway specification and integration test stubs. Real calls remain blocked on secure backend deployment, provider credentials and cost authorization; do not put keys in the app or public repository.
+
+
+## 16. Parallel implementation — device voice and provider gateway (2026-12-20)
+
+### Device voice added to Android UI
+- Added runtime RECORD_AUDIO permission declaration and a microphone action using Android's installed speech-recognition activity with Persian locale fa-IR.
+- Recognized speech is appended to the analysis note field; user can review/edit it before preparing a media request.
+- Added device TextToSpeech read-aloud action for the recognized text. Availability and Persian voice quality depend on speech services/voice data installed on the user's phone; this is not a continuous live voice assistant.
+- Updated UI wording to distinguish device voice controls from the still-unconnected AI media interpretation and audio-file transcription.
+
+### OpenAI + Gemini gateway template
+- Added backend/worker.ts: a server-side Cloudflare Worker-style gateway that calls OpenAI and Gemini concurrently, validates market input shape/order/timestamps, and returns separate provider assessments.
+- Added backend/README.md with request contract, secret handling, deployment/security requirements, and zero-cost rule.
+- This is code only, not a deployed service. Provider credentials, secure hosting, authentication/rate limiting, privacy review, and explicit cost/deployment authorization remain required before live calls.
+- No provider keys are present in Android or source control. The worker does not make trading decisions; deterministic evidence validation and consensus remain mandatory.
+
+### Commits
+- 5f5236955d0505cbba67bf90f495594dadf7a04a — add Android speech input and TTS controls.
+- ab981d13ff8ee5fe3c0b28540f3f59f63943e452 — declare microphone permission.
+- 920ff8ed665d0f8aead24b2235ec9955049514ed — add parallel OpenAI/Gemini gateway template.
+- 5d26399203883f5c79898af1fc0706ec9f023a0b — document gateway security and deployment.
+- 42bf0c02bead8fb1b079dc4ffd8db5334a4bceba — clarify UI voice/media status.
+
+### Current blockers / next steps
+1. Verify Android compile/test after voice changes; inspect CI run 110–114.
+2. Add gateway-specific TypeScript tests and authentication/rate limiting before any deployment.
+3. Connect the Android client only after a real gateway URL and secure authentication are provisioned; never ship provider secrets in APK.
+4. Add chart screenshot payload transport and model vision calls only after explicit user consent, size limits, retention/privacy controls, and backend validation.
+5. Add historical labeled dataset/evaluation workflow before claiming a trained PADRA model or signal accuracy.
+6. Live market data, macro fair value (XAUUSD + FX), sourced news, and multi-timeframe alignment remain unconnected.
