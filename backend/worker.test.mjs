@@ -91,4 +91,38 @@ test("queries both providers and keeps Gemini key out of URL", async (t) => {
   assert.equal(gemini.headers.get("x-goog-api-key"), "gemini-test-secret");
   const payload = await response.json();
   assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"]);
+test("rejects impossible RSI input before provider calls", async () => {
+  const input = makeInput();
+  input.indicators = { rsi14: 140 };
+  const response = await worker.fetch(
+    request(JSON.stringify(input), { authorization: "Bearer gateway-test-token" }),
+    env,
+  );
+  assert.equal(response.status, 422);
+});
+
+test("rejects provider evidence that cites a candle absent from the request", async (t) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const assessment = {
+      bias: "BULLISH", confidence: 0.9,
+      evidence: [{ id: "fake", summary: "fabricated timestamp", candleTimeMillis: 999999 }],
+      contradictions: [], invalidations: [], missingData: [],
+    };
+    if (String(url).includes("api.openai.com")) {
+      return Response.json({ choices: [{ message: { content: JSON.stringify(assessment) } }] });
+    }
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(assessment) }] } }] });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }),
+    env,
+  );
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.providers.filter((p) => p.provider === "FAILED").length, 2);
+  assert.equal(payload.providers.every((p) => p.error.includes("evidence")), true);
+});
+
 });
