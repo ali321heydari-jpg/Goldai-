@@ -483,3 +483,30 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 - The calculation is not yet surfaced in the Android UI and has not yet been verified by the next CI run.
 - The formula does not calculate the melted-gold quote (mazaneh); its unit/purity convention must be explicitly specified and validated before implementation.
 - No provider credentials, paid data, hosting, or deployment were enabled.
+
+
+## 20. Independent offline technical engine (2026-12-20)
+
+### User requirement
+The app's core technical analysis must continue to work without internet and without OpenAI/Gemini. External models are optional assistants, never a runtime dependency for core chart calculations.
+
+### Implemented in source (not yet UI-integrated)
+- Added `app/src/main/java/com/goldai/analyst/analysis/OfflineTechnicalAnalysisEngine.kt`.
+- The local engine consumes locally stored **closed** OHLCV candles only and has no network/API/model dependency.
+- It computes EMA20, EMA50, RSI14 and ATR14 via the existing deterministic `IndicatorEngine`; computes swing/BOS/FVG and approximate supply/demand observations via `MarketStructureEngine`.
+- Produces a bounded directional context (bullish/bearish/neutral) from explicit rule scoring, plus evidence, approximate nearest swing support/resistance, data timestamp and warnings.
+- It rejects invalid/out-of-order/future data, fewer than 50 candles, and stale cache data. Default offline cache freshness limit is 15 minutes; this is a conservative default, not a universal market rule.
+- The result is not an executable signal, order, entry, stop-loss or take-profit. It does not include fresh news, live XAU/USD, USD/IRR or quotes published after the last local cache update.
+- Added `OfflineTechnicalAnalysisEngineTest.kt` covering local computation, insufficient history, stale cache, invalid candle and future timestamp cases.
+
+### Commits
+- `727f922ab0af08612a14b0bc36d0e2c15b6e3def` — add offline engine.
+- `bf2dbe5d07c6fcdb0742489a03f914d714f2cb10` — add offline engine tests.
+
+### Important remaining work
+1. Wire local candle persistence and the offline engine into the Android analysis flow and show data age/offline mode clearly.
+2. Ensure network failure automatically selects cached local candles; never wait for an AI provider to calculate indicators or market structure.
+3. Add a visible offline/online source-status panel and explicit "insufficient/stale data" state.
+4. Verify tests and APK build on a CI run whose commit includes both engine and tests.
+5. The existing `TechnicalAnalysisEngine` still deliberately returns WAIT-only educational reports; the new offline engine is separate and not yet the UI's default analysis path. Do not claim the app is fully offline-ready until integration and UI tests pass.
+6. No API credentials, paid data, hosting, model requests or deployment without explicit user approval.
