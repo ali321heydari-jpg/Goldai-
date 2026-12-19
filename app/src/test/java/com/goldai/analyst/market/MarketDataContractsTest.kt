@@ -53,6 +53,8 @@ class MarketDataContractsTest {
 
     @Test fun timeframeDurationsAreConsistent() {
         assertEquals(300_000L, Timeframe.M5.durationMillis)
+        assertEquals(600_000L, Timeframe.M10.durationMillis)
+        assertEquals(7_200_000L, Timeframe.H2.durationMillis)
         assertEquals(86_400_000L, Timeframe.D1.durationMillis)
     }
 }
