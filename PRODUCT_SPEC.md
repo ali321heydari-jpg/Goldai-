@@ -62,7 +62,8 @@
 
 ## Current implementation status (2026-12-19)
 - Implemented: Persian RTL Compose shell, demo dashboard, demo indicator calculations, timeframe selection, gallery image/video selection, app display name Padra Gold AI Analyst.
-- Not yet implemented: live data connection, real OHLC chart, news ingestion, fair-value engine, automated structure detection, AI media interpretation, voice, web client, and final lion/crown launcher artwork integration.
+- Implemented since initial shell: provider-independent media analysis request/result contracts, media metadata validation, timestamped frame provenance, and unit tests. The launcher icon resource is currently a temporary vector approximation, not the approved original crest artwork.
+- Not yet implemented: live data connection, real OHLC chart, news ingestion, fair-value engine, automated structure detection, AI media interpretation/backend connection, voice, and web client.
 - Any screen still using demo data must remain explicitly labelled Demo.
 
 
