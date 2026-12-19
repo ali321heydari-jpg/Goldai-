@@ -843,3 +843,15 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
   - `fb3cb0fdabd826ede9816ffc19e20dfcacd756e2` add report integration tests.
 - CI for commits above: run #186 and #187 were in progress and run #188 was queued at the time of this checkpoint. Do not mark this integration verified until run #188 completes successfully.
 - Next: inspect run #188; if it fails, fix the exact cause and rerun. Then add independent numerical reference tests for Wilder ADX and anchored VWAP edge cases, and inspect the Android app's actual user-facing flow before expanding engine scope.
+
+
+## 2026-12-20 engineering update — ADX boundary correction
+
+- Independent review found an off-by-one history requirement in `AdvancedIndicatorEngine.adxWilder`: the first valid Wilder ADX can be produced from exactly `2 * period` candles, but the implementation required `2 * period + 1`.
+- Corrected the minimum history check and the Persian insufficient-history warning.
+- Updated the boundary test to require 27 candles to return null and 28 candles to produce a value for period 14.
+- Added deterministic directional reference vectors: monotonically rising and falling directional movement must yield ADX 100; a flat series must yield ADX 0. These test the numerical behavior independently of the implementation's own output.
+- Commits:
+  - `5d4bf0217e8d131cca9b917bcd5317c9e208ba84` fix ADX minimum history boundary.
+  - `ac24fab85fc200b1228968a432d1546185470586` add ADX reference-vector tests.
+- CI runs #186–190 were still queued/in progress at checkpoint time; run #190 corresponds to the latest code commit. Verify the latest run before claiming success.
