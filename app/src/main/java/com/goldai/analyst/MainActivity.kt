@@ -2,6 +2,7 @@ package com.goldai.analyst
 
 import com.goldai.analyst.analysis.Candle
 import com.goldai.analyst.analysis.IndicatorEngine
+import com.goldai.analyst.analysis.CandleCsvParser
 import com.goldai.analyst.media.FrameTimestamp
 import com.goldai.analyst.media.MediaAsset
 import com.goldai.analyst.media.MediaAnalysisRequest
@@ -113,6 +114,46 @@ class MainActivity : ComponentActivity() {
     var videoFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var mediaStatus by remember { mutableStateOf("هنوز رسانه‌ای پردازش نشده است.") }
     var requestStatus by remember { mutableStateOf("برای آماده‌سازی درخواست، عکس یا ویدئو و توضیحات را اضافه کن.") }
+    var csvStatus by remember { mutableStateOf("هنوز فایل کندل تاریخی وارد نشده است.") }
+    var importedCandleCount by remember { mutableIntStateOf(0) }
+    var importedLatestAt by remember { mutableStateOf<Long?>(null) }
+    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            csvStatus = "در حال خواندن و اعتبارسنجی CSV…"
+            scope.launch {
+                val parsed = withContext(Dispatchers.IO) {
+                    try {
+                        var declaredSize = -1L
+                        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) declaredSize = cursor.getLong(sizeIndex)
+                            }
+                        }
+                        if (declaredSize > 25_000_000L) {
+                            null
+                        } else {
+                            val csv = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            csv?.let { CandleCsvParser.parse(it) }
+                        }
+                    } catch (_: Exception) { null }
+                }
+                if (parsed == null) {
+                    importedCandleCount = 0
+                    importedLatestAt = null
+                    csvStatus = "خواندن فایل ناموفق بود یا حجم آن بیش از حد مجاز است."
+                } else if (parsed.isSuccess) {
+                    importedCandleCount = parsed.candles.size
+                    importedLatestAt = parsed.candles.last().timestampMillis
+                    csvStatus = "اعتبارسنجی موفق: ${parsed.candles.size} کندل مرتب و معتبر خوانده شد. این داده هنوز به نمودار یا موتور تحلیل متصل نشده است."
+                } else {
+                    importedCandleCount = 0
+                    importedLatestAt = null
+                    csvStatus = "فایل رد شد: " + parsed.errors.take(3).joinToString(" ")
+                }
+            }
+        }
+    }
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             val chosen = uris.take(12)
@@ -333,6 +374,17 @@ class MainActivity : ComponentActivity() {
                 Text("وضعیت منبع: Demo • بدون اتصال زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
             } } }
             if(tab=="نمودار") {
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("ورود تاریخچهٔ کندل از CSV",fontWeight=FontWeight.Bold)
+                    Text("فایل محلی با ستون‌های timestamp, open, high, low, close و volume اختیاری. زمان باید میلی‌ثانیهٔ Unix یا ISO-8601 دارای منطقهٔ زمانی باشد؛ جداکننده کاما یا سمی‌کالن.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    OutlinedButton(onClick={csvPicker.launch(arrayOf("text/*","application/*"))},modifier=Modifier.fillMaxWidth()) { Text("انتخاب فایل CSV") }
+                    Text(csvStatus,fontSize=12.sp,color=MaterialTheme.colorScheme.primary)
+                    if(importedCandleCount>0) {
+                        MetricRow("تعداد کندل معتبر",importedCandleCount.toString())
+                        MetricRow("آخرین زمان فایل",importedLatestAt?.toString() ?: "—")
+                        Text("ورود موفق فقط صحت ساختاری فایل را تأیید می‌کند؛ بسته بودن کندل‌ها، پیوستگی تاریخچه و هم‌خوانی نماد/تایم‌فریم باید جداگانه بررسی شوند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    }
+                } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it},label={Text(it,fontSize=10.sp)}) } }
