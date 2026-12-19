@@ -35,3 +35,15 @@ The mobile client must not upload private chart screenshots/audio unless the use
 
 ## Zero-cost rule
 No hosting or provider call is active until the user explicitly authorizes a deployment/provider budget and supplies credentials through a secure secret manager. Free tiers can change and are not assumed.
+
+
+## Screenshot vision route (implemented, not deployed)
+
+POST `/v1/analyze-image` accepts a JSON image payload:
+- `imageBase64`: base64 image bytes, maximum decoded size 2 MiB
+- `mimeType`: image/jpeg, image/png or image/webp; the gateway verifies the file signature
+- optional `instrument`, `timeframe`, and `note`
+
+The gateway sends the image to OpenAI vision and Gemini multimodal APIs concurrently, then validates a bounded descriptive JSON schema. The result is a visual interpretation only (trend impression, visible text, observations, possible levels and uncertainty); it is not a verified quote, not a candle-data feed, and not an entry/exit signal. Provider output remains untrusted.
+
+The route has the same bearer-token and origin checks as the candle route and a separate 2.9 MB encoded request cap. It does not log image bytes. This endpoint is source-code complete but is not deployed, and no provider requests are active. Deployment still requires a real user/session authentication design, rate limiting, privacy/retention review, configured secrets, and explicit cost approval. Do not embed the gateway token in the Android APK.
