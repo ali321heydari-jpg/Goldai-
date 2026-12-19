@@ -648,3 +648,45 @@ The user approved adding the previously discussed indicators, with a strict no-c
 4. Verify actual volume semantics per data provider. If volume is missing, zero, proxy or estimated, VWAP/OBV must be withheld or clearly qualified.
 5. Bollinger Bandwidth needs historical percentile/regime context before labeling a value as unusually compressed/expanded.
 6. No historical licensed market dataset is bundled; no predictive performance claims until chronological out-of-sample evaluation with real data.
+
+## 26. Future product vision: proprietary PADRA indicator + intelligent analysis roadmap
+
+### User requirement
+The user explicitly wants a proprietary PADRA indicator built later and fully integrated with the app. It must not be a detached chart overlay: it should share the same validated candle model, instrument/timeframe definitions, closed-candle policy, market-structure evidence, alert system, analysis reports, and historical replay/backtest contracts. The indicator should expose inspectable component values and explanations, support Android chart rendering and future web parity, and remain usable offline. Do not start implementation until the core indicator specification and data semantics are defined.
+
+### Product principles
+- User expects proactive product and analytical ideas, not merely implementation of suggestions they happen to make. Continue proposing high-value, testable improvements independently.
+- Keep all core calculations local/offline and free. No paid market data, APIs, provider usage, hosting, subscriptions, deployment or spending without explicit user permission.
+- Educational analysis only; no guaranteed outcomes, no uncalibrated probability claims, no pressure to trade. Prefer explicit WAIT/NO SETUP when evidence is weak or conflicting.
+- Every new feature must be measurable in chronological out-of-sample replay, with realistic fees/slippage and no look-ahead leakage before it influences analysis.
+
+### Candidate roadmap (not yet implemented)
+1. Proprietary PADRA composite indicator: modular score/state from trend, momentum, volatility, volume quality, market structure and fair-value context. Show component contributions, conflicts, missing inputs and reasons; avoid treating correlated indicators as independent votes.
+2. Multi-timeframe confluence: distinguish higher-timeframe regime from lower-timeframe timing; align candle close timestamps and never use unfinished higher-timeframe bars.
+3. Market regime classifier: trend, range, compression, expansion/high volatility, transition/uncertain. Use ADX, Bollinger bandwidth percentiles and price/structure context; calibrate thresholds per instrument/timeframe.
+4. Liquidity and structure toolkit: confirmed swing levels, sweep/reclaim candidates, BOS/CHoCH, FVG/imbalance and supply-demand zones, each with freshness, touch count, invalidation and confirmation state.
+5. Signal quality / abstention layer: explicit NO SETUP; evidence completeness, data quality, conflict score, spread/volatility suitability, stale-feed detection and scenario invalidation. Do not call heuristic strength a probability.
+6. Explainable scenario journal: save analysis snapshots and later compare forecast assumptions with subsequent closed candles; record what was right/wrong and categorize failure causes.
+7. Replay lab: walk-forward/out-of-sample evaluation, realistic costs, parameter stability, regime/timeframe breakdown, confidence intervals and benchmark comparisons; prevent tuning to a single historical period.
+8. Data integrity monitor: candle gaps, duplicates, out-of-order timestamps, stale data, suspicious OHLCV, missing/proxy volume, instrument-specific unit/price-scale checks.
+9. Visual chart layer: overlay PADRA indicator, zones, structure labels and invalidation markers with Persian explanations; keep rendering and numerical calculations in sync.
+10. Alert engine: user-configurable educational alerts for confirmed close, zone approach, structure break, volatility expansion and data-quality failures; no auto-execution.
+11. Instrument-aware fair-value context: optional Iranian gold fair-value calculation from synchronized XAU/USD and USD rates, with source timestamps, spread/deviation and stale-input warnings; never silently mix asynchronous quotes.
+12. Privacy-first offline journal and export/import of candle sets/reports; no cloud dependency for core workflows.
+
+### Suggested build order
+A. Complete and validate current advanced indicators and main analysis integration.
+B. Improve candle persistence, source/volume semantics and data-quality monitoring.
+C. Implement market regime classifier and multi-timeframe alignment.
+D. Specify proprietary PADRA indicator contract and UI before implementation.
+E. Connect it to chart rendering, report explanations, alerts and replay.
+F. Validate with chronological walk-forward/out-of-sample datasets before making performance claims.
+
+### Proprietary indicator design constraints
+- Define a versioned contract and deterministic formula before coding.
+- Return a state (e.g. bullish/bearish/neutral/uncertain) plus transparent component scores; never present the composite score as a win probability.
+- Include warm-up requirements, null/missing-data behavior, timestamp/as-of metadata and closed-candle semantics.
+- Normalize across instrument price scales and test separately per instrument/timeframe.
+- Avoid repainting: confirmed pivots/structure must not be backdated as if known earlier; provisional values must be visually distinct.
+- Add unit, property, prefix/no-look-ahead, integration and replay tests.
+- Expose the same calculations to Android and future web clients through a shared deterministic specification.
