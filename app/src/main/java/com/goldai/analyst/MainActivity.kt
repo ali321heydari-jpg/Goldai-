@@ -2,6 +2,11 @@ package com.goldai.analyst
 
 import com.goldai.analyst.analysis.Candle
 import com.goldai.analyst.analysis.IndicatorEngine
+import com.goldai.analyst.media.FrameTimestamp
+import com.goldai.analyst.media.MediaAsset
+import com.goldai.analyst.media.MediaAnalysisRequest
+import com.goldai.analyst.media.MediaKind
+import com.goldai.analyst.market.Timeframe
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -16,6 +22,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -60,6 +67,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun GoldDashboard() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
@@ -167,9 +175,71 @@ class MainActivity : ComponentActivity() {
                 Text("توضیحات: " + if (analysisNote.isBlank()) "ثبت نشده" else analysisNote,fontSize=12.sp)
                 Text("فایل صوتی: " + if (selectedAudio == null) "ندارد" else "انتخاب شده؛ هنوز تبدیل به متن نشده",fontSize=12.sp)
                 Button(onClick={
-                    requestStatus = if (selectedMediaUris.isEmpty()) "برای ساخت درخواست، ابتدا عکس یا ویدئو انتخاب کن."
-                    else "ورودی‌ها آماده‌اند؛ ارسال به موتور هوش مصنوعی هنوز به سرویس تحلیل متصل نیاز دارد."
-                },modifier=Modifier.fillMaxWidth()) { Text("بررسی آمادگی درخواست تحلیل") }
+                    if (selectedMediaUris.isEmpty()) {
+                        requestStatus = "برای ساخت درخواست، ابتدا عکس یا ویدئو انتخاب کن."
+                    } else {
+                        requestStatus = "در حال بررسی نوع، حجم و مشخصات رسانه‌ها…"
+                        scope.launch {
+                            val prepared = withContext(Dispatchers.IO) {
+                                selectedMediaUris.mapNotNull { uri ->
+                                    try {
+                                        val mime = context.contentResolver.getType(uri) ?: return@mapNotNull null
+                                        var size = 0L
+                                        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                                            if (cursor.moveToFirst()) {
+                                                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                                                if (index >= 0 && !cursor.isNull(index)) size = cursor.getLong(index)
+                                            }
+                                        }
+                                        if (size <= 0L) return@mapNotNull null
+                                        when {
+                                            mime.startsWith("image/") -> MediaAsset(
+                                                id = uri.toString(), kind = MediaKind.IMAGE,
+                                                mimeType = mime, sizeBytes = size
+                                            )
+                                            mime.startsWith("video/") -> {
+                                                val retriever = MediaMetadataRetriever()
+                                                try {
+                                                    retriever.setDataSource(context, uri)
+                                                    val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                                                    val count = if (duration > 0L) 6 else 0
+                                                    val stamps = (0 until count).map { i ->
+                                                        FrameTimestamp(duration * (i + 1) / (count + 1))
+                                                    }
+                                                    MediaAsset(
+                                                        id = uri.toString(), kind = MediaKind.VIDEO,
+                                                        mimeType = mime, sizeBytes = size,
+                                                        durationMillis = duration, frameTimestamps = stamps
+                                                    )
+                                                } finally { retriever.release() }
+                                            }
+                                            else -> null
+                                        }
+                                    } catch (_: Exception) { null }
+                                }
+                            }
+                            val request = MediaAnalysisRequest(
+                                requestId = "local-" + System.currentTimeMillis(),
+                                assets = prepared,
+                                instrumentLabel = market,
+                                timeframe = when (timeframe) {
+                                    "۱ دقیقه" -> Timeframe.M1
+                                    "۱۵ دقیقه" -> Timeframe.M15
+                                    "۳۰ دقیقه" -> Timeframe.M30
+                                    "۱ ساعت" -> Timeframe.H1
+                                    else -> Timeframe.M5
+                                },
+                                userNote = analysisNote.takeIf { it.isNotBlank() }
+                            )
+                            requestStatus = request.validationError()?.let { "آماده‌سازی ناموفق: " + it }
+                                ?: if (prepared.size != selectedMediaUris.size) {
+                                    "برخی فایل‌ها مشخصات قابل‌خواندن نداشتند؛ لطفاً آن‌ها را دوباره انتخاب کن."
+                                } else {
+                                    "درخواست از نظر قرارداد رسانه معتبر است؛ هنوز سرویس هوش مصنوعی متصل نیست و فایلی ارسال نشده است."
+                                }
+                        }
+                    }
+                },modifier=Modifier.fillMaxWidth()) { Text("اعتبارسنجی و آماده‌سازی درخواست تحلیل") }
                 Text(requestStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
 
 
