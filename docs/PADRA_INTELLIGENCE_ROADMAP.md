@@ -116,3 +116,83 @@ No feature may label a heuristic score as a probability or imply guaranteed perf
 - Every material rule change is versioned and re-evaluated on untouched data.
 - The app remains useful offline; no recurring cost is introduced without explicit approval.
 - No automatic trade execution.
+
+
+## 49. Live charts and multi-market connectivity (user-confirmed requirement)
+
+PADRA must eventually connect to live charts and market data beyond Iranian gold. Treat this as a first-class platform capability, while preserving the offline core.
+
+### Market coverage targets
+- FX spot and major/minor currency pairs.
+- XAU/USD and other precious metals where supported.
+- Global commodities and energy contracts.
+- Equity indices and, where legally and technically supported, individual equities.
+- Digital-asset markets only as an optional market-data category, subject to regional/legal restrictions and age-appropriate product decisions.
+- Iranian domestic gold instruments and relevant FX references.
+
+### Connection architecture
+- Provider-neutral market-data adapter interface; never bind analysis logic to one broker or chart vendor.
+- Separate market-data ingestion from chart rendering, analysis calculations and any broker/execution platform.
+- Support streaming updates (WebSocket or equivalent where legitimately available) and polling fallback; document latency and rate limits.
+- Normalize symbol aliases, contract specifications, tick size, price precision, currency, session calendar, timezone, trading hours and market status.
+- Preserve raw source timestamp, receive timestamp, provider, quote type and sequence/version metadata.
+- Handle bid/ask separately from last/mid prices; show spread and quote freshness.
+- Distinguish spot, CFD, futures, perpetual and broker-specific synthetic instruments. Never silently treat them as interchangeable.
+- Build reconnect, backoff, duplicate/out-of-order detection, gap recovery, heartbeat and stale-feed states.
+- Live candles must be explicitly provisional until interval close; only confirmed closed candles enter non-repainting confirmed analysis.
+- Provide historical backfill and deterministic candle construction from eligible ticks when terms permit.
+- Chart connectors must respect vendor API terms, data redistribution rules, authentication and regional availability. No scraping or credential sharing as a shortcut.
+- No provider keys embedded in the Android app; use device-safe auth patterns and a backend only if explicitly approved and affordable.
+- First delivery target: user-imported CSV/JSON and local chart data; then a provider-neutral connector prototype using a verified free source if its license and reliability are suitable. Paid feeds require explicit user approval.
+
+### Live chart UX
+- Independent PADRA chart with live/provisional badge, source name, last update and connection health.
+- Multiple synchronized charts/timeframes and symbol watchlists.
+- Crosshair, zoom/pan, drawing tools and saved layouts.
+- Overlay PADRA levels/events without changing the source chart.
+- Clear stale/offline state; never display frozen data as live.
+- Optional external chart integrations only where official APIs and permissions support them.
+
+## 50. Product design, visual identity and ethical engagement (final design phase)
+
+The user wants the visual design to be addressed in the final product-polish phase, after the analysis and data foundations are stable. Do not spend time polishing placeholder screens prematurely.
+
+### Design goals
+- Distinctive, premium PADRA identity; restore and use the selected crowned gold lion with P emblem when the original user-provided asset is available.
+- Persian RTL first, with clean typography, excellent number formatting and readable financial units.
+- Simple progressive disclosure: a beginner sees the key conclusion and explanation; an advanced user can open detailed evidence, indicators and settings.
+- Calm, high-contrast charts with restrained gold accents, consistent spacing, clear hierarchy and accessible colors.
+- One main analysis summary, then optional expandable sections: trend/regime, levels, structure, indicators, fair value, data quality and scenario conditions.
+- Avoid clutter, excessive indicators, dense jargon, needless animations and confusing dashboards.
+- Fast onboarding, sample data/demo mode, guided first analysis and contextual help.
+- Responsive layout, accessibility, low-bandwidth and graceful offline operation.
+- Conduct usability tests with representative users before finalizing the visual system.
+
+### Ethical engagement principles
+- Optimize for user trust, comprehension, retention through genuine utility and user-reported satisfaction—not compulsion or addiction.
+- Never use fear-of-missing-out prompts, countdown pressure, fake scarcity, manipulative streaks, shame, loss aversion nudges or alerts designed to keep users checking compulsively.
+- No claim that users are unsafe or incapable without PADRA; explicitly encourage independent judgment and breaks.
+- Alerts are user-configurable, rate-limited, quiet-hour aware and default to low-noise.
+- Make notification controls, data export, pause and account deletion discoverable.
+- Show uncertainty, missing evidence and NO SETUP as legitimate useful outcomes.
+- Do not use fake performance stats, fabricated social proof, guaranteed accuracy claims or selectively hidden losing scenarios.
+- Measure comprehension, false-confidence rate, alert fatigue, time-to-understand, accessibility and user control—not session length alone.
+- Provide a clear educational-only mode and no automatic trade execution.
+
+## 51. Final visual-design gate
+Only after the core Android experience, data-quality states, chart, analysis report, local journal and key flows are stable:
+1. Define design tokens and typography.
+2. Finalize lion/P brand mark, icon, splash and app-store visual assets.
+3. Build a small number of polished core screens rather than a maze of dashboards.
+4. Test prototypes with users for comprehension and accessibility.
+5. Refine motion and micro-interactions sparingly.
+6. Verify performance on modest Android devices and low bandwidth.
+7. Apply the same design system to the future web client.
+
+## Additional engineering acceptance criteria
+- Live data adapters must be isolated behind contracts and mockable in tests.
+- Integration tests cover reconnect, stale data, quote timestamp skew, gaps, duplicates, out-of-order events, rate limiting and session boundaries.
+- Market-specific unit/tick/contract metadata must be explicit; no hard-coded assumption that every symbol is a simple spot price.
+- The analysis engine must receive normalized, timestamped market snapshots and retain provenance.
+- Chart UI must visually distinguish live provisional values, closed bars, delayed feeds and offline cached data.
+- Any external market connection is opt-in and must pass cost, license, privacy and security review.
