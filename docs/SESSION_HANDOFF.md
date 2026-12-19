@@ -557,3 +557,30 @@ The user requires rigorous, explainable analysis and clearly displayed signal sc
 - Offline engine and scenario engine remain disconnected from main Android analysis UI and local candle persistence.
 - Historical replay/backtesting with realistic execution costs and no-lookahead remains unimplemented.
 - No APK is being delivered; user requested no install package until the product is complete.
+
+## 23. First chronological historical replay harness (2026-12-20)
+
+### Implemented in source
+- Added app/src/main/java/com/goldai/analyst/analysis/HistoricalReplayEngine.kt.
+- Added app/src/test/java/com/goldai/analyst/analysis/HistoricalReplayEngineTest.kt.
+- Replay requests a signal only after each candle has closed and fills at the next candle open; the signal provider receives only the prefix of candles available at that time.
+- If stop and target are both touched within one candle, stop is assumed first as a conservative ambiguity rule.
+- Supports quantity, per-unit per-side fees, per-unit per-side slippage, trade ledger, net PnL, win/loss counts, win rate, expectancy, profit factor and peak-to-trough drawdown.
+- Rejects invalid configuration, unordered/invalid candles and invalid stop/target geometry. Empty samples report null win rate/expectancy rather than fabricated values.
+
+### Commits
+- 489400bb8d4ea069c5c8c066dce8a01848872d52 — add chronological no-lookahead replay engine.
+- add379a07a5863bd249ecbfc110abcda40a3bdb5 — add replay engine unit tests.
+
+### Important limitations
+- This is a generic replay harness, not yet connected to EducationalScenarioEngine or a strategy signal provider.
+- Costs must be converted by the caller into the instrument's price units; taxes, liquidity, funding, gaps and venue-specific fill rules are not modeled yet.
+- It does not yet model partial fills, limit-order queue position, position sizing by risk budget, multi-target exits, walk-forward splits or confidence intervals.
+- No historical market dataset is bundled; no win-rate or strategy-performance claim can be made.
+- A fresh CI run for the ruleStrength rename and replay engine commits has not yet been observed. Earlier run #151 passed before those commits.
+
+### Next exact actions
+1. Verify the new replay code and tests in CI; fix any compile/test failures.
+2. Add instrument-specific cost and tick-size adapters, explicit gap-through-stop fills, and risk-based sizing as separate tested modules.
+3. Add walk-forward evaluation and bootstrap confidence intervals only after real, timestamped historical data is available.
+4. Integrate local candle persistence and replay results into the Android UI; keep the app clearly marked demo until a verified data feed exists.
