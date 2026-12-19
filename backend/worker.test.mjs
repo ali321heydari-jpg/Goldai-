@@ -91,6 +91,8 @@ test("queries both providers and keeps Gemini key out of URL", async (t) => {
   assert.equal(gemini.headers.get("x-goog-api-key"), "gemini-test-secret");
   const payload = await response.json();
   assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"]);
+});
+
 test("rejects impossible RSI input before provider calls", async () => {
   const input = makeInput();
   input.indicators = { rsi14: 140 };
