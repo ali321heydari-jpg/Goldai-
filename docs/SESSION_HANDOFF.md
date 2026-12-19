@@ -613,3 +613,38 @@ The user requires rigorous, explainable analysis and clearly displayed signal sc
 - Corrected the slippage test's expected arithmetic: with a 100.25 long entry and 109.75 exit at quantity 2, gross PnL is 19.0; round-trip fees are 2.0; net PnL is 17.0.
 - Commit: `ec658bf91ca4323ba3c3018862d87e57cb7d26e7`.
 - CI for the final test correction has not yet been observed; runs #160–162 for the preceding replay commits were still in progress at the last status check.
+
+## 25. Free offline advanced indicators (2026-12-20)
+
+### User decision
+The user approved adding the previously discussed indicators, with a strict no-cost requirement. No paid data, APIs, provider credentials, hosting or deployment may be activated.
+
+### Implemented
+- Added `AdvancedIndicatorEngine.kt` with deterministic local calculations for:
+  - Wilder ADX14 (trend strength, not direction).
+  - Explicitly anchored VWAP (requires valid volume; no implicit timezone/session reset).
+  - Bollinger Bandwidth (20-period, 2 standard deviations by default).
+  - OBV (requires explicit volume on all input candles).
+- Added `AdvancedIndicatorEngineTest.kt` covering ADX history/validity, anchored VWAP math and volume failures, Bollinger bandwidth, OBV signed volume and missing-volume abstention.
+- Integrated the additional indicators as neutral supporting evidence in `TechnicalAnalysisEngine.kt`, using only caller-supplied closed candles validated against the report as-of timestamp.
+- Descriptions explicitly distinguish ADX strength from direction, disclose anchored VWAP's explicit start, and note OBV's dependence on history start and trustworthy volume.
+- All calculations are local and free; no network or external model dependency.
+
+### Commits
+- `f47ed480c51aa0327015d8d7f682a85092c5a0d6` — add offline advanced indicator engine.
+- `3a9b36b5aeddbf4732a562f9389d81951c40db2f` — add advanced indicator unit tests.
+- `dab9fde6beb1737adb7afafbdb24cb86447e9f3a` — integrate advanced indicator evidence into reports.
+- `b9edcbfe3c73e4c8e42b0096c25e83aab3046048` — correct report integration to avoid mutating immutable reasons.
+
+### CI status at handoff
+- Earlier replay commits #160, #162 failed Android unit tests; replay correction #164 and handoff update #165 passed. Runs #160/#162 failures were confirmed in the unit-test step; inspect logs if revisiting.
+- Advanced indicator CI runs #166 (50549002072), #167 (50549006106) were in progress when this note was written; run #168 (50549018602) was queued for the integrated report change. Recheck latest main HEAD and CI before claiming success.
+- Do not provide an APK; user explicitly requested no partial APK.
+
+### Limitations / next steps
+1. Run CI on the latest integrated commit and fix any confirmed compile/test failures.
+2. Add integration tests proving advanced evidence appears in a report only when closed-candle data and volume inputs are valid.
+3. Define instrument/timeframe session calendars before presenting a true session VWAP. Current default is an anchored calculation beginning at the earliest supplied candle; the UI must label that anchor and never imply it is a session VWAP.
+4. Verify actual volume semantics per data provider. If volume is missing, zero, proxy or estimated, VWAP/OBV must be withheld or clearly qualified.
+5. Bollinger Bandwidth needs historical percentile/regime context before labeling a value as unusually compressed/expanded.
+6. No historical licensed market dataset is bundled; no predictive performance claims until chronological out-of-sample evaluation with real data.
