@@ -789,3 +789,11 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - No stable release signing secret has been provisioned/verified.
 - CI after recent commits has not been observed as passing. Do not claim release readiness.
 - Next: verify current workflow and CI; add release build/signing workflow only after deciding a safe secret-provisioning process; do not generate or publish a final release before owner approval of signing-key setup.
+
+
+### CI status update after the above work
+- Verified GitHub Actions run #179 (`50551626831`) for commit `f3d412b86ec53bd321d3d9a4033c9b6c0b8750ed`: **success**. Backend tests, Android unit tests, debug APK assembly and artifact upload all succeeded.
+- Verified run #180 (`50551663224`) for roadmap commit `08265b60246ff47d4eb758a894a26f1c1293a1b9`: **success**, including unit tests, debug APK assembly and artifact upload.
+- Verified run #181 (`50551701682`) for handoff commit `4105f6c97ac3ee4f0909d02502d00495ba420b54`: **success**, including unit tests, debug APK assembly and artifact upload.
+- The release-gate roadmap commit `a83b70bfa6472d1d5a8fb5fa5d4db69a092eaaf3` triggered run #182 (`50552084496`), and the following handoff commit `b3422935731ae7d31c027aaf77489f860ed29ed3` triggered run #183 (`50552106336`). Both were queued at last check; recheck before claiming these exact commits pass.
+- These passing runs establish that the earlier zone lifecycle implementation and tests compile and pass the repository's existing automated workflow. They do not prove zero defects, device installation behavior, release signing or final product completeness.
