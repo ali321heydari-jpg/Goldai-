@@ -26,8 +26,7 @@
 - Each detected feature must include its timeframe, evidence, confidence/quality, and invalidation conditions. Avoid claiming a pattern exists when data is insufficient.
 
 ## Media analysis
-- Select multiple chart screenshots in one gallery operation (up to 12 assets per analysis case).
-- Select multiple chart videos in one gallery operation; later support camera capture.
+- Select up to 12 chart images and videos together in one mixed-media picker operation per analysis case; later support camera capture.
 - Each asset may declare its own timeframe; otherwise it inherits the case timeframe. A single case can combine 1m, 5m, 15m, 30m, 1h, 2h, and daily chart evidence.
 - Extract timestamped frames, remove duplicates, preserve temporal order, and analyse all selected timeframes as one coordinated case rather than issuing disconnected per-image opinions.
 - Apply aggregate limits (300 MB and 48 extracted video frames per case) and report omitted/failed assets explicitly.
@@ -63,8 +62,8 @@
 6. Demo journal, replay/backtesting, voice, and web client.
 
 ## Current implementation status (2026-12-19)
-- Implemented: Persian RTL Compose shell, demo dashboard, demo indicator calculations, timeframe selection, gallery image/video selection, app display name Padra Gold AI Analyst.
-- Implemented since initial shell: provider-independent media analysis request/result contracts, per-asset timeframe metadata, up to 12 assets per case, aggregate payload/frame limits, timestamped frame provenance, and unit tests. Android gallery UI now supports multi-select for images or videos and prepares previews/frames. The actual AI analysis service is not connected. The launcher icon resource is currently a temporary vector approximation, not the approved original crest artwork.
+- Implemented: Persian RTL Compose shell, demo dashboard, demo indicator calculations, timeframe selection, mixed image-and-video gallery selection in one case, app display name Padra Gold AI Analyst.
+- Implemented since initial shell: provider-independent media analysis request/result contracts, per-asset timeframe metadata, up to 12 assets per case, aggregate payload/frame limits, timestamped frame provenance, and unit tests. Android gallery UI now supports mixed multi-select for images and videos in one case and prepares previews/frames. The actual AI analysis service is not connected. The launcher icon resource is currently a temporary vector approximation, not the approved original crest artwork.
 - Not yet implemented: live data connection, real OHLC chart, news ingestion, fair-value engine, automated structure detection, AI media interpretation/backend connection, voice, and web client.
 - Any screen still using demo data must remain explicitly labelled Demo.
 
