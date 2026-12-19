@@ -318,3 +318,31 @@ Next: check runs #97–#100 and fix any failures; then implement a provider-neut
 - User explicitly requested zero-cost-first parallel progress: prioritize fastest possible genuine OpenAI/Gemini integration, development of PADRA's own model, and completion of the deterministic analysis engine. No paid services, paid APIs, cloud server, datasets or model training spend are authorized. Do not put vendor API keys in the Android app or repository. A secure backend and user-provided credentials are prerequisites for real provider calls; until then, only contracts and local tests can be completed without cost.
 
 Next: check CI #102–#104, fix any failures; add tests and integrate MarketStructureEngine evidence into TechnicalAnalysisEngine; then build an Android-to-backend client contract and backend deployment plan. Local model path remains a provider slot only until an open model/runtime and actual device/server capacity are assessed.
+
+
+## 15. Continued implementation — closed-candle structure evidence (2026-12-20)
+
+### Implemented
+- TechnicalAnalysisEngine.buildReport now accepts an explicit closedCandles input, defaulting to empty for backward compatibility.
+- When the supplied candle series is valid, strictly time-ordered, and ends no later than the validated market-data timestamp, the report adds neutral, source-attributed observations for confirmed BOS and approximate FVG/supply-demand zones.
+- The engine deliberately does not convert these observations into BUY/SELL instructions. The report remains WAIT-only when inputs are usable and UNAVAILABLE when the quality/indicator gate fails.
+- Provisional candles are excluded by contract: callers must pass only closed candles. Future-dated candle sets are rejected from structure evidence.
+- Added tests for neutral structure evidence, timestamp provenance, and exclusion of candle sets extending beyond the market-data as-of time.
+
+### Commits
+- 2ce56671f1f724e82baa405bbb2726eaf390cccd — integrate closed-candle market-structure evidence into reports.
+- 43b5b6456e20b3aec2f3a8050edff84f59820e5b — test structure evidence and timestamp gate.
+
+### Not yet implemented
+- No OpenAI or Gemini network adapter, backend gateway, API credentials, or live provider call exists yet.
+- No trained PADRA machine-learning model exists yet; current PADRA work is deterministic calculation and validation logic.
+- Voice/audio is currently file selection only; no speech-to-text, text-to-speech, or live voice conversation is connected.
+- Live market feed and live chart are still absent. The Android UI currently labels displayed values as demo data.
+- The newly integrated market-structure evidence is descriptive and approximate; it is not a validated entry-signal engine.
+
+### Next exact work
+1. Run CI for the two commits above; resolve any test/build failure before publishing a new APK.
+2. Implement an offline-first voice pipeline contract and permission-safe UI states, without claiming speech recognition works until a concrete on-device engine is included and tested.
+3. Continue deterministic analysis quality: candle finality, market-data freshness, multi-timeframe alignment, and backtest/forward-test evaluation harness.
+4. Evaluate local model feasibility against Android device memory/CPU constraints before selecting or downloading any model weights.
+5. For OpenAI/Gemini, prepare a backend-only gateway specification and integration test stubs. Real calls remain blocked on secure backend deployment, provider credentials and cost authorization; do not put keys in the app or public repository.
