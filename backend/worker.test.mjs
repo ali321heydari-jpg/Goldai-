@@ -68,12 +68,12 @@ test("queries both providers and keeps Gemini key out of URL", async (t) => {
     calls.push({ url: String(url), headers: new Headers(init.headers) });
     if (String(url).includes("api.openai.com")) {
       return Response.json({ choices: [{ message: { content: JSON.stringify({
-        bias: "NEUTRAL", confidence: 0.6, evidence: [], contradictions: [],
+        bias: "NEUTRAL", confidence: 0.6, evidence: [{ id: "last-close", summary: "Fixture reference only", candleTimeMillis: 50 }], contradictions: [],
         invalidations: [], missingData: [],
       }) } }] });
     }
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
-      bias: "NEUTRAL", confidence: 0.6, evidence: [], contradictions: [],
+      bias: "NEUTRAL", confidence: 0.6, evidence: [{ id: "last-close", summary: "Fixture reference only", candleTimeMillis: 50 }], contradictions: [],
       invalidations: [], missingData: [],
     }) }] } }] });
   };
