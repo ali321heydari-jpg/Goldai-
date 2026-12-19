@@ -19,6 +19,9 @@ class AnalysisControlRoomEngineTest {
         0.5
     )
 
+    private fun candle(time: Long, volume: Double? = 10.0) =
+        Candle(time, 100.0, 102.0, 98.0, 101.0, volume)
+
     private fun series(gapAt: Int? = null, missingVolumeAt: Int? = null): List<Candle> =
         (0 until 60).map { index ->
             val timestamp = index.toLong() * 60_000L + if (gapAt != null && index >= gapAt) 600_000L else 0L
