@@ -828,3 +828,18 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 
 ### Progress estimate (planning estimate, not a test metric)
 - Overall first-product completion is estimated at approximately 30%. The offline calculation/research engine is substantially implemented; live data, full Android UI, user workflow, validation on real historical datasets, release signing and physical-device delivery remain major work.
+
+
+## 2026-12-20 engineering update — zone lifecycle report integration
+
+- Added report-level integration of `ZoneLifecycleEngine` in `TechnicalAnalysisEngine.kt`.
+- Lifecycle now evaluates swing highs/lows, FVGs and heuristic supply/demand zones using one shared validated chronological closed-candle prefix. Future, malformed, unordered or otherwise invalid candle sets are excluded by the common prefix validator.
+- Reports now expose neutral descriptive evidence for lifecycle counts (fresh/tested/invalidated and estimated OHLC overlaps) and zone-type counts. This remains educational evidence, not a probability, forecast or execution signal.
+- Corrected structure-zone timestamps to avoid look-ahead: swing pivots are timestamped at the close of the right-side confirmation candle, not the earlier pivot candle; heuristic supply/demand zones are timestamped at the displacement candle that makes the candidate identifiable. FVGs remain timestamped at their third/formation candle.
+- Added report integration tests for FVG lifecycle progression and rejection of a candle set containing future data relative to the quality-gate cutoff.
+- Commits:
+  - `d4db82e003f56c5d8336a12a645c55e8da676a6a` integrate lifecycle evidence in reports.
+  - `8a7b1b51515b1298af5bea2a8cde8f6a1c67e2f6` timestamp zones at confirmation to prevent look-ahead.
+  - `fb3cb0fdabd826ede9816ffc19e20dfcacd756e2` add report integration tests.
+- CI for commits above: run #186 and #187 were in progress and run #188 was queued at the time of this checkpoint. Do not mark this integration verified until run #188 completes successfully.
+- Next: inspect run #188; if it fails, fix the exact cause and rerun. Then add independent numerical reference tests for Wilder ADX and anchored VWAP edge cases, and inspect the Android app's actual user-facing flow before expanding engine scope.
