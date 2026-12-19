@@ -140,11 +140,13 @@ class MainActivity : ComponentActivity() {
                 previewBitmaps.forEachIndexed { index, bmp -> Image(bitmap=bmp.asImageBitmap(),contentDescription="پیش‌نمایش نمودار " + (index + 1),modifier=Modifier.fillMaxWidth().heightIn(max=220.dp)) }
                 if (videoFrames.isNotEmpty()) {
                     Text("فریم‌های استخراج‌شده از ویدئو (" + videoFrames.size + ")",fontWeight=FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        videoFrames.take(3).forEach { frame -> Image(bitmap=frame.asImageBitmap(),contentDescription="فریم ویدئو",modifier=Modifier.weight(1f).height(90.dp)) }
-                    }
-                    if (videoFrames.size > 3) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        videoFrames.drop(3).take(3).forEach { frame -> Image(bitmap=frame.asImageBitmap(),contentDescription="فریم ویدئو",modifier=Modifier.weight(1f).height(90.dp)) }
+                    videoFrames.chunked(3).forEachIndexed { rowIndex, rowFrames ->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            rowFrames.forEachIndexed { columnIndex, frame ->
+                                Image(bitmap=frame.asImageBitmap(),contentDescription="فریم ویدئو " + (rowIndex * 3 + columnIndex + 1),modifier=Modifier.weight(1f).height(90.dp))
+                            }
+                            repeat(3 - rowFrames.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
                 }
                 Text("این نسخه تصویر را می‌خواند و از ویدئو فریم استخراج می‌کند؛ تفسیر هوشمند رسانه و تبدیل فایل صوتی به متن هنوز متصل نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
