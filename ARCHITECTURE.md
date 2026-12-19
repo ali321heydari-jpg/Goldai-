@@ -40,7 +40,7 @@ The current repository is a small prototype. These boundaries will be introduced
 
 ## Stable contracts to introduce
 
-- `MarketDataRepository`: fetch quotes and historical candles with provenance and freshness.
+- `MarketDataRepository`: fetch normalized quotes and historical candles with provenance and freshness. The first Android-side contract now defines canonical instruments, timeframes, price units, quote validation, and explicit freshness states; provider DTOs remain outside this boundary.
 - `AnalysisRepository`: run a versioned analysis case and return evidence plus uncertainty.
 - `MediaAnalysisGateway`: submit authorized media and receive structured, confidence-scored observations.
 - `AssistantGateway`: send a conversation request to the Padra backend; backend chooses the AI provider.
@@ -65,4 +65,4 @@ AI is an interpretation assistant, not the source of truth for prices or indicat
 
 ## Current implementation boundary
 
-The first isolated domain component is `analysis/IndicatorEngine.kt`. It accepts validated OHLC candles and has no Android/UI/network dependency. Its tests are being added before UI integration. The dashboard's synthetic demo series remains explicitly demo-only and must not be passed off as market data.
+The first isolated domain components are `analysis/IndicatorEngine.kt` and `market/MarketDataContracts.kt`. They accept validated OHLC candles and normalized quote data without Android/UI/network dependencies. Unit tests cover indicator calculations, quote validation, and freshness classification. The dashboard's synthetic demo series remains explicitly demo-only and must not be passed off as market data.
