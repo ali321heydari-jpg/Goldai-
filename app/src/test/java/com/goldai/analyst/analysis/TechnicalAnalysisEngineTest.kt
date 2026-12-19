@@ -69,4 +69,49 @@ class TechnicalAnalysisEngineTest {
         assertTrue(report.isValid)
         assertTrue(report.contradictingEvidence.any { it.id == "momentum-rsi14" })
     }
+
+    @Test fun fixedRangeVolumeProfileIsAddedAsNeutralEvidence() {
+        val candles = listOf(
+            Candle(1_000L, 10.5, 12.0, 10.0, 11.0, 100.0),
+            Candle(2_000L, 11.5, 13.0, 11.0, 12.0, 300.0),
+            Candle(3_000L, 12.5, 14.0, 12.0, 13.0, 100.0)
+        )
+        val profile = FixedRangeVolumeProfileCalculator.calculate(
+            candles, 1_000L, 3_000L, numberOfRows = 12
+        )!!
+        val quality = MarketDataQualityResult(
+            MarketDataQualityStatus.READY, 60, 3_000L, emptyList()
+        )
+
+        val report = TechnicalAnalysisEngine.buildReport(
+            "r6", "XAUUSD", Timeframe.M5, "test-feed", 4_000L, 110.0,
+            complete, quality, profile
+        )
+        val evidence = report.supportingEvidence.single { it.id == "volume-profile-fixed-range" }
+
+        assertTrue(report.isValid)
+        assertEquals(EvidencePolarity.NEUTRAL, evidence.polarity)
+        assertTrue(evidence.summary.contains("POC="))
+        assertTrue(evidence.summary.contains("VAL="))
+        assertTrue(evidence.summary.contains("VAH="))
+        assertTrue(evidence.summary.contains("یكنواخت".replace("ی","ی")))
+        assertEquals(3_000L, evidence.observedAtMillis)
+        assertEquals(AnalysisDirection.WAIT, report.scenario.direction)
+    }
+
+    @Test fun futureOrOutOfScopeVolumeProfileIsNotIncluded() {
+        val candles = listOf(
+            Candle(1_000L, 10.5, 12.0, 10.0, 11.0, 100.0),
+            Candle(2_000L, 11.5, 13.0, 11.0, 12.0, 300.0)
+        )
+        val profile = FixedRangeVolumeProfileCalculator.calculate(
+            candles, 1_000L, 2_000L, numberOfRows = 12
+        )!!
+        val report = TechnicalAnalysisEngine.buildReport(
+            "r7", "XAUUSD", Timeframe.M5, "test-feed", 4_000L, 110.0,
+            complete, ready, profile
+        )
+        assertTrue(report.isValid)
+        assertFalse(report.supportingEvidence.any { it.id == "volume-profile-fixed-range" })
+    }
 }
