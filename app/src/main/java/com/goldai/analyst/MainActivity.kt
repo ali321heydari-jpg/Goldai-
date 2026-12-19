@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.abs
 import kotlin.math.max
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun GoldDashboard() {
+    val context = LocalContext.current
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
@@ -70,12 +72,12 @@ class MainActivity : ComponentActivity() {
             val result = withContext(Dispatchers.IO) {
                 try {
                     if (selectedMediaType == "تصویر") {
-                        val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                         Pair(bitmap, emptyList<Bitmap>())
                     } else {
                         val retriever = MediaMetadataRetriever()
                         try {
-                            retriever.setDataSource(this@MainActivity, uri)
+                            retriever.setDataSource(context, uri)
                             val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
                             val count = if (duration > 0) 6 else 0
                             val frames = (0 until count).mapNotNull { i ->
