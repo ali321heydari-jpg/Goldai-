@@ -797,3 +797,34 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Verified run #181 (`50551701682`) for handoff commit `4105f6c97ac3ee4f0909d02502d00495ba420b54`: **success**, including unit tests, debug APK assembly and artifact upload.
 - The release-gate roadmap commit `a83b70bfa6472d1d5a8fb5fa5d4db69a092eaaf3` triggered run #182 (`50552084496`), and the following handoff commit `b3422935731ae7d31c027aaf77489f860ed29ed3` triggered run #183 (`50552106336`). Both were queued at last check; recheck before claiming these exact commits pass.
 - These passing runs establish that the earlier zone lifecycle implementation and tests compile and pass the repository's existing automated workflow. They do not prove zero defects, device installation behavior, release signing or final product completeness.
+
+
+## 2026-12-20 continuation checkpoint
+
+### Verified repository and CI state
+- Main branch HEAD: `849ae5edd2ec8f6c3c5112f01f82766216fbdce7` (`849ae5e`), commit message: `Record successful zone lifecycle CI runs`.
+- Latest Actions run: #184, ID `50552142978`, for that exact HEAD; **completed / success**.
+- Its single build job completed all listed steps successfully: backend gateway/media validation tests, Android unit tests, debug APK assembly and artifact upload.
+- This is CI evidence for source/build correctness on the runner only. It is not a production release, not a signed release APK, and not proof of installation on a physical Android device.
+- Runs #182–184 were reported successful in the prior checkpoint; #184 is now explicitly re-verified.
+
+### Current implementation review findings
+- `ZoneLifecycleEngine.kt` exists and has tests. It computes FRESH / TESTED / INVALIDATED from OHLC overlap and close-based invalidation, strictly excluding the formation candle and earlier candles.
+- The zone lifecycle engine is **not yet integrated into `TechnicalAnalysisEngine.buildReport` or any chart UI**. Its OHLC-derived touch count is heuristic; it cannot reveal intrabar ordering or resting orders.
+- `TechnicalAnalysisEngine.kt` already emits neutral descriptive evidence for EMA/RSI/ATR, optional fixed-range volume profile, ADX, anchored VWAP, Bollinger bandwidth, OBV, BOS and approximate structure zones. The report remains WAIT-only / educational.
+- `AdvancedIndicatorEngine.kt` has Wilder-style ADX, explicitly anchored VWAP, Bollinger bandwidth and OBV. ADX still needs an independent numerical reference-vector test for seed/index correctness; VWAP anchor semantics and the validated closed-candle prefix should receive additional regression tests.
+- `OfflineTechnicalAnalysisEngine.kt` remains local-only and depends on caller-supplied closed candles. It has no live news, XAU/USD or USD/IRR feed.
+- `EducationalScenarioReplayProvider.kt` connects the offline educational scenario builder to chronological replay, but deterministic provider-level integration fixtures and robust walk-forward/holdout evaluation remain outstanding.
+- The current analysis report and Android UI are not yet a complete end-user product. The core engine is materially further along than the interface/data/release layers.
+
+### Next exact engineering sequence
+1. Add report-level zone lifecycle summaries using only the same validated, closed-candle prefix used for market-structure evidence. Keep lifecycle evidence neutral and descriptive; do not score it as a probability or signal.
+2. Add deterministic report integration tests covering fresh, tested and invalidated zones, formation-candle exclusion, malformed/out-of-scope candles and no-look-ahead behavior.
+3. Add independent numerical reference tests for Wilder ADX and edge-case tests for anchored VWAP and advanced-indicator candle-prefix validation.
+4. Define versioned strategy contracts and no-trade/abstention semantics before implementing a strategy library. Keep all strategy outputs educational and non-executable.
+5. Prioritize a usable Android chart/report/journal flow and local data import before any provider-dependent live feed.
+6. Continue zero-cost/offline-first. No paid market data, model API usage, hosting, subscriptions, deployment or spending without explicit user permission.
+7. Do not publish an APK until release signing, package identity, clean-install/upgrade tests and direct APK asset delivery are resolved and device-tested.
+
+### Progress estimate (planning estimate, not a test metric)
+- Overall first-product completion is estimated at approximately 30%. The offline calculation/research engine is substantially implemented; live data, full Android UI, user workflow, validation on real historical datasets, release signing and physical-device delivery remain major work.
