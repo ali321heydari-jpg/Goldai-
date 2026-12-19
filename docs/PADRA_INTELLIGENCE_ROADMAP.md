@@ -276,3 +276,23 @@ It classifies a supplied zone as FRESH, TESTED or INVALIDATED, counts later OHLC
 - Existing `.github/workflows/android.yml` builds `assembleDebug` and uploads the APK using GitHub Actions artifact storage. Such artifacts are commonly packaged for download and do not satisfy the requested direct standalone APK release link.
 - No production release signing configuration or owner-provisioned signing secret was verified during this inspection.
 - No public release asset has been created. Do not send an installation link until a standalone APK release asset exists and has been tested from Android.
+
+
+## 57. Independent contradiction and provenance review layer
+
+The first deterministic implementation is `analysis/AnalysisConsistencyChecker.kt` with unit tests. It is intentionally a second-pass reviewer, separate from the primary technical calculations.
+
+### Required checks
+- Report contract validity and duplicate evidence identifiers.
+- Instrument provenance mismatch between report and evidence.
+- Evidence timestamps after report generation or after the report's declared data cutoff (look-ahead risk).
+- Coexistence of supporting and contradicting evidence.
+- Scenario/evidence disagreement when contradicting evidence outnumbers supporting evidence.
+- Multi-timeframe evidence disclosure; mixed timeframes are informational, not automatically a defect.
+
+### Severity semantics
+- **BLOCKER:** do not present the report as a completed analysis; show a data/provenance/contract integrity problem.
+- **WARNING:** require review and expose the conflicting evidence; never hide disagreement behind one aggregate score.
+- **INFO:** preserve context such as multi-timeframe composition without treating it as a failure.
+
+This layer must never convert findings into a trade instruction or a probability. It should eventually appear in the report UI as a visible integrity panel, with each finding linked to the exact evidence and source timestamp. Keep all findings deterministic and testable. Future extensions may compare independently computed indicators and synchronized cross-market datasets, but only when instrument, timeframe, source and timestamp semantics are explicit. Never compare raw price levels across different instruments as though they share a scale.
