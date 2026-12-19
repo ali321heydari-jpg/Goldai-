@@ -1,7 +1,5 @@
 package com.goldai.analyst.market
 
-import kotlin.math.abs
-
 /**
  * Indicative Iranian 18k gold fair value derived from XAU/USD and IRR per USD.
  *
