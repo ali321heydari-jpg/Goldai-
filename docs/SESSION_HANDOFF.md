@@ -1,0 +1,181 @@
+# PADRA / Gold AI Analyst — Session Handoff
+
+> **Purpose:** This is the durable handoff record for continuing work if the ChatGPT conversation is lost or a new chat is opened. Read this file first, then inspect the live GitHub repository and latest CI before changing code. Update this file at the end of every meaningful work session.
+>
+> Last verified: 2026-12-19 (UTC)
+> Repository: https://github.com/ali321heydari-jpg/Goldai-
+> Main branch HEAD: `022828cd2cb328e5abfc3260ad77449f5cf05667` (`022828c`)
+> Latest verified CI: run #77, ID `50532698276`, **success**.
+
+## 0. Instructions for the next assistant/session
+
+1. Start by reading this handoff file and the linked source documents; do not ask the user to repeat known project information.
+2. Fetch the current `main` HEAD, recent commits, latest GitHub Actions run/jobs/artifacts, open PRs and relevant files. This handoff is a checkpoint, not a substitute for checking live repository state.
+3. Continue from the exact latest commit and pending task recorded below. Never assume a run is still queued if its status may have changed.
+4. Work autonomously through the connected GitHub integration where possible: inspect, edit, test, commit, and report. Ask the user only for things requiring their device, private credentials, provider account, legal/business decision, or explicit approval.
+5. Do not invent completed work, test results, APK availability, live data, or connected services. Clearly separate implemented, tested, planned, and blocked.
+6. At the end of each work session, update this file with date, new HEAD, changed files, tests/CI, PRs, artifacts, decisions, blockers, and the next exact action. Send the user this file's URL as the recovery link.
+7. Do not let future PADRA platform work delay the first usable Gold AI Analyst release. Build only documentation/contracts and safe architecture seams alongside it when this does not increase risk, dependencies, cost, or delivery time.
+
+## 1. Long-term vision
+
+The user's ambition is to build a durable, international technology and AI company/ecosystem over approximately five years, not just a single gold-trading app. The first product is Gold AI Analyst under the PADRA identity. The first product must be delivered and validated before launching separate products, while its architecture should avoid preventable rewrites.
+
+The ecosystem concepts already documented in the repository include:
+- PADRA Search / research assistant: source-grounded search across web, news, technical and business information.
+- PADRA Personal Agent: permissioned agent that plans and executes approved multi-step workflows.
+- PADRA Media AI: image, video, audio and document understanding/creation; the user specifically mentioned a PADRA-owned media question/analysis capability.
+- PADRA Knowledge Vault / private memory and files.
+- PADRA Decision Lab.
+- PADRA Social / community and collaboration spaces.
+- PADRA Academy / learning.
+- PADRA Cybersecurity / Trust Centre.
+- PADRA Ventures: founder/investor and venture discovery.
+- PADRA Workflow Studio and Business OS.
+- Developer Platform, APIs and Agent Marketplace.
+- Shared account, identity, subscription, payment, localization, security and cross-device foundations.
+
+These are strategic domains, not all implemented products. Keep product sequencing disciplined: Gold AI Analyst first; expand only after a usable first release and validation.
+
+## 2. First product: Gold AI Analyst
+
+### User's intended product
+- Phone-first Android application, with a web version planned; Persian language and RTL interface initially.
+- Markets: Iranian 18-karat gold, Iranian melted-gold quote (`مظنه آب‌شده`), and global XAU/USD.
+- Independent charting and analysis rather than permanent dependence on Hiva/Tiva or another execution platform. External chart/platform integration may be added where practical.
+- Useful timeframes include 1m, 5m, 10m, 15m, 30m, 1h and 2h, with correct candle-close handling.
+- Technical analysis: EMA20/EMA50, RSI14, ATR14, volume/mix profile, support/resistance, supply/demand, order blocks, BOS, FVG, trendlines, breakout/retest and pullback context.
+- Explain bullish/bearish/ranging context, evidence, uncertainty, invalidation and important zones. The app is an analysis/education tool; it must not autonomously execute trades.
+- Multi-factor context: global XAU/USD, USD/IRR, domestic quote/fair-value comparison and relevant news. Show source, timestamp, freshness and formula/assumptions. Never present stale or synthetic values as live.
+- Media analysis: user should eventually be able to submit chart screenshots and other media for contextual interpretation, with marked-up chart output where technically supported. Distinguish image interpretation from calculations based on trusted raw data.
+- Future conversational/voice-like interaction with the assistant.
+- Strong emphasis on accuracy, cautious uncertainty, testability and an understandable report.
+
+### Existing user workflow and preferences
+- The user has used Hiva X/Hiva Gold as the intended execution venue and Tiva Gold screenshots for chart review; these are not supposed to own or limit the app's chart/data architecture.
+- User wants analysis that considers the last candle's open/unconfirmed state and clearly distinguishes it from closed candles.
+- Earlier selected indicator set to avoid clutter: EMA20, EMA50, RSI14 and ATR14; volume profile is an additional analysis feature.
+- User wants market/news/fair-value context before interpreting an entry zone. Do not claim real-time accuracy without a verified live feed.
+- The user wants autonomous implementation and testing by the assistant wherever GitHub tooling allows, not repeated instructions to manually inspect code or open notebooks.
+
+## 3. Five-year ecosystem architecture principles
+
+See also the detailed architecture proposal in the open PR linked below. The core principles:
+- Modular first, distributed only when justified; do not create idle microservices or empty modules.
+- Shared identity does not mean unrestricted cross-product access. Personal, business and social data must be permission-scoped and isolated by tenant/workspace.
+- A PADRA AI Gateway should abstract replaceable model providers. Never embed model-vendor API keys in the Android app or public repository.
+- Agent runtime lifecycle: plan → preview → authorize → execute → verify → report. Consequential actions need explicit user confirmation, audit and revocation.
+- Search/knowledge retrieval must enforce source, user, tenant and document permissions before content reaches a model; preserve citations/provenance.
+- Version APIs and persisted contracts; use canonical IDs, UTC timestamps, idempotency keys and correlation IDs.
+- Server-authoritative entitlements and auditable billing; keep payments and sensitive signing keys server-side.
+- Privacy by default, least privilege, security controls, retention/export/deletion, backups, audit and staged rollout.
+- Localization must separate interface locale from market/instrument/currency/timezone/legal jurisdiction.
+- Do not let an LLM silently replace raw quotes, candle data or deterministic calculation results.
+
+## 4. Repository documentation to read
+
+- `README.md`: project overview.
+- `ARCHITECTURE.md`: modular architecture and dependency direction.
+- `PRODUCT_SPEC.md`: first product requirements.
+- `ROADMAP_WORLD_CLASS.md`: longer-range quality/product roadmap.
+- `PADRA_SOCIAL_VENTURES_AGENT_SEARCH.md`: Social, Ventures, Agent and Search concepts.
+- `PRODUCT_CONCEPTS_ADDENDUM.md`: additional product concepts.
+- `docs/platform/PLATFORM_FOUNDATION.md`: shared PADRA architecture foundation, currently on the draft PR branch.
+- This file: `docs/SESSION_HANDOFF.md`, the canonical session checkpoint.
+
+## 5. Current implementation inventory (verified against repository tree at HEAD above)
+
+Implemented source/contracts/tests present:
+- Android app entry point: `app/src/main/java/com/goldai/analyst/MainActivity.kt`.
+- Analysis report contracts: `analysis/AnalysisReportContracts.kt`.
+- Indicator engine: `analysis/IndicatorEngine.kt`.
+- Fixed-range volume profile calculator: `analysis/FixedRangeVolumeProfile.kt`.
+- Forecast evaluation component: `analysis/ForecastEvaluator.kt`.
+- Technical analysis report engine: `analysis/TechnicalAnalysisEngine.kt`.
+- Market data contracts and quality gate: `market/MarketDataContracts.kt`, `market/MarketDataQualityGate.kt`.
+- Media analysis contracts: `media/MediaAnalysisContracts.kt`.
+- Unit tests exist for report contracts, indicator engine, fixed-range volume profile, forecast evaluation, technical analysis, market contracts/quality gate and media contracts.
+- PADRA graphic resources exist: `ic_padra_lion.xml`, `ic_padra_mark.xml`.
+
+Important boundary: source contracts and calculation engines do not prove that live market providers, a production backend, AI model integration, image understanding, a complete chart UI or cross-device sync are already implemented. Verify before claiming these are available.
+
+## 6. Exact latest work and CI
+
+### Last known main HEAD
+- Commit: `022828cd2cb328e5abfc3260ad77449f5cf05667`
+- Message: `Assert exact POC VAL and VAH profile levels`
+- Date: 2026-12-19 19:56 UTC.
+
+### Recent completed work
+1. Earlier fix in `TechnicalAnalysisEngine.kt`: corrected Kotlin `when` branch ordering so the `else` branch does not pre-empt `UNKNOWN`.
+2. Added fixed-range Volume Profile as neutral supporting evidence in technical analysis report:
+   - POC, VAL and VAH included in report evidence.
+   - Description explicitly discloses the OHLCV approximation: volume is assumed uniformly distributed across each candle's high-low range; this is not true trade-at-price volume.
+   - Profile is excluded if invalid or its range end is later than report generation/data-as-of time.
+3. Added tests for Volume Profile evidence, POC/VAL/VAH presence, neutral polarity and out-of-scope/future profile exclusion.
+4. Tightened profile calculator test assertions to check exact expected POC, VAL and VAH values.
+
+### CI run #77
+- Run ID: `50532698276`
+- URL: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50532698276
+- Status at last verification: **completed / success**.
+- Unit tests: success.
+- Assemble debug APK: success.
+- Upload artifact step: success.
+- This confirms CI built an artifact for that run; do not assume the artifact remains available forever.
+
+### Current pull request
+- PR #2: https://github.com/ali321heydari-jpg/Goldai-/pull/2
+- Title: `Document PADRA shared platform foundation`
+- State at last verification: open, draft.
+- Branch: `foundation/padra-platform-blueprint-v2`.
+- Contains documentation-only ecosystem architecture; review/merge when appropriate. Do not merge automatically without checking current PR state and diff.
+
+### Current foundation document
+- `docs/platform/PLATFORM_FOUNDATION.md` is on PR #2 branch, not yet confirmed merged into main.
+- It defines future product boundaries, shared identity/tenancy, AI gateway/model registry, permissioned agent runtime, search/knowledge, API/event conventions, billing, trust/security, localization, dependency direction and phased implementation.
+- This was intentionally documentation-only to avoid slowing the first product.
+
+## 7. Immediate next engineering priorities
+
+Do not start a new ecosystem product now. Continue the first product in this order, adjusting after inspecting actual current code:
+
+1. **Verify the current UI and app flow.** Read all of `MainActivity.kt`, manifest, Gradle config and current screens. Determine what is truly interactive versus placeholder/demo. Capture an accurate feature inventory.
+2. **Live market data adapter.** Implement provider-neutral interfaces and a real source only after evaluating access, licensing, geographic availability, reliability, rate limits and cost. No fake live data. Include source ID, observed-at/received-at timestamps, timezone, instrument, timeframe, candle-finality and freshness.
+3. **Market data quality.** Extend tests for stale/future/missing/out-of-order/duplicate candles, gaps, invalid OHLC, timezone/session and incomplete current candle.
+4. **Candle aggregation and timeframe support.** Ensure derived timeframes use closed candles correctly; explicitly mark current candle provisional.
+5. **Chart UI.** Build a usable independent candlestick chart, indicators/volume profile overlays, timeframe selection, zoom/scroll and clear data-source/freshness display. Avoid adding large dependencies without justification.
+6. **Domestic fair-value context.** Define and test the formula using XAU/USD, USD/IRR and relevant domestic quote conventions; document units, purity, fees/premiums and timestamp alignment. Do not invent a formula or use mismatched timestamps.
+7. **News/context layer.** Source-grounded news with publication/retrieval timestamps and clear fact vs interpretation separation.
+8. **Media AI.** Build on the existing media contracts; add image upload/validation and chart-image interpretation only after a real model/API route and secure server-side key handling are available.
+9. **UX polish, localization, error states, accessibility and privacy.**
+10. **Release verification.** Install/test on an actual Android device when user participation is required; prepare release signing securely and never commit keystores/secrets.
+
+## 8. What may be prepared in parallel without slowing release
+
+Allowed now:
+- Keep architecture docs and API/domain contracts clean and versioned.
+- Record future account/identity, agent, Search, Media, Knowledge, Social, Ventures and subscription requirements.
+- Keep provider interfaces replaceable and testable.
+- Preserve clear boundaries between deterministic analysis, AI interpretation and raw market data.
+- Use tests and documentation to prevent future rewrites.
+
+Not allowed now unless required by the first product:
+- Building separate Social, Search, Ventures or Agent products.
+- Adding backend/cloud/database/authentication infrastructure without a concrete first-release requirement.
+- Adding empty Gradle modules or microservices.
+- Integrating paid services or adding recurring cost without explicit evaluation.
+- Sacrificing first-release reliability for speculative features.
+
+## 9. User collaboration rules
+
+- The user asked that every work session end with an updated recovery link to this file.
+- User prefers the assistant to inspect the repository and perform available work independently; do not ask them to send repository links or paste files when the connected repo is accessible.
+- Ask only one concise question when a decision genuinely blocks progress.
+- When a user action is needed, explain exactly what action, why, and what cannot be done without it.
+- Do not claim background work continues between messages or sessions. Work only when tools are invoked in the active session.
+- Keep progress reports factual: completed, tested, pending, blocked.
+
+## 10. Next exact action
+
+Fetch the latest main HEAD and run status again, then inspect the current app UI and all source files to establish the real product-completion gap. After that, implement the next highest-value first-release item—likely market-data provider boundary/adapter and candle/timeframe validation—only after confirming current contracts and choosing a reliable data source. Keep all changes small, tested and CI-gated. Update this handoff file after each meaningful batch.
