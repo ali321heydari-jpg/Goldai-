@@ -38,7 +38,7 @@ object AdvancedIndicatorEngine {
         }
 
         val adx = adxWilder(candles, period)
-        if (adx == null) warnings += "برای ADX$period تاریخچه کافی نیست؛ حداقل ${2 * period + 1} کندل لازم است."
+        if (adx == null) warnings += "برای ADX$period تاریخچه کافی نیست؛ حداقل ${2 * period} کندل لازم است."
 
         val vwap = if (vwapAnchorMillis == null) null else anchoredVwap(candles, vwapAnchorMillis)
         if (vwap == null) warnings += "VWAP در دسترس نیست؛ حجم معتبر و مثبت پس از نقطه شروع لازم است."
@@ -54,7 +54,7 @@ object AdvancedIndicatorEngine {
 
     /** Wilder ADX; requires enough bars to form period DX values after initial DM/TR smoothing. */
     fun adxWilder(candles: List<Candle>, period: Int = 14): Double? {
-        if (period <= 0 || candles.size < 2 * period + 1 || candles.any { !it.isValid() }) return null
+        if (period <= 0 || candles.size < 2 * period || candles.any { !it.isValid() }) return null
         if (candles.zipWithNext().any { (a, b) -> b.timestampMillis <= a.timestampMillis }) return null
 
         var trSum = 0.0
