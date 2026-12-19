@@ -59,6 +59,33 @@ class AdvancedIndicatorEngineTest {
         assertNull(AdvancedIndicatorEngine.anchoredVwap(series(3, 0.0), 0))
     }
 
+    @Test fun vwapIgnoresZeroVolumeBarsWhenPositiveVolumeRemains() {
+        val input = listOf(
+            Candle(1, 10.0, 12.0, 8.0, 10.0, 0.0),
+            Candle(2, 20.0, 22.0, 18.0, 20.0, 2.0),
+            Candle(3, 30.0, 32.0, 28.0, 30.0, 0.0)
+        )
+        assertEquals(20.0, AdvancedIndicatorEngine.anchoredVwap(input, 1)!!, 1e-9)
+    }
+
+    @Test fun vwapAnchorIsInclusiveAndReturnsNullWhenNoCandlesRemain() {
+        val input = listOf(
+            Candle(10, 10.0, 12.0, 8.0, 10.0, 1.0),
+            Candle(20, 20.0, 22.0, 18.0, 20.0, 3.0)
+        )
+        assertEquals(17.5, AdvancedIndicatorEngine.anchoredVwap(input, 10)!!, 1e-9)
+        assertEquals(20.0, AdvancedIndicatorEngine.anchoredVwap(input, 20)!!, 1e-9)
+        assertNull(AdvancedIndicatorEngine.anchoredVwap(input, 21))
+    }
+
+    @Test fun vwapRejectsUnorderedCandlesEvenWhenTheyPrecedeAnchor() {
+        val input = listOf(
+            Candle(20, 10.0, 12.0, 8.0, 10.0, 1.0),
+            Candle(10, 20.0, 22.0, 18.0, 20.0, 3.0)
+        )
+        assertNull(AdvancedIndicatorEngine.anchoredVwap(input, 30))
+    }
+
     @Test fun bollingerBandwidthIsZeroForFlatPrices() {
         assertEquals(0.0, AdvancedIndicatorEngine.bollingerBandwidth(List(20) { 100.0 })!!, 1e-9)
         assertNull(AdvancedIndicatorEngine.bollingerBandwidth(List(19) { 100.0 }))
