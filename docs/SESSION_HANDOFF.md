@@ -868,3 +868,24 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
   - `8890ac936bffc5154671415343795d27ae3e88c7` correct the lifecycle fixture and as-of cutoff.
 - CI run #193 for the identifier correction was in progress; run #194 for the fixture correction was queued at checkpoint time. Verify run #194 before declaring tests green.
 - No APK is being distributed. Release and physical-device verification gates remain unchanged.
+
+
+## 2026-12-20 engineering update — CI recovery and VWAP/UI hardening
+
+- Re-checked GitHub Actions after the previous checkpoint:
+  - Run #194 (commit `8890ac936bffc5154671415343795d27ae3e88c7`) completed successfully.
+  - Run #195 (handoff commit `2ecc705fe377b5c195002b683d6b9f28d082dc39`) completed successfully.
+  - Both completed backend gateway/media validation tests, Android unit tests, debug APK assembly and artifact upload. This verifies those exact commits; subsequent commits still require their own CI result.
+- Added anchored VWAP regression coverage:
+  - zero-volume bars are ignored when positive volume remains;
+  - anchor timestamp is inclusive;
+  - anchor after the latest candle returns null;
+  - unordered input is rejected even when the malformed ordering is before the selected anchor.
+  - Commit: `0b767cf686df37a5894eee00d44cb6add9c51cd0`.
+- Reviewed the Android demo interface and corrected two clarity/quality issues:
+  - voice transcript concatenation now inserts a real newline instead of the two literal characters backslash+n;
+  - the chart explicitly states that its demo series has a fixed one-minute interval and that changing the request timeframe does not resample the displayed data. This prevents a misleading impression that the chart changes timeframe.
+  - Commit: `3702193be4894c5de1d936b2471419b923112084`.
+- The two latest changes were committed sequentially. Their CI runs must be checked before claiming these new changes pass.
+- Current UI remains a clearly labeled demo shell. Media is previewed and request metadata validated locally; no AI media request is sent. The chart is synthetic and not a market feed. The timeframe selector is request metadata only, not a resampling engine.
+- Next: verify CI for commits `0b767cf` and `3702193`; then prioritize a real local CSV candle-import and validation path, so the existing offline analysis engine can receive user-supplied historical data without paid providers or network access. Keep the import format explicit and reject malformed, unordered, duplicate-time, or incomplete OHLCV rows rather than silently repairing them.
