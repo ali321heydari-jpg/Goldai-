@@ -11,10 +11,30 @@ class AdvancedIndicatorEngineTest {
         }
 
     @Test fun adxIsBoundedAndNeedsSufficientHistory() {
-        assertNull(AdvancedIndicatorEngine.adxWilder(series(28), 14))
+        assertNull(AdvancedIndicatorEngine.adxWilder(series(27), 14))
+        assertNotNull(AdvancedIndicatorEngine.adxWilder(series(28), 14))
         val value = AdvancedIndicatorEngine.adxWilder(series(40), 14)
         assertNotNull(value)
         assertTrue(value!! in 0.0..100.0)
+    }
+
+
+    @Test fun adxMatchesIndependentDirectionalReferenceVectorsAtMinimumLength() {
+        val rising = (0 until 28).map { i ->
+            val close = 100.0 + i
+            Candle(i * 60_000L, close - 0.5, close + 1.0, close - 1.0, close, 10.0)
+        }
+        val falling = (0 until 28).map { i ->
+            val close = 100.0 - i
+            Candle(i * 60_000L, close + 0.5, close + 1.0, close - 1.0, close, 10.0)
+        }
+        val flat = (0 until 28).map { i ->
+            Candle(i * 60_000L, 100.0, 101.0, 99.0, 100.0, 10.0)
+        }
+
+        assertEquals(100.0, AdvancedIndicatorEngine.adxWilder(rising, 14)!!, 1e-9)
+        assertEquals(100.0, AdvancedIndicatorEngine.adxWilder(falling, 14)!!, 1e-9)
+        assertEquals(0.0, AdvancedIndicatorEngine.adxWilder(flat, 14)!!, 1e-9)
     }
 
     @Test fun adxIsNullForInvalidCandles() {
