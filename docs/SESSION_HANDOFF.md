@@ -376,3 +376,7 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 4. Add chart screenshot payload transport and model vision calls only after explicit user consent, size limits, retention/privacy controls, and backend validation.
 5. Add historical labeled dataset/evaluation workflow before claiming a trained PADRA model or signal accuracy.
 6. Live market data, macro fair value (XAUUSD + FX), sourced news, and multi-timeframe alignment remain unconnected.
+
+
+### Gateway hardening follow-up
+- Commit 641878e9cec6c6d2092eb835972c4507bdd15cac applies the configured CORS headers to health, validation-error, and successful analysis responses. This remains a deployment template and is not production-authenticated or deployed.
