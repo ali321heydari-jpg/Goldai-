@@ -2,10 +2,10 @@
 
 > **Purpose:** This is the durable handoff record for continuing work if the ChatGPT conversation is lost or a new chat is opened. Read this file first, then inspect the live GitHub repository and latest CI before changing code. Update this file at the end of every meaningful work session.
 >
-> Last verified: 2026-12-19 (UTC)
+> Last verified: 2026-12-19 20:01 UTC
 > Repository: https://github.com/ali321heydari-jpg/Goldai-
-> Main branch HEAD: `022828cd2cb328e5abfc3260ad77449f5cf05667` (`022828c`)
-> Latest verified CI: run #77, ID `50532698276`, **success**.
+> Main branch HEAD: `72e83422afdb107ce2f3ccfffe5bca14c713762f` (`72e8342`)
+> Latest verified CI: run #78, ID `50532961433`, **success**.
 
 ## 0. Instructions for the next assistant/session
 
@@ -176,6 +176,38 @@ Not allowed now unless required by the first product:
 - Do not claim background work continues between messages or sessions. Work only when tools are invoked in the active session.
 - Keep progress reports factual: completed, tested, pending, blocked.
 
-## 10. Next exact action
+## 10. Verified media-analysis gap and blind-test status (2026-12-19)
 
-Fetch the latest main HEAD and run status again, then inspect the current app UI and all source files to establish the real product-completion gap. After that, implement the next highest-value first-release item—likely market-data provider boundary/adapter and candle/timeframe validation—only after confirming current contracts and choosing a reliable data source. Keep all changes small, tested and CI-gated. Update this handoff file after each meaningful batch.
+A focused source review was performed after the user requested autonomous TradingView chart-image testing.
+
+### What the current app actually does
+- `MainActivity.kt` lets the user pick images/videos, decodes images locally for preview, extracts up to six preview frames per video, and builds/validates a `MediaAnalysisRequest`.
+- The UI explicitly states that selected files are **not sent to a server**, that AI analysis is not active, and that intelligent image/video interpretation is not connected.
+- `MediaAnalysisContracts.kt` defines `MediaAnalysisGateway` as an interface only. No concrete provider implementation or network call was found in the inspected app flow.
+- `TechnicalAnalysisEngine.kt` is a deterministic educational report engine. It returns `WAIT` for usable inputs and `UNAVAILABLE` when data/indicators are insufficient; it is deliberately not a BUY/SELL signal engine.
+- `README.md` also confirms that live/historical market feeds and AI image/video analysis are not implemented.
+
+**Conclusion:** the current APK cannot yet receive a TradingView screenshot, send it to an AI model, interpret the chart image, or generate a directional signal. Do not claim that a chart was sent to or analyzed by the app until a real gateway/provider route exists.
+
+### TradingView blind-test research
+- TradingView's official Bar Replay documentation describes selecting a historical starting bar and revealing subsequent bars step by step: https://www.tradingview.com/support/solutions/43000474024-how-do-i-turn-bar-replay-on/
+- Official data-availability limits vary by symbol, timeframe and plan: https://www.tradingview.com/support/solutions/43000692816-how-much-data-is-available-for-bar-replay/
+- A public XAUUSD snapshot was found, but it contains later candles and annotations; it is **not** a valid blind-test input and was not used as a passing test.
+- No authenticated TradingView browser session or direct browser-control tool was available in this run, so no genuine Bar Replay screenshots were captured.
+
+### CI and artifact verification
+- Current main HEAD: `72e83422afdb107ce2f3ccfffe5bca14c713762f` — `Add durable project session handoff and recovery checkpoint`.
+- GitHub Actions run #78, ID `50532961433`: completed successfully.
+- Unit tests, debug APK assembly and artifact upload all succeeded.
+- Artifact: `Padra-Gold-AI-Analyst-debug`, ID `17328355093`, 15,935,392 bytes; expires 2027-03-19.
+- Run URL: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50532961433
+
+### Next exact implementation sequence
+1. Add a real, provider-neutral media upload/gateway implementation; keep model credentials server-side and never embed secrets in the APK.
+2. Add a concrete backend/model provider only after provider access, cost and credential handling are resolved; add integration tests proving bytes are uploaded and a result is returned.
+3. Build a repeatable blind-test harness: historical chart screenshot at a fixed cutoff, hide all later candles, store timestamp/symbol/timeframe/source, collect model output before revealing future bars, then score the predefined outcome window. Include trending, ranging and volatile regimes; report abstentions and uncertainty, not just apparent wins.
+4. Only after the media gateway is real, capture several valid Bar Replay snapshots and send them through the app. Until then, do not claim the app has passed image-analysis or signal-accuracy tests.
+
+## 11. Next exact action
+
+Implement the missing media-analysis transport/provider seam and its tests without adding any paid provider or secret. If a concrete AI provider is required, first evaluate a genuinely available no-cost option and document its limits; do not fake a model response. Then update this handoff and verify CI again.
