@@ -29,8 +29,8 @@ class AdvancedIndicatorEngineTest {
             Candle(2, 20.0, 22.0, 18.0, 20.0, 1.0),
             Candle(3, 30.0, 32.0, 28.0, 30.0, 3.0)
         )
-        val expected = (((20.0 + 22.0 + 20.0) / 3.0) * 1.0 +
-            ((30.0 + 32.0 + 30.0) / 3.0) * 3.0) / 4.0
+        val expected = (((18.0 + 22.0 + 20.0) / 3.0) * 1.0 +
+            ((28.0 + 32.0 + 30.0) / 3.0) * 3.0) / 4.0
         assertEquals(expected, AdvancedIndicatorEngine.anchoredVwap(input, 2)!!, 1e-9)
     }
 
