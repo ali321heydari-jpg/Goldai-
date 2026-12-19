@@ -10,7 +10,7 @@ data class OfflineAnalysisResult(
     val status: OfflineAnalysisStatus,
     val bias: OfflineDirectionalBias,
     val score: Int,
-    val confidence: Double,
+    val ruleStrength: Double,
     val latestClose: Double?,
     val ema20: Double?,
     val ema50: Double?,
@@ -108,7 +108,8 @@ object OfflineTechnicalAnalysisEngine {
         warnings += structure.warnings
         warnings += "این تحلیل محلی و قانون‌محور است؛ خبر، اونس/دلار زنده و داده پس از قطع اینترنت در آن وجود ندارد."
         warnings += "پیوت، BOS و سطوح حمایت/مقاومت تقریبی‌اند؛ این خروجی دستور خرید/فروش یا نقطه ورود نیست."
-        val confidence = when (kotlin.math.abs(score)) {
+        warnings += "قدرت قواعد (Rule Strength) فقط شدت امتیازدهی داخلی است؛ احتمال آماری موفقیت یا نرخ برد نیست و با بک‌تست کالیبره نشده است."
+        val ruleStrength = when (kotlin.math.abs(score)) {
             0, 1 -> 0.35
             2 -> 0.45
             3 -> 0.60
@@ -116,7 +117,7 @@ object OfflineTechnicalAnalysisEngine {
             else -> 0.75
         }
         return OfflineAnalysisResult(
-            OfflineAnalysisStatus.AVAILABLE, bias, score, confidence, close, ema20, ema50,
+            OfflineAnalysisStatus.AVAILABLE, bias, score, ruleStrength, close, ema20, ema50,
             rsi, atr, structure.latestBreak, support, resistance, dataAsOfMillis,
             evidence, warnings
         )
