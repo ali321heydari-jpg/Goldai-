@@ -64,18 +64,26 @@ class MainActivity : ComponentActivity() {
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
     var selectedMediaUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    var selectedMediaType by remember { mutableStateOf("") }
+    var selectedMediaTypes by remember { mutableStateOf<Map<Uri, String>>(emptyMap()) }
     var selectedAudio by remember { mutableStateOf<Uri?>(null) }
     var analysisNote by remember { mutableStateOf("") }
     var previewBitmaps by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var videoFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var mediaStatus by remember { mutableStateOf("هنوز رسانه‌ای پردازش نشده است.") }
     var requestStatus by remember { mutableStateOf("برای آماده‌سازی درخواست، عکس یا ویدئو و توضیحات را اضافه کن.") }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) { selectedMediaUris = uris.take(12); selectedMediaType = "تصویر" } }
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) { selectedMediaUris = uris.take(12); selectedMediaType = "ویدئو" } }
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            val chosen = uris.take(12)
+            selectedMediaUris = chosen
+            selectedMediaTypes = chosen.associateWith { uri ->
+                val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+                if (mime.startsWith("image/")) "تصویر" else if (mime.startsWith("video/")) "ویدئو" else "نامشخص"
+            }
+        }
+    }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) selectedAudio = uri }
     
-    LaunchedEffect(selectedMediaUris, selectedMediaType) {
+    LaunchedEffect(selectedMediaUris, selectedMediaTypes) {
         val uris = selectedMediaUris
         if (uris.isNotEmpty()) {
             mediaStatus = "در حال آماده‌سازی رسانه‌ها…"
@@ -84,9 +92,9 @@ class MainActivity : ComponentActivity() {
                 val frames = mutableListOf<Bitmap>()
                 uris.forEach { uri ->
                     try {
-                        if (selectedMediaType == "تصویر") {
-                            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.let(images::add)
-                        } else if (frames.size < 48) {
+                        when (selectedMediaTypes[uri]) {
+                        "تصویر" -> context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.let(images::add)
+                        "ویدئو" -> if (frames.size < 48) {
                             val retriever = MediaMetadataRetriever()
                             try {
                                 retriever.setDataSource(context, uri)
@@ -98,6 +106,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             } finally { retriever.release() }
                         }
+                        else -> Unit
+                        }
                     } catch (_: Exception) { }
                 }
                 Pair(images, frames)
@@ -105,8 +115,8 @@ class MainActivity : ComponentActivity() {
             previewBitmaps = result.first
             videoFrames = result.second
             mediaStatus = when {
-                selectedMediaType == "تصویر" && previewBitmaps.isNotEmpty() -> previewBitmaps.size.toString() + " تصویر با موفقیت خوانده شد."
-                selectedMediaType == "ویدئو" && videoFrames.isNotEmpty() -> videoFrames.size.toString() + " فریم از " + uris.size + " ویدئو استخراج شد."
+                previewBitmaps.isNotEmpty() || videoFrames.isNotEmpty() ->
+                    previewBitmaps.size.toString() + " تصویر و " + videoFrames.size.toString() + " فریم ویدئویی آماده شد."
                 else -> "خواندن رسانه ناموفق بود یا قالب آن پشتیبانی نمی‌شود."
             }
         }
@@ -125,14 +135,15 @@ class MainActivity : ComponentActivity() {
                 Text("ارسال نمودار برای تحلیل", fontWeight=FontWeight.Bold)
                 Text("عکس نمودار یا ویدئوی حرکت قیمت را از گالری انتخاب کن.", fontSize=12.sp, color=MaterialTheme.colorScheme.secondary)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Button(onClick={imagePicker.launch("image/*")}, modifier=Modifier.weight(1f)) { Text("انتخاب عکس") }
-                    OutlinedButton(onClick={videoPicker.launch("video/*")}, modifier=Modifier.weight(1f)) { Text("انتخاب ویدئو") }
+                    Button(onClick={mediaPicker.launch(arrayOf("image/*", "video/*"))}, modifier=Modifier.weight(1f)) { Text("انتخاب عکس و ویدئو") }
                 }
                 OutlinedButton(onClick={audioPicker.launch("audio/*")}, modifier=Modifier.fillMaxWidth()) { Text("افزودن توضیح صوتی") }
                 OutlinedTextField(value=analysisNote,onValueChange={analysisNote=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیح متنی (اختیاری)")},placeholder={Text("مثلاً نماد، تایم‌فریم و چیزی که می‌خواهی بررسی شود…")},minLines=2)
                 if (selectedAudio != null) Text("توضیح صوتی انتخاب شد", color=MaterialTheme.colorScheme.primary, fontSize=12.sp)
                 if (selectedMediaUris.isNotEmpty()) {
-                    Text(selectedMediaUris.size.toString() + " مورد " + selectedMediaType + " انتخاب شد", color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.SemiBold)
+                    val imageCount = selectedMediaTypes.values.count { it == "تصویر" }
+                    val videoCount = selectedMediaTypes.values.count { it == "ویدئو" }
+                    Text(selectedMediaUris.size.toString() + " فایل انتخاب شد: " + imageCount + " تصویر، " + videoCount + " ویدئو", color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.SemiBold)
                     Text("رسانه انتخاب شده است؛ هنوز به سرور تحلیل ارسال نمی‌شود و تحلیل خودکار فعال نیست.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 } else Text("هنوز فایلی انتخاب نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 
