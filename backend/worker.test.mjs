@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.ts";
+
+const env = {
+  OPENAI_API_KEY: "openai-test-secret",
+  GEMINI_API_KEY: "gemini-test-secret",
+  PADRA_GATEWAY_TOKEN: "gateway-test-token",
+  ALLOWED_ORIGIN: "https://padra.example",
+};
+
+function makeInput() {
+  return {
+    instrument: "XAUUSD",
+    timeframe: "M5",
+    asOfMillis: 50,
+    source: "fixture",
+    candles: Array.from({ length: 50 }, (_, i) => ({
+      t: i + 1, o: 100, h: 102, l: 99, c: 101, v: 10,
+    })),
+  };
+}
+
+function request(body, headers = {}, url = "https://gateway.example/v1/analyze") {
+  return new Request(url, {
+    method: "POST",
+    headers: { origin: "https://padra.example", "content-type": "application/json", ...headers },
+    body,
+  });
+}
+
+test("rejects analysis without gateway bearer token", async () => {
+  const response = await worker.fetch(request(JSON.stringify(makeInput())), env);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "unauthorized" });
+});
+
+test("rejects unapproved browser origin before provider calls", async () => {
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token", origin: "https://evil.example" }),
+    env,
+  );
+  assert.equal(response.status, 403);
+});
+
+test("rejects malformed or undersized candle input", async () => {
+  const input = makeInput();
+  input.candles.pop();
+  const response = await worker.fetch(
+    request(JSON.stringify(input), { authorization: "Bearer gateway-test-token" }),
+    env,
+  );
+  assert.equal(response.status, 422);
+});
+
+test("enforces body limit even without content-length header", async () => {
+  const response = await worker.fetch(
+    request(JSON.stringify({ note: "x".repeat(260_000) }), { authorization: "Bearer gateway-test-token" }),
+    env,
+  );
+  assert.equal(response.status, 413);
+});
+
+test("queries both providers and keeps Gemini key out of URL", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: new Headers(init.headers) });
+    if (String(url).includes("api.openai.com")) {
+      return Response.json({ choices: [{ message: { content: JSON.stringify({
+        bias: "NEUTRAL", confidence: 0.6, evidence: [], contradictions: [],
+        invalidations: [], missingData: [],
+      }) } }] });
+    }
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+      bias: "NEUTRAL", confidence: 0.6, evidence: [], contradictions: [],
+      invalidations: [], missingData: [],
+    }) }] } }] });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }),
+    env,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
+  const gemini = calls.find((call) => call.url.includes("generativelanguage.googleapis.com"));
+  assert.ok(gemini);
+  assert.equal(new URL(gemini.url).searchParams.has("key"), false);
+  assert.equal(gemini.headers.get("x-goog-api-key"), "gemini-test-secret");
+  const payload = await response.json();
+  assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"]);
+});
