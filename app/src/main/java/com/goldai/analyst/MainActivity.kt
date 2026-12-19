@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (spoken.isNotBlank()) {
                 voiceTranscript = spoken
-                analysisNote = listOf(analysisNote, spoken).filter { it.isNotBlank() }.joinToString("\\n")
+                analysisNote = listOf(analysisNote, spoken).filter { it.isNotBlank() }.joinToString("\n")
                 voiceStatus = "گفتار به متن تبدیل شد؛ متن به توضیحات درخواست افزوده شد."
             } else voiceStatus = "متنی از گفتار دریافت نشد."
         } else voiceStatus = "ورودی صوتی لغو شد یا سرویس تشخیص گفتار در دسترس نبود."
@@ -337,7 +337,7 @@ class MainActivity : ComponentActivity() {
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it},label={Text(it,fontSize=10.sp)}) } }
                     PriceChart(demoCloses)
-                    Text("تایم‌فریم انتخابی: $timeframe • داده ساختگی آموزشی",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("تایم‌فریم انتخابی برای درخواست: $timeframe • نمودار فعلی دادهٔ ساختگی با فاصلهٔ ثابت ۱ دقیقه است و با تغییر انتخاب، بازنمونه‌گیری نمی‌شود",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("اندیکاتورها",fontWeight=FontWeight.Bold)
