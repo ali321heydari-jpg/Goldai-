@@ -189,7 +189,7 @@ object TechnicalAnalysisEngine {
                         instrument, timeframe.displayName, usableClosedCandles.last().timestampMillis, source, 0.35
                     )
                     supporting += EvidenceItem(
-                        "market-structure-zone-types",
+                        "market-structure-zones",
                         EvidencePolarity.NEUTRAL,
                         "${structure.fairValueGaps.size} ناحیه FVG، ${structure.supplyDemandZones.size} ناحیه عرضه/تقاضای تقریبی، ${structure.swingHighs.size} سقف پیوت و ${structure.swingLows.size} کف پیوت شناسایی شد؛ قواعد تقریبی‌اند و Order Block نهادی یا سفارش‌های واقعی را اثبات نمی‌کنند.",
                         instrument, timeframe.displayName, usableClosedCandles.last().timestampMillis, source, 0.35
