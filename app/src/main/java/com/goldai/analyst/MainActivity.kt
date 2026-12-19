@@ -3,6 +3,8 @@ package com.goldai.analyst
 import com.goldai.analyst.analysis.Candle
 import com.goldai.analyst.analysis.IndicatorEngine
 import com.goldai.analyst.analysis.CandleCsvParser
+import com.goldai.analyst.analysis.CandleDatasetDiagnostics
+import com.goldai.analyst.analysis.CandleDatasetDiagnosticsEngine
 import com.goldai.analyst.media.FrameTimestamp
 import com.goldai.analyst.media.MediaAsset
 import com.goldai.analyst.media.MediaAnalysisRequest
@@ -117,6 +119,7 @@ class MainActivity : ComponentActivity() {
     var csvStatus by remember { mutableStateOf("هنوز فایل کندل تاریخی وارد نشده است.") }
     var importedCandleCount by remember { mutableIntStateOf(0) }
     var importedLatestAt by remember { mutableStateOf<Long?>(null) }
+    var csvDiagnostics by remember { mutableStateOf<CandleDatasetDiagnostics?>(null) }
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             csvStatus = "در حال خواندن و اعتبارسنجی CSV…"
@@ -141,14 +144,17 @@ class MainActivity : ComponentActivity() {
                 if (parsed == null) {
                     importedCandleCount = 0
                     importedLatestAt = null
+                    csvDiagnostics = null
                     csvStatus = "خواندن فایل ناموفق بود یا حجم آن بیش از حد مجاز است."
                 } else if (parsed.isSuccess) {
                     importedCandleCount = parsed.candles.size
                     importedLatestAt = parsed.candles.last().timestampMillis
+                    csvDiagnostics = CandleDatasetDiagnosticsEngine.inspect(parsed.candles)
                     csvStatus = "اعتبارسنجی موفق: ${parsed.candles.size} کندل مرتب و معتبر خوانده شد. این داده هنوز به نمودار یا موتور تحلیل متصل نشده است."
                 } else {
                     importedCandleCount = 0
                     importedLatestAt = null
+                    csvDiagnostics = null
                     csvStatus = "فایل رد شد: " + parsed.errors.take(3).joinToString(" ")
                 }
             }
@@ -382,6 +388,15 @@ class MainActivity : ComponentActivity() {
                     if(importedCandleCount>0) {
                         MetricRow("تعداد کندل معتبر",importedCandleCount.toString())
                         MetricRow("آخرین زمان فایل",importedLatestAt?.toString() ?: "—")
+                        csvDiagnostics?.let { diagnostics ->
+                            MetricRow("فاصلهٔ میانهٔ کندل‌ها",diagnostics.medianIntervalMillis?.toString() ?: "نامشخص")
+                            MetricRow("بزرگ‌ترین فاصله",diagnostics.largestIntervalMillis?.toString() ?: "نامشخص")
+                            MetricRow("شکاف‌های زمانی",diagnostics.gapCount.toString())
+                            MetricRow("پوشش دادهٔ حجم","%.1f%%".format(diagnostics.volumeCoveragePercent))
+                            diagnostics.warnings.forEach { warning ->
+                                Text("• " + warning,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
+                            }
+                        }
                         Text("ورود موفق فقط صحت ساختاری فایل را تأیید می‌کند؛ بسته بودن کندل‌ها، پیوستگی تاریخچه و هم‌خوانی نماد/تایم‌فریم باید جداگانه بررسی شوند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     }
                 } } }
