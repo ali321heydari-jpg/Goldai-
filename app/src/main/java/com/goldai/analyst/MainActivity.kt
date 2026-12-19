@@ -91,12 +91,27 @@ class MainActivity : ComponentActivity() {
                 } } }
             } else if(tab=="تحلیل") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("چارچوب تحلیل آموزشی",fontWeight=FontWeight.Bold)
-                    Text("• روند: مقایسه EMA20 و EMA50")
-                    Text("• مومنتوم: بررسی RSI14")
-                    Text("• نوسان: بررسی ATR14")
-                    Text("• ساختار بازار: در نسخه‌های بعدی BOS، CHoCH، FVG و نواحی عرضه/تقاضا")
-                    Text("این صفحه سیگنال خریدوفروش یا توصیه ورود و خروج تولید نمی‌کند.",color=MaterialTheme.colorScheme.tertiary)
+                    Text("تحلیل و سناریوی آموزشی",fontWeight=FontWeight.Bold)
+                    val e20 = ema(demoCloses,20)
+                    val e50 = ema(demoCloses,50)
+                    val momentum = rsi(demoCloses)
+                    val volatility = atr(demoCloses)
+                    val bullish = e20 > e50 && momentum >= 50.0 && momentum < 70.0
+                    val bearish = e20 < e50 && momentum <= 50.0 && momentum > 30.0
+                    val bias = when { bullish -> "تمایل صعودی (BUY آموزشی)"; bearish -> "تمایل نزولی (SELL آموزشی)"; else -> "انتظار (WAIT)" }
+                    Text("نتیجهٔ سناریو: $bias",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary,fontSize=18.sp)
+                    Text("بازار: $market • تایم‌فریم: $timeframe • منبع: دادهٔ ساختگی Demo")
+                    Divider()
+                    Text("شواهد محاسباتی",fontWeight=FontWeight.SemiBold)
+                    MetricRow("EMA 20","%.2f".format(e20))
+                    MetricRow("EMA 50","%.2f".format(e50))
+                    MetricRow("RSI 14","%.1f".format(momentum))
+                    MetricRow("ATR تقریبی","%.2f".format(volatility))
+                    Text(when { bullish -> "EMA20 بالاتر از EMA50 است و RSI در محدودهٔ مومنتوم مثبتِ غیر افراطی قرار دارد."; bearish -> "EMA20 پایین‌تر از EMA50 است و RSI مومنتوم منفی را نشان می‌دهد."; else -> "شرایط روند و مومنتوم هم‌زمان تأیید کافی نمی‌دهند؛ در این نمونه بهتر است نتیجه WAIT باشد." },fontSize=13.sp)
+                    Divider()
+                    Text("مواردی که هنوز بررسی نشده‌اند",fontWeight=FontWeight.SemiBold)
+                    Text("ساختار بازار (BOS/CHoCH)، نقدینگی، FVG، Order Block، حجم، اخبار، اونس/دلار و ارزش منصفانه هنوز به دادهٔ واقعی متصل نیستند.")
+                    Text("این خروجی فقط نمایش منطق اولیه روی دادهٔ ساختگی است؛ سیگنال بازار زنده، نقطهٔ ورود، حد ضرر یا هدف قیمتی ارائه نمی‌کند.",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
                 } } }
             } else {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
