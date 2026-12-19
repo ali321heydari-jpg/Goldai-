@@ -749,3 +749,43 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 5. Define versioned strategy contracts and no-trade/abstention semantics before implementing individual strategy rules.
 6. Continue zero-cost/offline-first; no paid feeds, model APIs, hosting, provider calls, deployment or auto-execution without explicit approval.
 7. Update this handoff after the next meaningful implementation session.
+
+
+## 30. Final quality gate and direct Android installation requirement (2026-12-20)
+
+### User requirements
+- User explicitly requires that no known problem/error remain at project completion.
+- Explain honestly that absolute zero defects cannot be guaranteed for software; release policy is zero known release-blocking/high-severity defects, all required gates passing, and no unresolved known defect without explicit risk acceptance.
+- User reports prior APK links led to a file browser/downloaded files flow, requiring manual navigation through Downloads/settings. Final delivery must instead be a direct standalone APK asset link that opens Android's package installer after download/open, subject to Android's normal permission prompt. Never claim Android security prompts can be bypassed.
+- Do not provide partial APKs. Final installation link only after complete release candidate passes.
+
+### Repository inspection
+- `app/build.gradle.kts` currently contains:
+  - namespace `com.goldai.analyst`
+  - applicationId `com.goldai.analyst.test`
+  - minSdk 26, targetSdk 35
+  - versionCode 2, versionName `0.1.1-test`
+  - no explicit release signing configuration observed.
+- `.github/workflows/android.yml` runs backend tests, `gradle testDebugUnitTest`, `gradle assembleDebug`, and uploads `app/build/outputs/apk/debug/app-debug.apk` as a GitHub Actions artifact named `Padra-Gold-AI-Analyst-debug`.
+- Actions artifact download is not the desired direct standalone APK link; it commonly arrives as an archive. Final distribution should attach a standalone `.apk` file to a versioned GitHub Release and provide the direct asset URL.
+- Release signing key must be stable across versions for in-place upgrades. Never commit keystore/passwords. Protected CI secrets require owner provisioning. A throwaway debug key is not acceptable for public updates.
+- Before first public distribution, review package ID and version values carefully. Do not change applicationId after distribution without a deliberate migration plan.
+
+### Roadmap
+- Added section 56 to `docs/PADRA_INTELLIGENCE_ROADMAP.md`: zero-known-critical-defect release gate, exact-commit build provenance, artifact SHA-256, signing fingerprint, clean install/upgrade/device checks, direct standalone APK release asset, and Android package-installer flow.
+- Roadmap commit: `a83b70bfa6472d1d5a8fb5fa5d4db69a092eaaf3`.
+
+### Acceptance gates before final delivery
+1. Unit, integration, regression, static/lint and dependency/security checks pass on the exact release commit.
+2. Install and launch on representative Android versions/devices; test clean install and upgrade over the previous signed version.
+3. Validate RTL, permissions, offline/data-error states, persistence/migrations, accessibility, performance and crash-free core flows.
+4. Sign with stable release key; verify signature continuity and monotonically increasing versionCode.
+5. Publish standalone APK asset (not ZIP) and test its direct URL on Android browser.
+6. Confirm downloaded APK opens Android Package Installer; document only unavoidable platform permission prompts.
+7. Record checksum, version, signing fingerprint, CI run and known limitations. No release link before these checks.
+
+### Current state / next work
+- No standalone release APK or public release asset exists.
+- No stable release signing secret has been provisioned/verified.
+- CI after recent commits has not been observed as passing. Do not claim release readiness.
+- Next: verify current workflow and CI; add release build/signing workflow only after deciding a safe secret-provisioning process; do not generate or publish a final release before owner approval of signing-key setup.
