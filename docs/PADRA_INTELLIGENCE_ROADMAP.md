@@ -196,3 +196,55 @@ Only after the core Android experience, data-quality states, chart, analysis rep
 - The analysis engine must receive normalized, timestamped market snapshots and retain provenance.
 - Chart UI must visually distinguish live provisional values, closed bars, delayed feeds and offline cached data.
 - Any external market connection is opt-in and must pass cost, license, privacy and security review.
+
+
+## 52. Expanded price-zone taxonomy and lifecycle (approved 2026-12-20)
+
+PADRA's zone engine should recognize and explain, where the underlying data supports it:
+- Horizontal support/resistance, prior day/week highs and lows, session ranges and confirmed swing levels.
+- Supply/demand and origin-candle zones, explicitly labeled heuristic unless independently validated.
+- Bullish/bearish FVG and imbalance regions, with fill/mitigation progress and invalidation.
+- Order-block candidates only when the exact rule is versioned; do not imply institutional order visibility.
+- Liquidity-sweep/reclaim candidates, equal highs/lows and clustered extrema, labeled as inferred liquidity rather than observed resting orders.
+- Volume Profile POC/VAH/VAL and high/low-volume areas only when volume semantics are documented; OHLCV distribution approximations must be labeled.
+- VWAP/anchored VWAP and mean-reversion bands only with a declared anchor/session and valid volume.
+- Pivot levels, range boundaries, gaps and breakout/retest zones.
+
+Every zone must carry type, bounds, instrument/timeframe, formation timestamp, source/rule version, confidence/quality description (not win probability), freshness, touches, penetration/mitigation, invalidation and warnings. Zone merge/overlap must preserve source provenance. A wick touch and a close-based invalidation are distinct events. Historical evaluation must never use bars after the as-of timestamp.
+
+## 53. Strategy library and rule governance (approved 2026-12-20)
+
+Build a versioned educational strategy library, not a menu of unverified "signals":
+- Trend-following and pullback continuation.
+- Breakout, close-confirmation and retest.
+- Range rotation and mean reversion.
+- Volatility compression/expansion.
+- Market-structure shift and swing continuation.
+- Multi-timeframe context/trigger combinations.
+- Volume/auction context where trustworthy volume or trade-at-price data exists.
+- Cross-market/fair-value context where synchronized series are present.
+
+Each strategy definition must specify instrument/timeframe scope, required inputs, entry-condition hypothesis, confirmation timing, invalidation, exit/timeout logic, costs, no-trade conditions, parameter version and known limitations. The app must distinguish an educational pattern observation from a validated strategy. Strategies remain disabled from any live recommendation surface until they pass chronological walk-forward, untouched holdout, cost, regime and parameter-stability tests. No auto-execution.
+
+## 54. Zone lifecycle engine — initial implementation boundary
+
+An initial deterministic lifecycle evaluator now exists in:
+- `app/src/main/java/com/goldai/analyst/analysis/ZoneLifecycleEngine.kt`
+- `app/src/test/java/com/goldai/analyst/analysis/ZoneLifecycleEngineTest.kt`
+
+It classifies a supplied zone as FRESH, TESTED or INVALIDATED, counts later OHLC overlaps, records first/last touch and uses close-through-boundary invalidation by zone polarity. It excludes the formation candle and earlier bars. It emits an explicit warning that OHLC cannot reveal intrabar event order or actual resting orders. This is a standalone engine and is not yet integrated into reports or chart UI. CI verification is pending.
+
+## 55. Additional PADRA concepts
+
+- **Session and auction map:** session high/low, opening range, overnight range and session transitions with explicit exchange calendar/timezone.
+- **Zone confluence matrix:** show overlapping independent zone types and shared data dependencies without double-counting correlated evidence.
+- **Multi-resolution zone projection:** project higher-timeframe zones onto lower-timeframe charts while preserving the original timeframe and formation time.
+- **Pattern grammar:** versioned event sequences (compression → expansion → retest, sweep → reclaim, range break → failed follow-through) rather than isolated candle-name recognition.
+- **Strategy explainability cards:** display exact rule clauses that passed, failed or were unavailable.
+- **No-trade opportunity cost audit:** evaluate abstention versus simple baselines after the fact, without shaming the user for not trading.
+- **Synthetic-data and adversarial tests:** generate controlled price paths to test edge cases, not to claim market predictability.
+- **Rule interaction audit:** detect when two strategy rules conflict or are merely aliases of the same underlying price event.
+- **Market calendar risk layer:** mark scheduled closures, holidays and known session transitions only from a trustworthy calendar source; no fabricated event feed.
+- **Personal research notebook:** let the user annotate charts and attach a hypothesis to a zone/strategy, then test it blind against later bars.
+- **Data lineage explorer:** trace each report field back to source quotes, candle rows, calculation version and assumptions.
+- **Cross-platform golden vectors:** ensure Android, web and any future PADRA-owned analysis implementation produce identical outputs from identical normalized inputs.
