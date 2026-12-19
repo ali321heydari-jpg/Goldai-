@@ -293,3 +293,15 @@ Next: verify CI for the latest HEAD, then implement the real authenticated uploa
 - Fixed that exact label to `return@mapIndexedNotNull` in commit a578d9608a9f205d96dc60fc3daa481cc3051dbc. The fix is committed; its CI result must still be checked before claiming the build passes.
 - User approved a zero-cost-first direction combining a deterministic PADRA analysis engine, OpenAI and Gemini adapters, and a gradually specialized open-source/self-hosted model. No paid API, hosting, or training spend is authorized. Keep provider credentials out of Android and source control. Implement contracts and local tests first; actual external API calls require a user-supplied key and incur provider usage charges unless a genuinely free allowance is available.
 - Next actions: verify CI for a578d96; then implement a provider-neutral AI request/result contract and a conservative consensus/evaluation layer in the domain, with tests. Keep all model output advisory and evidence-linked; missing/stale data or model disagreement must result in WAIT/UNAVAILABLE. Do not add a heavy model dependency or pretend a local model is trained/production-ready.
+
+
+## 2026-12-20 continuation — provider consensus foundation
+
+- Fixed the confirmed Kotlin compilation error in MainActivity.kt (commit a578d9608a9f205d96dc60fc3daa481cc3051dbc): the indexed media mapping now uses the correct lambda return label. Run #97 was queued/in progress when checked; this fix is not yet CI-verified.
+- Added `analysis/AiConsensusEngine.kt` (commit 2e50f90ec093fdd8d2489bd5b92f09040931b01b): provider-neutral assessment types for OpenAI, Gemini and PADRA local model; validates model version, timestamps, stale/future data, confidence range and evidence references; deduplicates provider votes; requires at least two valid providers and a strict majority for a directional research bias; otherwise abstains. Model-reported confidence is not used as vote weight.
+- Added `AiConsensusEngineTest.kt` (commit abfedf450e376ada867546ac19c871fddc417164) for majority, disagreement, stale data, insufficient provider count, and confidence-weighting resistance.
+- CI runs #99 and #100 were queued for the new source/test commits at last check. Do not claim tests pass until the latest run completes successfully.
+- These are domain contracts and deterministic tests only. No OpenAI/Gemini API adapter, backend gateway, local model runtime/training, or live market feed has been connected. The local model is represented as a provider slot, not a trained model.
+- Zero-cost constraint: continue with Kotlin/JVM unit tests, free CI, and architecture/code work. Do not add paid cloud resources, paid datasets, paid APIs, or heavy model runtime dependencies without explicit approval. Actual vendor inference requires user-managed credentials and may incur charges.
+
+Next: check runs #97–#100 and fix any failures; then implement a provider-neutral gateway/backend contract without embedding secrets in Android, improve deterministic market-structure analysis with fixture-based tests, and resume the selected original PADRA logo/media-picker UI work.
