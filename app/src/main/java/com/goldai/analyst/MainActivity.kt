@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
@@ -163,7 +164,7 @@ class MainActivity : ComponentActivity() {
         } }}
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=20.dp)) {
-            item { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) { Surface(color=MaterialTheme.colorScheme.primary,shape=RoundedCornerShape(12.dp)) { Text("P",modifier=Modifier.padding(horizontal=13.dp,vertical=7.dp),fontSize=25.sp,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onPrimary) }; Column { Text("Padra Gold AI Analyst",fontSize=21.sp,fontWeight=FontWeight.Bold); Text("نسخه آزمایشی — داده‌های نمایشی، نه قیمت زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=11.sp) } } }
+            item { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) { Image(painter=painterResource(id=com.goldai.analyst.R.drawable.ic_padra_lion),contentDescription="نشان شیر طلایی PADRA",modifier=Modifier.size(76.dp)); Column { Text("PADRA",fontSize=21.sp,fontWeight=FontWeight.Black); Text("Gold AI Analyst",fontSize=14.sp,fontWeight=FontWeight.SemiBold); Text("نسخه آزمایشی — داده‌های نمایشی، نه قیمت زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=11.sp) } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text("ارسال نمودار برای تحلیل", fontWeight=FontWeight.Bold)
                 Text("عکس نمودار یا ویدئوی حرکت قیمت را از گالری انتخاب کن.", fontSize=12.sp, color=MaterialTheme.colorScheme.secondary)
