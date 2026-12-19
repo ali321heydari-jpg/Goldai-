@@ -284,3 +284,12 @@ Implement the missing media-analysis transport/provider seam and its tests witho
 - This change has not yet been validated by CI. Earlier runs #90–#93 cover earlier commits only; verify the run for this exact commit before treating it as tested.
 
 Next: verify CI for the latest HEAD, then implement the real authenticated upload + backend inference path once the provider decision is made. Do not send local URIs to a backend; stream bytes through an authenticated upload flow and keep model credentials server-side.
+
+## 2026-12-20 continuation — CI repair and zero-cost architecture direction
+
+- Re-read the live repository architecture, analysis engine, report contracts, media contracts, and current handoff before changes.
+- Confirmed the app currently has deterministic indicator/technical-report components and provider-neutral media request contracts, but no production market-data adapter, no connected vision provider, and no backend AI gateway. Do not represent these as live capabilities.
+- Checked Actions run #96 (commit 0ba3f2b): failed at Kotlin compilation in MainActivity.kt:220 because a lambda label still used `return@mapNotNull` after the collection was changed to `mapIndexedNotNull`.
+- Fixed that exact label to `return@mapIndexedNotNull` in commit a578d9608a9f205d96dc60fc3daa481cc3051dbc. The fix is committed; its CI result must still be checked before claiming the build passes.
+- User approved a zero-cost-first direction combining a deterministic PADRA analysis engine, OpenAI and Gemini adapters, and a gradually specialized open-source/self-hosted model. No paid API, hosting, or training spend is authorized. Keep provider credentials out of Android and source control. Implement contracts and local tests first; actual external API calls require a user-supplied key and incur provider usage charges unless a genuinely free allowance is available.
+- Next actions: verify CI for a578d96; then implement a provider-neutral AI request/result contract and a conservative consensus/evaluation layer in the domain, with tests. Keep all model output advisory and evidence-linked; missing/stale data or model disagreement must result in WAIT/UNAVAILABLE. Do not add a heavy model dependency or pretend a local model is trained/production-ready.
