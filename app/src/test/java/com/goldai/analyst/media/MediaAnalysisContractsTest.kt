@@ -61,7 +61,7 @@ class MediaAnalysisContractsTest {
 
     @Test fun rejectsDuplicateIdsAndAggregatePayloadOverLimit() {
         assertNotNull(request(image("same"), image("same")).validationError())
-        val oversized = (1..12).map { image("img-$it").copy(sizeBytes = 20L * 1024 * 1024) }
+        val oversized = (1..3).map { index -> video().copy(id = "video-$index", sizeBytes = 150L * 1024 * 1024) }
         assertNotNull(request(*oversized.toTypedArray()).validationError())
     }
 
