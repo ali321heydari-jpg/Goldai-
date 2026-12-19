@@ -7,8 +7,12 @@ import org.junit.Test
 class MediaAnalysisContractsTest {
     private fun image(id: String = "img-1") = MediaAsset(id, MediaKind.IMAGE, "image/png", 1024L)
     private fun video() = MediaAsset(
-        "vid-1", MediaKind.VIDEO, "video/mp4", 2048L, 10_000L,
-        listOf(FrameTimestamp(1_000L), FrameTimestamp(5_000L))
+        id = "vid-1",
+        kind = MediaKind.VIDEO,
+        mimeType = "video/mp4",
+        sizeBytes = 2048L,
+        durationMillis = 10_000L,
+        frameTimestamps = listOf(FrameTimestamp(1_000L), FrameTimestamp(5_000L))
     )
     private fun request(vararg assets: MediaAsset) = MediaAnalysisRequest(
         "req-1", assets.toList(), "XAU/USD", Timeframe.M5
