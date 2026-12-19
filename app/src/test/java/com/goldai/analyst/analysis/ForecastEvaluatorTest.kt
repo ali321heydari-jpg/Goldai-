@@ -60,6 +60,21 @@ class ForecastEvaluatorTest {
         assertEquals(EvaluationStatus.INVALID, result.status)
     }
 
+
+    @Test fun rejectsForecastThatUsesMarketDataFromAfterItsCreationTime() {
+        val leaked = forecast().copy(dataAsOfMillis = 1_001L)
+        val result = ForecastEvaluator.evaluate(leaked, observation(), 62_000L)
+        assertEquals(EvaluationStatus.INVALID, result.status)
+        assertTrue(result.reason.orEmpty().contains("نشت اطلاعات آینده"))
+    }
+
+    @Test fun acceptsHistoricalSnapshotAtOrBeforeForecastCreation() {
+        val historical = forecast().copy(dataAsOfMillis = 900L)
+        val result = ForecastEvaluator.evaluate(historical, observation(), 62_000L)
+        assertEquals(EvaluationStatus.SCORED, result.status)
+        assertEquals(true, result.isCorrect)
+    }
+
     @Test fun invalidPriceIsRejected() {
         val result = ForecastEvaluator.evaluate(
             forecast(), observation(close = Double.NaN), 62_000L
