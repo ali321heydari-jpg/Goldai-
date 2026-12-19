@@ -275,3 +275,12 @@ Implement the missing media-analysis transport/provider seam and its tests witho
 ### Next exact action
 - Verify the latest CI run after this handoff update.
 - Continue the core media-analysis transport/backend boundary without embedding credentials or inventing a model response. Provider selection remains an external decision; the Android app must call a PADRA-controlled backend rather than a vendor API directly.
+
+## 15. Local media identifier privacy hardening (2026-12-19)
+
+- Media request asset IDs are now generated as opaque local labels (`asset-1`, `asset-2`, ...) instead of copying Android `content://` URIs into the analysis contract. This prevents a future transport adapter from accidentally treating a device-local URI as a remote asset identifier or exposing URI metadata.
+- The URI remains local to the Android adapter for reading file bytes; the domain request receives only the opaque ID and media metadata.
+- Change commit: `9f0707dc7ab0b16bc41297f4228bfc12e9423c32`.
+- This change has not yet been validated by CI. Earlier runs #90–#93 cover earlier commits only; verify the run for this exact commit before treating it as tested.
+
+Next: verify CI for the latest HEAD, then implement the real authenticated upload + backend inference path once the provider decision is made. Do not send local URIs to a backend; stream bytes through an authenticated upload flow and keep model credentials server-side.
