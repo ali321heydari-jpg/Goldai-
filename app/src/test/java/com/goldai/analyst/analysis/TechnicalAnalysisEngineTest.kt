@@ -23,6 +23,7 @@ class TechnicalAnalysisEngineTest {
         assertEquals(MarketRegime.BULLISH, report.regime)
         assertEquals(AnalysisDirection.WAIT, report.scenario.direction)
         assertTrue(report.supportingEvidence.isNotEmpty())
+        assertTrue(report.supportingEvidence.any { it.id == "volatility-atr14" })
         assertTrue(report.abstentionReasons.isEmpty())
     }
 
