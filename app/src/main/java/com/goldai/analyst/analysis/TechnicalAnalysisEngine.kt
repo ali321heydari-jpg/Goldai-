@@ -82,6 +82,16 @@ object TechnicalAnalysisEngine {
             )
             if (rsiItem.polarity == EvidencePolarity.CONTRADICTS) contradicting += rsiItem
             else supporting += rsiItem
+
+            val atr = indicators.atr14!!
+            val atrPercent = atr / latestClose * 100.0
+            supporting += EvidenceItem(
+                "volatility-atr14",
+                EvidencePolarity.NEUTRAL,
+                "ATR14 برابر %.6f و معادل %.3f%% قیمت است؛ این شاخص شدت نوسان را توصیف می‌کند، نه جهت حرکت را."
+                    .format(java.util.Locale.US, atr, atrPercent),
+                instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.70
+            )
             confidence = if (regime == MarketRegime.RANGE) 0.45 else 0.60
         }
 
