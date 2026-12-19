@@ -1,0 +1,68 @@
+# Padra Gold AI Analyst — Modular Architecture
+
+This document defines boundaries that allow major components to be replaced without rewriting the product.
+
+## Architectural rules
+
+1. **Domain first:** market concepts and analysis contracts must not depend on Android, Compose, network clients, storage vendors, or a specific AI provider.
+2. **Ports and adapters:** the domain defines interfaces; Android, remote APIs, databases, and AI vendors implement adapters.
+3. **No provider leakage:** provider-specific JSON, authentication, rate limits, and error formats stay inside that provider's adapter.
+4. **Versioned contracts:** persisted analysis inputs/outputs include schema and algorithm versions. Migrations are explicit.
+5. **Replaceable AI:** the app talks to a Padra backend contract, never directly to a model vendor. The backend can route between providers or a future Padra model.
+6. **Evidence before interpretation:** calculated indicators and detected structures remain deterministic, inspectable outputs. AI explanations reference those outputs and source media; AI cannot silently overwrite raw market data.
+7. **Fail closed:** missing, stale, invalid, or conflicting data produces an explicit unavailable/uncertain state, not fabricated values.
+8. **Feature isolation:** each major capability has its own package/module boundary and can be disabled or replaced independently.
+
+## Target dependency direction
+
+`Android UI → Application use-cases → Domain contracts`
+
+`Android data adapters → Domain contracts`
+
+`Backend API → Application services → Domain contracts`
+
+`Provider adapters / AI adapters / persistence adapters → Domain contracts`
+
+The domain must never import Android or a vendor SDK.
+
+## Planned package boundaries
+
+- `core/domain`: Candle, Quote, Instrument, Timeframe, DataQuality, AnalysisCase, Scenario, Evidence, domain interfaces.
+- `core/analysis`: indicator and market-structure algorithms; deterministic and independently testable.
+- `core/application`: use-cases and orchestration; no UI or vendor dependencies.
+- `data/provider-*`: one adapter per market-data provider.
+- `data/local`: cache, preferences, and local history implementations.
+- `feature/dashboard`, `feature/chart`, `feature/analysis`, `feature/media`, `feature/learning`, `feature/journal`, `feature/settings`: isolated UI features.
+- `platform/android`: Android lifecycle, permissions, media pickers, and platform integrations.
+- Backend (separate deployable): authenticated API, provider secrets, AI gateway, request limits, audit/version metadata.
+
+The current repository is a small prototype. These boundaries will be introduced incrementally; do not create empty modules just for appearance.
+
+## Stable contracts to introduce
+
+- `MarketDataRepository`: fetch quotes and historical candles with provenance and freshness.
+- `AnalysisRepository`: run a versioned analysis case and return evidence plus uncertainty.
+- `MediaAnalysisGateway`: submit authorized media and receive structured, confidence-scored observations.
+- `AssistantGateway`: send a conversation request to the Padra backend; backend chooses the AI provider.
+- `AnalysisStore`: persist user-approved cases, model/rule versions, and evaluation results.
+
+All interfaces use domain types. DTOs and serialization models belong in adapters.
+
+## AI provider strategy
+
+The Android app must not contain model API keys. The app calls a Padra-controlled backend. The backend owns provider selection, credentials, cost limits, redaction, logging policy, retries, and fallback. A future self-hosted or Padra-trained model implements the same gateway contract.
+
+AI is an interpretation assistant, not the source of truth for prices or indicator arithmetic. It receives validated data and must return structured claims with evidence references, confidence, and unknowns.
+
+## Testing and quality gates
+
+- Unit tests for domain calculations and validation.
+- Contract tests for provider adapters and backend API schemas.
+- Fixture-based tests for OCR/vision and market-structure detectors.
+- Integration tests for persistence and request orchestration.
+- UI tests for RTL, loading, empty, stale, permission-denied, and error states.
+- Every algorithm and model release is versioned and evaluated against held-out data before rollout.
+
+## Current implementation boundary
+
+The first isolated domain component is `analysis/IndicatorEngine.kt`. It accepts validated OHLC candles and has no Android/UI/network dependency. Its tests are being added before UI integration. The dashboard's synthetic demo series remains explicitly demo-only and must not be passed off as market data.
