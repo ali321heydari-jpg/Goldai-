@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:icon="@drawable/ic_padra_mark"
-        android:roundIcon="@drawable/ic_padra_mark"
+        android:icon="@drawable/ic_padra_lion"
+        android:roundIcon="@drawable/ic_padra_lion"
         android:allowBackup="false"
         android:label="Padra Gold AI Analyst"
         android:supportsRtl="true"
