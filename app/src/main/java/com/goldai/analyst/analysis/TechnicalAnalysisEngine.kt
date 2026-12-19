@@ -154,14 +154,11 @@ object TechnicalAnalysisEngine {
                 )
             }
 
-            // Structure is calculated only from the caller-designated closed candles.
-            // Never mix a provisional live candle into swing/BOS/FVG evidence.
-            val usableClosedCandles = closedCandles.takeIf { candles ->
-                candles.isNotEmpty() &&
-                    candles.all { it.isValid() } &&
-                    candles.zipWithNext().all { (a, b) -> b.timestampMillis > a.timestampMillis } &&
-                    candles.last().timestampMillis <= (dataAsOf ?: generatedAtMillis)
-            }.orEmpty()
+            // One validated, chronological, closed-candle prefix is shared by structure
+            // and lifecycle calculations. This prevents provisional/future candles leaking in.
+            val usableClosedCandles = usableClosedCandlesForAdvanced(
+                closedCandles, dataAsOf, generatedAtMillis
+            )
             if (usableClosedCandles.isNotEmpty()) {
                 val structure = MarketStructureEngine.analyze(usableClosedCandles)
                 when (structure.latestBreak) {
@@ -177,13 +174,24 @@ object TechnicalAnalysisEngine {
                     )
                     StructureBreak.NONE -> Unit
                 }
-                val zoneCount = structure.supplyDemandZones.size
-                val gapCount = structure.fairValueGaps.size
-                if (zoneCount + gapCount > 0) {
+                val detectedZones = structure.swingHighs + structure.swingLows +
+                    structure.fairValueGaps + structure.supplyDemandZones
+                val lifecycle = detectedZones.map { ZoneLifecycleEngine.evaluate(it, usableClosedCandles) }
+                val fresh = lifecycle.count { it.status == ZoneLifecycleStatus.FRESH }
+                val tested = lifecycle.count { it.status == ZoneLifecycleStatus.TESTED }
+                val invalidated = lifecycle.count { it.status == ZoneLifecycleStatus.INVALIDATED }
+                val touches = lifecycle.sumOf { it.touchCount }
+                if (detectedZones.isNotEmpty()) {
                     supporting += EvidenceItem(
-                        "market-structure-zones",
+                        "market-structure-zone-lifecycle",
                         EvidencePolarity.NEUTRAL,
-                        "$gapCount شکاف ارزش منصفانه (FVG) و $zoneCount ناحیه عرضه/تقاضای تقریبی شناسایی شد؛ این نواحی نیازمند بازبینی و اعتبارسنجی‌اند.",
+                        "چرخه عمر نواحی شناسایی‌شده: $fresh تازه، $tested آزموده‌شده، $invalidated ابطال‌شده؛ مجموع برخوردهای تخمینی $touches. وضعیت‌ها صرفاً از OHLC کندل‌های بسته‌شده و پس از زمان تأیید/تشکیل ناحیه محاسبه شده‌اند؛ این آمار احتمال واکنش آینده را نشان نمی‌دهد.",
+                        instrument, timeframe.displayName, usableClosedCandles.last().timestampMillis, source, 0.35
+                    )
+                    supporting += EvidenceItem(
+                        "market-structure-zone-types",
+                        EvidencePolarity.NEUTRAL,
+                        "${structure.fairValueGaps.size} ناحیه FVG، ${structure.supplyDemandZones.size} ناحیه عرضه/تقاضای تقریبی، ${structure.swingHighs.size} سقف پیوت و ${structure.swingLows.size} کف پیوت شناسایی شد؛ قواعد تقریبی‌اند و Order Block نهادی یا سفارش‌های واقعی را اثبات نمی‌کنند.",
                         instrument, timeframe.displayName, usableClosedCandles.last().timestampMillis, source, 0.35
                     )
                 }
