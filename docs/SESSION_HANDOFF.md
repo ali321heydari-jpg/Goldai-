@@ -4,8 +4,8 @@
 >
 > Last verified: 2026-12-19 20:01 UTC
 > Repository: https://github.com/ali321heydari-jpg/Goldai-
-> Main branch HEAD: `5a485e48b76c80bfda24163f50bdd6b0d7da4723` (`5a485e4`)
-> Latest observed CI for this docs-only checkpoint: run #79, ID `50533568655`, **queued at last check**. Previous run #78 completed successfully.
+> Main branch HEAD: `46dc111673d80373eea0e99a88f08b8f80b37c3e` (`46dc111`)
+> Latest observed CI: run #82, ID `50533835014`, for commit `18ce7e3`; **in progress at last check**. The subsequent image-preview change is included in HEAD `46dc111` and needs a fresh CI run.
 
 ## 0. Instructions for the next assistant/session
 
@@ -212,3 +212,24 @@ A focused source review was performed after the user requested autonomous Tradin
 ## 11. Next exact action
 
 Implement the missing media-analysis transport/provider seam and its tests without adding any paid provider or secret. If a concrete AI provider is required, first evaluate a genuinely available no-cost option and document its limits; do not fake a model response. Then update this handoff and verify CI again.
+
+
+## 12. Work continued after the media-analysis review (2026-12-19)
+
+### Implemented
+- `ForecastEvaluator.kt`: added `dataAsOfMillis` to `DirectionalForecast` (defaults to forecast creation time) and reject any forecast whose input market-data timestamp is later than the forecast creation time. The validation error explicitly identifies possible future-data leakage.
+- `ForecastEvaluatorTest.kt`: added tests proving that future-dated market data is rejected and historical snapshots at or before forecast creation remain scoreable.
+- `MainActivity.kt`: replaced full-resolution image preview decoding with a two-pass, power-of-two sampled decoder capped at a 1600 px maximum dimension. This reduces the risk of out-of-memory crashes when users select high-resolution chart screenshots on low-memory Android devices.
+
+### Commits
+- `14ffafb9c634ff4868869dc3f44b3c1ce9fe53f8` — Reject forecasts using future market data.
+- `18ce7e3bcb67d7fb5a97cd9a7fbf99418bab4679` — Test forecast look-ahead leakage guard.
+- `46dc111673d80373eea0e99a88f08b8f80b37c3e` — Bound chart image preview decoding for low-memory devices.
+
+### Verification
+- Run #82, ID `50533835014`, was observed in progress while processing the forecast evaluator commits. Its jobs had completed setup and were still in Gradle setup; unit tests had not started at the last poll.
+- The image-preview commit `46dc111` landed after that run's commit and therefore is not covered by run #82. A new CI run must verify the latest main HEAD.
+- No live AI provider, server upload endpoint, TradingView screenshot capture, or image-to-signal integration has been added. Those remain explicitly blocked on a real model/backend route and must not be represented as completed.
+
+### Next exact action
+- Poll run #82 to completion; then verify CI for the latest HEAD. Continue with a provider-neutral media transport contract and server-side integration boundary, without inventing a provider or embedding secrets in Android.
