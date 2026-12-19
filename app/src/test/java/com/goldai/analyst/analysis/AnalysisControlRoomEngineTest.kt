@@ -35,6 +35,7 @@ class AnalysisControlRoomEngineTest {
         val result = AnalysisControlRoomEngine.review(report(), diagnostics)
         assertEquals(ControlRoomStatus.CLEAR, result.status)
         assertTrue(result.notices.isEmpty())
+        assertTrue(result.traceability.isEmpty())
     }
 
     @Test fun missingDatasetPassportRequiresReview() {
@@ -51,6 +52,8 @@ class AnalysisControlRoomEngineTest {
         assertEquals(ControlRoomStatus.REVIEW_REQUIRED, result.status)
         assertTrue(result.notices.any { it.contains("فاصله زمانی") })
         assertTrue(result.notices.any { it.contains("حجم") })
+        assertTrue(result.traceability.any { it.findingCode.startsWith("dataset-time_gap") })
+        assertTrue(result.traceability.any { it.findingCode.startsWith("dataset-missing_volume") })
     }
 
     @Test fun provenanceBlockerDominatesAllOtherStatuses() {
