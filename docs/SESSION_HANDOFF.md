@@ -380,3 +380,23 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 
 ### Gateway hardening follow-up
 - Commit 641878e9cec6c6d2092eb835972c4507bdd15cac applies the configured CORS headers to health, validation-error, and successful analysis responses. This remains a deployment template and is not production-authenticated or deployed.
+
+
+## 17. CI verification and gateway security hardening (2026-12-20)
+
+### Verified
+- GitHub Actions runs 50538334248, 50538340571, 50538375065, 50538378364, 50538386724, 50538408149, 50538428183, and 50538447189 all completed successfully. Each Android workflow completed unit tests and assembled the debug APK.
+- Latest verified APK artifact: artifact 17330206892 from commit 6915ad9e4344e0299ca01909406351a55dc229b2. APK ZIP integrity passed; SHA-256 f5257ed3f96c12b86aba60b29a24ba4f402f5cf8234ecaaf4262b8c2b07b6423. This artifact predates the gateway security changes below.
+
+### Gateway changes
+- Commit c9de805f3e641a382e0841ae1b18d4fed7422105 adds a required server-side PADRA_GATEWAY_TOKEN bearer check, moves Gemini API key from URL query to x-goog-api-key header, and enforces a 256 KB body limit after reading the actual request body (not only Content-Length).
+- Commit 305f5cee948fb5c54cba8abb1d19ac533edbbe71 adds Node built-in tests for unauthorized requests, disallowed origins, undersized candles, actual body size limit, parallel provider calls, and Gemini key URL hygiene.
+- Commit e5f53a288a4367c8cd7ebd288adf26155dcf6a17 adds Node 22 gateway tests to Android CI.
+- Commit b60c9e4708e7409a2569fdc119092d43fa3877f3 documents gateway token configuration and clarifies that bearer token alone is not production-grade user authentication or rate limiting.
+
+### Important status
+- The new gateway tests and workflow changes have been committed but their CI run has not yet been verified.
+- The bearer token is a basic gate only. Do not deploy or embed a shared token in the APK; proper user/session authentication and rate limiting remain mandatory.
+- No API credentials, hosting, or paid provider calls have been activated.
+- Android app still does not call the gateway; live data, screenshot vision, sourced macro/news, and a trained PADRA model remain unimplemented.
+- The newly downloaded APK is the last verified Android build from 6915ad9e, not a build containing commits c9de805f onward.
