@@ -400,3 +400,27 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 - No API credentials, hosting, or paid provider calls have been activated.
 - Android app still does not call the gateway; live data, screenshot vision, sourced macro/news, and a trained PADRA model remain unimplemented.
 - The newly downloaded APK is the last verified Android build from 6915ad9e, not a build containing commits c9de805f onward.
+
+
+## 18. Provider evidence provenance validation (2026-12-20)
+
+### Implemented
+- Gateway request validation now rejects malformed indicator values (including RSI outside 0..100), unsupported indicator keys, oversized source labels, and oversized user notes.
+- Both OpenAI and Gemini response payloads are validated against a strict schema before being returned.
+- Directional provider assessments must include evidence items whose timestamps exactly match one of the supplied candle timestamps. Fabricated or out-of-request timestamps cause that provider response to be rejected.
+- Provider confidence is range-checked and text fields are bounded; the gateway returns failed-provider entries rather than trusting malformed model output.
+- Added tests for impossible RSI input and fabricated evidence timestamps.
+
+### Commits
+- f6c3c55908eb4b1f090c99c23c75a59ed40da6ef — validate provider assessment evidence against input candles.
+- e126362f307e289a2189e8285f44892cdd8332b1 — test evidence provenance and indicator validation.
+
+### CI
+- Run 121 (50539042525) passed all gateway tests, Android unit tests, and APK assembly.
+- Run 123 (50539562908) was queued at the time of this note; its result must be checked before publishing a new APK.
+
+### Remaining limitations
+- Gateway remains undeployed; no API credentials or paid calls are configured.
+- Bearer token is a basic service gate, not user authentication or rate limiting.
+- Provider outputs still require the Android consensus validator; no automated entry/SL/TP is generated.
+- No live market feed, screenshot vision upload, or trained PADRA model is connected.
