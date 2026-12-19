@@ -935,3 +935,22 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Runs #201–207 were in progress or queued at checkpoint time. Verify the newest run after all queued commits before marking this series green.
 - Quality note: CSV file-size checks use provider-declared file size when available and the parser enforces a 25 MB character limit after reading. A future hardening step should stream-read with a hard byte cap even when a document provider omits size metadata, rather than relying only on the post-read parser limit.
 - Next: verify CI, then harden bounded stream reading and add a golden end-to-end import fixture that checks parse → diagnostics → offline analysis readiness without treating historical data as current market data.
+
+
+## 2026-12-20 continuation — contradiction review and bounded import
+
+### Implemented
+- Added `AnalysisConsistencyChecker.kt` and unit tests. The independent review layer checks report-contract validity, duplicate evidence IDs, instrument provenance mismatch, evidence timestamp beyond report generation or data cutoff, mixed supporting/contradicting evidence, scenario/evidence disagreement, and multi-timeframe context. Blockers are separated from review warnings and informational context. It does not create a market direction or probability.
+- Corrected scenario consistency semantics: `SUPPORTS` and `CONTRADICTS` are relative to the report scenario, so both BUY and SELL compare the report's supporting and contradicting groups rather than hard-coding bullish/bearish polarity.
+- Hardened Android CSV import: stream is read in 8 KiB chunks with a strict 25,000,000-byte cap before UTF-8 decoding. This protects the app when a document provider does not report file size; parser's independent character cap remains in place.
+
+### CI
+- Earlier CSV parser fallback and diagnostics work: runs #201–208 completed successfully except the superseded run #200, which failed before the ISO parsing correction.
+- New CI runs at checkpoint: #209 (checker source) in progress; #210 (checker tests), #211 (bounded CSV stream), and #212 (scenario consistency correction) queued. Do not mark the new feature verified until the latest runs complete.
+- Latest relevant commits: `f99525a` checker; `d4797d3` checker tests; `a658881` bounded stream; `f324107` scenario consistency correction.
+
+### Next exact actions
+1. Poll runs #209–212; inspect failing job logs and fix any compile/test issue.
+2. Integrate checker into the analysis report/UI only after confirming the app's report production path; display blockers as "analysis withheld" and warnings as "review required", never as trade instructions.
+3. Add deterministic tests for report-to-UI status mapping and keep dataset provenance (symbol/timeframe/source) explicit user-supplied metadata; never infer it from OHLC values.
+4. Continue offline-first and no-cost. No provider/API spend, live feed, hosting, deployment, or automated execution without explicit approval.
