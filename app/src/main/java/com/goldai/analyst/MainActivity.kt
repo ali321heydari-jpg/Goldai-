@@ -3,6 +3,9 @@ package com.goldai.analyst
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -41,15 +44,31 @@ class MainActivity : ComponentActivity() {
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
+    var selectedMedia by remember { mutableStateOf<Uri?>(null) }
+    var selectedMediaType by remember { mutableStateOf("") }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "تصویر" } }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "ویدئو" } }
     val last=demoCloses.last()
     Scaffold(
-        topBar={CenterAlignedTopAppBar(title={Text("Gold AI Analyst",fontWeight=FontWeight.Bold)})},
+        topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
         bottomBar={NavigationBar { listOf("نمودار","تحلیل","درباره").forEach { item ->
             NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Text(when(item){"نمودار"->"⌁";"تحلیل"->"◎";else->"ⓘ"})},label={Text(item)})
         } }}
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=20.dp)) {
             item { Text("داشبورد بازار",fontSize=23.sp,fontWeight=FontWeight.Bold); Text("نسخه آزمایشی — داده‌های نمایشی، نه قیمت زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp) }
+            item { Card { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("ارسال نمودار برای تحلیل", fontWeight=FontWeight.Bold)
+                Text("عکس نمودار یا ویدئوی حرکت قیمت را از گالری انتخاب کن.", fontSize=12.sp, color=MaterialTheme.colorScheme.secondary)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Button(onClick={imagePicker.launch("image/*")}, modifier=Modifier.weight(1f)) { Text("انتخاب عکس") }
+                    OutlinedButton(onClick={videoPicker.launch("video/*")}, modifier=Modifier.weight(1f)) { Text("انتخاب ویدئو") }
+                }
+                if (selectedMedia != null) {
+                    Text("$selectedMediaType انتخاب شد", color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.SemiBold)
+                    Text("فایل آمادهٔ ارسال است؛ تحلیل خودکار رسانه هنوز در حال توسعه است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+                } else Text("هنوز فایلی انتخاب نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+            } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
                 listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it},label={Text(it)}) }
@@ -81,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 } } }
             } else {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("درباره Gold AI Analyst",fontWeight=FontWeight.Bold)
+                    Text("درباره Padra Gold AI Analyst",fontWeight=FontWeight.Bold)
                     Text("ابزار فارسی برای مشاهده و یادگیری تحلیل بازار طلا.")
                     Text("در این نسخه هیچ سفارش معاملاتی اجرا نمی‌شود و قیمت‌ها نمایشی‌اند.")
                     Text("منبع داده در نسخه متصل، کنار هر قیمت و با زمان به‌روزرسانی نمایش داده خواهد شد.")
