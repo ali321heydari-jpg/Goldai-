@@ -50,9 +50,8 @@ import kotlin.math.max
  */
 private fun decodePreviewBitmap(context: Context, uri: Uri, maxDimension: Int = 1600): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, bounds)
-    } ?: return null
+    val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
+    boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || maxDimension <= 0) return null
 
     var sampleSize = 1
