@@ -94,7 +94,7 @@ class TechnicalAnalysisEngineTest {
         assertTrue(evidence.summary.contains("POC="))
         assertTrue(evidence.summary.contains("VAL="))
         assertTrue(evidence.summary.contains("VAH="))
-        assertTrue(evidence.summary.contains("یكنواخت".replace("ی","ی")))
+        assertTrue(evidence.summary.contains("داده واقعی معاملات"))
         assertEquals(3_000L, evidence.observedAtMillis)
         assertEquals(AnalysisDirection.WAIT, report.scenario.direction)
     }
