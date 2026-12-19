@@ -48,7 +48,7 @@ object EducationalScenarioEngine {
 
         val close = analysis.latestClose
         val atr = analysis.atr14
-        if (atr <= 0.0 || analysis.confidence < 0.60) {
+        if (atr <= 0.0 || analysis.ruleStrength < 0.60) {
             return none(ScenarioStatus.NO_VALID_SETUP, "قدرت شواهد یا مقدار ATR برای ساخت سناریوی قابل ارزیابی کافی نیست.")
         }
         val side = when (analysis.bias) {
