@@ -9,11 +9,16 @@ import com.goldai.analyst.media.MediaKind
 import com.goldai.analyst.market.Timeframe
 
 import android.os.Bundle
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.graphics.Bitmap
@@ -101,6 +106,9 @@ class MainActivity : ComponentActivity() {
     var selectedMediaTypes by remember { mutableStateOf<Map<Uri, String>>(emptyMap()) }
     var selectedAudio by remember { mutableStateOf<Uri?>(null) }
     var analysisNote by remember { mutableStateOf("") }
+    var voiceTranscript by remember { mutableStateOf("") }
+    var voiceStatus by remember { mutableStateOf("ورودی صوتی آماده نیست.") }
+    var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var previewBitmaps by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var videoFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var mediaStatus by remember { mutableStateOf("هنوز رسانه‌ای پردازش نشده است.") }
@@ -116,6 +124,39 @@ class MainActivity : ComponentActivity() {
         }
     }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) selectedAudio = uri }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) {
+                voiceTranscript = spoken
+                analysisNote = listOf(analysisNote, spoken).filter { it.isNotBlank() }.joinToString("\\n")
+                voiceStatus = "گفتار به متن تبدیل شد؛ متن به توضیحات درخواست افزوده شد."
+            } else voiceStatus = "متنی از گفتار دریافت نشد."
+        } else voiceStatus = "ورودی صوتی لغو شد یا سرویس تشخیص گفتار در دسترس نبود."
+    }
+    val microphonePermission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        if (granted) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "توضیحات تحلیل را بیان کن")
+            }
+            try { speechLauncher.launch(intent) } catch (_: Exception) {
+                voiceStatus = "سرویس تشخیص گفتار روی این دستگاه نصب یا فعال نیست."
+            }
+        } else voiceStatus = "برای ضبط گفتار، مجوز میکروفون لازم است."
+    }
+    DisposableEffect(context) {
+        val engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) speechEngine?.language = Locale("fa", "IR")
+        }
+        speechEngine = engine
+        onDispose {
+            engine.stop()
+            engine.shutdown()
+            speechEngine = null
+        }
+    }
     
     LaunchedEffect(selectedMediaUris, selectedMediaTypes) {
         val uris = selectedMediaUris
@@ -172,6 +213,19 @@ class MainActivity : ComponentActivity() {
                     Button(onClick={mediaPicker.launch(arrayOf("image/*", "video/*"))}, modifier=Modifier.weight(1f)) { Text("انتخاب عکس و ویدئو") }
                 }
                 OutlinedButton(onClick={audioPicker.launch("audio/*")}, modifier=Modifier.fillMaxWidth()) { Text("افزودن توضیح صوتی") }
+                OutlinedButton(onClick={microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)}, modifier=Modifier.fillMaxWidth()) { Text("🎙️ بیان توضیحات با صدا") }
+                if (voiceTranscript.isNotBlank()) {
+                    Text("متن تشخیص‌داده‌شده: " + voiceTranscript, fontSize=12.sp, color=MaterialTheme.colorScheme.primary)
+                    OutlinedButton(onClick={
+                        val engine = speechEngine
+                        if (engine != null) {
+                            engine.language = Locale("fa", "IR")
+                            engine.speak(voiceTranscript, TextToSpeech.QUEUE_FLUSH, null, "padra-voice-preview")
+                            voiceStatus = "درخواست خواندن متن به موتور گفتار دستگاه ارسال شد."
+                        } else voiceStatus = "موتور گفتار دستگاه آماده نیست."
+                    }, modifier=Modifier.fillMaxWidth()) { Text("🔊 خواندن متن با صدای دستگاه") }
+                }
+                Text(voiceStatus, fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 OutlinedTextField(value=analysisNote,onValueChange={analysisNote=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیح متنی (اختیاری)")},placeholder={Text("مثلاً نماد، تایم‌فریم و چیزی که می‌خواهی بررسی شود…")},minLines=2)
                 if (selectedAudio != null) Text("توضیح صوتی انتخاب شد", color=MaterialTheme.colorScheme.primary, fontSize=12.sp)
                 if (selectedMediaUris.isNotEmpty()) {
