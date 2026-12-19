@@ -235,3 +235,13 @@ Implement the missing media-analysis transport/provider seam and its tests witho
 
 ### Next exact action
 - Poll run #82 to completion; then verify CI for the latest HEAD. Continue with a provider-neutral media transport contract and server-side integration boundary, without inventing a provider or embedding secrets in Android.
+
+
+## 13. PADRA identity in the app UI (2026-12-19)
+
+- Updated `MainActivity.kt` to replace the plain letter-P header badge with the existing PADRA lion emblem resource and a clearer PADRA / Gold AI Analyst wordmark.
+- The Android manifest already points both launcher and roundLauncher icons to `@drawable/ic_padra_lion`; the dashboard now visibly uses that same resource too.
+- Important distinction: the repository resource is the simplified vector lion/crown emblem, not the full ornate approved raster artwork (lion, crown, P, PADRA and GOLD AI ANALYST). The full artwork has not yet been embedded as a bitmap resource. Do not claim pixel-identical artwork is integrated.
+- Change commit: `dc7c76d369c5986c914fcc668f5ef89041f41fb5`.
+- Pre-change baseline CI on prior HEAD `7aff207`: run #86 / ID `50533932402`, completed successfully; unit tests, debug APK assembly and artifact upload all passed. A fresh CI run is required for the UI change.
+- Next: verify CI for commit `dc7c76d`; if successful, retrieve the artifact ID and provide the APK download/install link. Then replace the simplified vector with the exact approved raster artwork if the binary asset can be added to the repository.
