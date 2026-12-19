@@ -153,7 +153,6 @@ object TechnicalAnalysisEngine {
                     instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.35
                 )
             }
-            reasons.addAll(advanced.warnings)
 
             // Structure is calculated only from the caller-designated closed candles.
             // Never mix a provisional live candle into swing/BOS/FVG evidence.
