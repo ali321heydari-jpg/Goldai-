@@ -63,47 +63,50 @@ class MainActivity : ComponentActivity() {
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
-    var selectedMedia by remember { mutableStateOf<Uri?>(null) }
+    var selectedMediaUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var selectedMediaType by remember { mutableStateOf("") }
     var selectedAudio by remember { mutableStateOf<Uri?>(null) }
     var analysisNote by remember { mutableStateOf("") }
-    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previewBitmaps by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var videoFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var mediaStatus by remember { mutableStateOf("هنوز رسانه‌ای پردازش نشده است.") }
     var requestStatus by remember { mutableStateOf("برای آماده‌سازی درخواست، عکس یا ویدئو و توضیحات را اضافه کن.") }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "تصویر" } }
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "ویدئو" } }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) { selectedMediaUris = uris.take(12); selectedMediaType = "تصویر" } }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) { selectedMediaUris = uris.take(12); selectedMediaType = "ویدئو" } }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) selectedAudio = uri }
     
-    LaunchedEffect(selectedMedia, selectedMediaType) {
-        val uri = selectedMedia
-        if (uri != null) {
-            mediaStatus = "در حال آماده‌سازی رسانه…"
+    LaunchedEffect(selectedMediaUris, selectedMediaType) {
+        val uris = selectedMediaUris
+        if (uris.isNotEmpty()) {
+            mediaStatus = "در حال آماده‌سازی رسانه‌ها…"
             val result = withContext(Dispatchers.IO) {
-                try {
-                    if (selectedMediaType == "تصویر") {
-                        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                        Pair(bitmap, emptyList<Bitmap>())
-                    } else {
-                        val retriever = MediaMetadataRetriever()
-                        try {
-                            retriever.setDataSource(context, uri)
-                            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                            val count = if (duration > 0) 6 else 0
-                            val frames = (0 until count).mapNotNull { i ->
-                                val timeUs = (duration * 1000L) * (i + 1) / (count + 1)
-                                retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                            }
-                            Pair(null, frames)
-                        } finally { retriever.release() }
-                    }
-                } catch (_: Exception) { Pair(null, emptyList<Bitmap>()) }
+                val images = mutableListOf<Bitmap>()
+                val frames = mutableListOf<Bitmap>()
+                uris.forEach { uri ->
+                    try {
+                        if (selectedMediaType == "تصویر") {
+                            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.let(images::add)
+                        } else if (frames.size < 48) {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(context, uri)
+                                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                                val count = if (duration > 0) minOf(6, 48 - frames.size) else 0
+                                (0 until count).forEach { i ->
+                                    val timeUs = (duration * 1000L) * (i + 1) / (count + 1)
+                                    retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let(frames::add)
+                                }
+                            } finally { retriever.release() }
+                        }
+                    } catch (_: Exception) { }
+                }
+                Pair(images, frames)
             }
-            previewBitmap = result.first
+            previewBitmaps = result.first
             videoFrames = result.second
             mediaStatus = when {
-                selectedMediaType == "تصویر" && previewBitmap != null -> "تصویر با موفقیت خوانده شد."
-                selectedMediaType == "ویدئو" && videoFrames.isNotEmpty() -> videoFrames.size.toString() + " فریم از ویدئو استخراج شد."
+                selectedMediaType == "تصویر" && previewBitmaps.isNotEmpty() -> previewBitmaps.size.toString() + " تصویر با موفقیت خوانده شد."
+                selectedMediaType == "ویدئو" && videoFrames.isNotEmpty() -> videoFrames.size.toString() + " فریم از " + uris.size + " ویدئو استخراج شد."
                 else -> "خواندن رسانه ناموفق بود یا قالب آن پشتیبانی نمی‌شود."
             }
         }
@@ -128,13 +131,13 @@ class MainActivity : ComponentActivity() {
                 OutlinedButton(onClick={audioPicker.launch("audio/*")}, modifier=Modifier.fillMaxWidth()) { Text("افزودن توضیح صوتی") }
                 OutlinedTextField(value=analysisNote,onValueChange={analysisNote=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیح متنی (اختیاری)")},placeholder={Text("مثلاً نماد، تایم‌فریم و چیزی که می‌خواهی بررسی شود…")},minLines=2)
                 if (selectedAudio != null) Text("توضیح صوتی انتخاب شد", color=MaterialTheme.colorScheme.primary, fontSize=12.sp)
-                if (selectedMedia != null) {
-                    Text("$selectedMediaType انتخاب شد", color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.SemiBold)
+                if (selectedMediaUris.isNotEmpty()) {
+                    Text(selectedMediaUris.size.toString() + " مورد " + selectedMediaType + " انتخاب شد", color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.SemiBold)
                     Text("رسانه انتخاب شده است؛ هنوز به سرور تحلیل ارسال نمی‌شود و تحلیل خودکار فعال نیست.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 } else Text("هنوز فایلی انتخاب نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 
                 Text(mediaStatus, fontSize=12.sp, color=MaterialTheme.colorScheme.primary)
-                previewBitmap?.let { bmp -> Image(bitmap=bmp.asImageBitmap(),contentDescription="پیش‌نمایش نمودار",modifier=Modifier.fillMaxWidth().heightIn(max=260.dp)) }
+                previewBitmaps.forEachIndexed { index, bmp -> Image(bitmap=bmp.asImageBitmap(),contentDescription="پیش‌نمایش نمودار " + (index + 1),modifier=Modifier.fillMaxWidth().heightIn(max=220.dp)) }
                 if (videoFrames.isNotEmpty()) {
                     Text("فریم‌های استخراج‌شده از ویدئو (" + videoFrames.size + ")",fontWeight=FontWeight.SemiBold)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -151,7 +154,7 @@ class MainActivity : ComponentActivity() {
                 Text("توضیحات: " + if (analysisNote.isBlank()) "ثبت نشده" else analysisNote,fontSize=12.sp)
                 Text("فایل صوتی: " + if (selectedAudio == null) "ندارد" else "انتخاب شده؛ هنوز تبدیل به متن نشده",fontSize=12.sp)
                 Button(onClick={
-                    requestStatus = if (selectedMedia == null) "برای ساخت درخواست، ابتدا عکس یا ویدئو انتخاب کن."
+                    requestStatus = if (selectedMediaUris.isEmpty()) "برای ساخت درخواست، ابتدا عکس یا ویدئو انتخاب کن."
                     else "ورودی‌ها آماده‌اند؛ ارسال به موتور هوش مصنوعی هنوز به سرویس تحلیل متصل نیاز دارد."
                 },modifier=Modifier.fillMaxWidth()) { Text("بررسی آمادگی درخواست تحلیل") }
                 Text(requestStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
