@@ -35,8 +35,44 @@ class MediaAnalysisContractsTest {
 
     @Test fun requestRejectsEmptyTooManyAndUnsupportedVersion() {
         assertNotNull(request().validationError())
-        assertNotNull(request(*(1..6).map { image("i$it") }.toTypedArray()).validationError())
+        assertNull(request(*(1..12).map { image("i$it") }.toTypedArray()).validationError())
+        assertNotNull(request(*(1..13).map { image("i$it") }.toTypedArray()).validationError())
         assertNotNull(request(image()).copy(contractVersion = 2).validationError())
+    }
+
+
+    @Test fun supportsMultipleImagesAcrossDifferentTimeframesInOneCase() {
+        val multiTimeframe = request(
+            image("chart-1m").copy(timeframe = Timeframe.M1),
+            image("chart-5m").copy(timeframe = Timeframe.M5),
+            image("chart-1h").copy(timeframe = Timeframe.H1),
+            video().copy(timeframe = Timeframe.M15)
+        )
+        assertNull(multiTimeframe.validationError())
+        assertEquals(
+            listOf(Timeframe.M1, Timeframe.M5, Timeframe.H1, Timeframe.M15),
+            multiTimeframe.assets.mapNotNull { it.timeframe }
+        )
+    }
+
+    @Test fun rejectsDuplicateIdsAndAggregatePayloadOverLimit() {
+        assertNotNull(request(image("same"), image("same")).validationError())
+        val oversized = (1..12).map { image("img-$it").copy(sizeBytes = 20L * 1024 * 1024) }
+        assertNotNull(request(*oversized.toTypedArray()).validationError())
+    }
+
+    @Test fun rejectsTooManyExtractedFramesAcrossVideos() {
+        val manyFrames = (1..5).map { index ->
+            MediaAsset(
+                id = "video-$index",
+                kind = MediaKind.VIDEO,
+                mimeType = "video/mp4",
+                sizeBytes = 1024L,
+                durationMillis = 20_000L,
+                frameTimestamps = (1..10).map { FrameTimestamp(it * 1_000L) }
+            )
+        }
+        assertNotNull(request(*manyFrames.toTypedArray()).validationError())
     }
 
     @Test fun observationsMustReferenceKnownAssetsAndExtractedVideoFrames() {
