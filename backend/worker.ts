@@ -40,7 +40,58 @@ function validInput(x: any): x is AnalysisInput {
     if (c.v !== undefined && (!Number.isFinite(c.v) || c.v < 0)) return false;
   }
   if (previous > x.asOfMillis) return false;
+  if (x.source.length > 160) return false;
+  if (x.note !== undefined && (typeof x.note !== "string" || x.note.length > 2_000)) return false;
+  if (x.indicators !== undefined) {
+    if (!x.indicators || typeof x.indicators !== "object") return false;
+    const entries = Object.entries(x.indicators);
+    if (entries.some(([key, value]) =>
+      !["ema20", "ema50", "rsi14", "atr14"].includes(key) ||
+      typeof value !== "number" || !Number.isFinite(value) || value <= 0
+    )) return false;
+    if (x.indicators.rsi14 !== undefined && x.indicators.rsi14 > 100) return false;
+  }
   return true;
+}
+
+function validateAssessment(raw: any, input: AnalysisInput) {
+  const biases = ["BULLISH", "BEARISH", "NEUTRAL", "ABSTAIN"];
+  if (!raw || typeof raw !== "object" || !biases.includes(raw.bias)) {
+    throw new Error("Provider returned an invalid bias.");
+  }
+  if (typeof raw.confidence !== "number" || !Number.isFinite(raw.confidence) ||
+      raw.confidence < 0 || raw.confidence > 1) {
+    throw new Error("Provider returned invalid confidence.");
+  }
+  if (!Array.isArray(raw.evidence) || !Array.isArray(raw.contradictions) ||
+      !Array.isArray(raw.invalidations) || !Array.isArray(raw.missingData)) {
+    throw new Error("Provider returned an invalid evidence schema.");
+  }
+  const allowedTimes = new Set(input.candles.map((c) => c.t));
+  for (const item of raw.evidence) {
+    if (!item || typeof item.id !== "string" || !item.id.trim() ||
+        typeof item.summary !== "string" || !item.summary.trim() ||
+        !Number.isSafeInteger(item.candleTimeMillis) ||
+        !allowedTimes.has(item.candleTimeMillis)) {
+      throw new Error("Provider evidence does not reference a supplied candle.");
+    }
+  }
+  if (raw.bias !== "ABSTAIN" && raw.evidence.length === 0) {
+    throw new Error("Directional provider opinion has no evidence reference.");
+  }
+  for (const key of ["contradictions", "invalidations", "missingData"]) {
+    if (raw[key].some((value: unknown) => typeof value !== "string" || value.length > 500)) {
+      throw new Error("Provider returned invalid text fields.");
+    }
+  }
+  return {
+    bias: raw.bias,
+    confidence: raw.confidence,
+    evidence: raw.evidence,
+    contradictions: raw.contradictions,
+    invalidations: raw.invalidations,
+    missingData: raw.missingData,
+  };
 }
 
 const systemPrompt = `You are a cautious market-research assistant, not an execution agent.
@@ -70,7 +121,7 @@ async function askOpenAI(env: Env, input: AnalysisInput) {
   const body: any = await response.json();
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("OpenAI returned no structured content");
-  return { provider: "OPENAI", assessment: JSON.parse(content) };
+  return { provider: "OPENAI", assessment: validateAssessment(JSON.parse(content), input) };
 }
 
 async function askGemini(env: Env, input: AnalysisInput) {
@@ -91,7 +142,7 @@ async function askGemini(env: Env, input: AnalysisInput) {
   const body: any = await response.json();
   const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
   if (!content) throw new Error("Gemini returned no structured content");
-  return { provider: "GEMINI", assessment: JSON.parse(content) };
+  return { provider: "GEMINI", assessment: validateAssessment(JSON.parse(content), input) };
 }
 
 function cors(origin: string, allowed: string) {
