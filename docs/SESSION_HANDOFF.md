@@ -430,3 +430,34 @@ Next: check CI #102–#104, fix any failures; add tests and integrate MarketStru
 - The first gateway provenance-test commit exposed a syntax error in the test file (an extra closing block). The failure was confirmed from the GitHub Actions job log, not assumed.
 - Commits 6cc0f458bd6e300f43f2183fa1b3e47ea31b5ca2 and 130b4190ac0875025a83f3c9e9a50dd1aa4eedd8 corrected the test block closure and removed the redundant final close.
 - Run 127 (50539672703) is the verification run for the corrected tests; do not treat it as passed until the job finishes successfully.
+
+
+## 13. Work continued — image validation and dual-provider vision route (2026-12-20)
+
+### Verified CI
+- Run #134, ID `50541776877`: completed successfully.
+- Passed: backend gateway + image-input validation tests, Android unit tests, debug APK assembly and artifact upload.
+- URL: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50541776877
+
+### Implemented after that run
+- Added `backend/image-input.ts`: validates base64, maximum decoded image size (2 MiB), accepted JPEG/PNG/WebP MIME types, and file signatures; constrains optional instrument/timeframe/note.
+- Added `backend/image-input.test.mjs`: five tests for valid image payload, MIME spoofing, malformed Base64, unsupported values and oversize images.
+- Added `POST /v1/analyze-image` to `backend/worker.ts`: authenticated route that submits user-provided chart images concurrently to OpenAI vision and Gemini multimodal APIs, validates bounded descriptive JSON, and returns separate provider assessments. It explicitly prohibits entry/SL/TP outputs and describes screenshot interpretation as non-live, non-authoritative context.
+- Separate 2.9 MB encoded body limit for image route; no image logging added.
+- Added `backend/image-route.test.mjs`: auth rejection, MIME spoof rejection before provider calls, and mocked dual-provider image payload/response validation.
+- CI workflow updated to run the new image route test suite as well as previous backend tests, Android unit tests and APK assembly.
+- `backend/README.md` documents the route and its not-deployed boundary.
+
+### Current verification status
+- The successful run #134 predates the new vision route.
+- New CI run #137, ID `50542381292`, was queued at the last check for commit `979365c2d1b6a9ff2b85c9199a69d789dd2bd50e`.
+- Runs #135 and #136 were still in progress at the last check. Do not claim the new vision route passed CI until run #137 (or a later run on the final code) completes successfully.
+- No endpoint deployed, no provider API call executed, no secrets or paid service configured.
+- Android app is not yet connected to this route. Do not describe image analysis as available in the APK.
+
+### Remaining blockers / next actions
+1. Verify latest CI, fix any actual test/build failures.
+2. Review and implement a secure user-session authentication flow before exposing any gateway to mobile clients; never embed the shared gateway token in APK.
+3. Add a concrete Android media upload client only after auth/session design is secure; maintain explicit user consent before sending screenshots.
+4. Continue live market-data feed and chart UI work; current chart still uses demo/synthetic values.
+5. Keep no-cost rule: no provider credentials, paid requests, hosting or deployment without explicit approval.
