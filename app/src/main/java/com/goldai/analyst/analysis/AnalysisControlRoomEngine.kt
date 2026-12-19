@@ -10,7 +10,8 @@ data class AnalysisControlRoomResult(
     val status: ControlRoomStatus,
     val consistency: AnalysisConsistencyResult,
     val datasetDiagnostics: CandleDatasetDiagnostics?,
-    val notices: List<String>
+    val notices: List<String>,
+    val traceability: List<EvidenceTraceEntry>
 )
 
 object AnalysisControlRoomEngine {
@@ -42,7 +43,8 @@ object AnalysisControlRoomEngine {
             status = status,
             consistency = consistency,
             datasetDiagnostics = datasetDiagnostics,
-            notices = notices.distinct()
+            notices = notices.distinct(),
+            traceability = EvidenceTraceabilityEngine.build(report, consistency, datasetDiagnostics)
         )
     }
 }
