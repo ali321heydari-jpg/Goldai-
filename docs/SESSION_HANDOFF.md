@@ -519,12 +519,12 @@ The user requires rigorous, explainable analysis and clearly displayed signal sc
 
 ### Implemented in source (not yet UI-integrated)
 - Added `EducationalScenarioEngine.kt` and `EducationalScenarioEngineTest.kt`.
-- Produces a review-only BUY/SELL scenario only when the offline directional context is non-neutral and confidence gate is met; otherwise explicitly returns NONE / no setup.
+- Produces a review-only BUY/SELL scenario only when the offline directional context is non-neutral and the explicit rule-strength gate is met; otherwise explicitly returns NONE / no setup.
 - Exposes entry review zone, stop-loss, TP1, TP2, per-unit risk, reward/risk ratios, invalidation condition, confirmation trigger, rationale and limitations.
 - Stop is placed beyond approximate structural level with ATR buffer; targets use a minimum reward/risk gate and R-multiple fallback if the structural target does not meet it.
 - Explicit caveats: local cached data only, no current news/cross-market context, no spread/slippage/fees/liquidity modeling, no order execution. Touching entry zone alone is not a trigger.
 - Added tests for bullish/bearish geometry, no setup on neutral/weak evidence, and invalid risk/reward configuration.
-- This is an educational scenario calculator, not a validated predictive model. The offline engine's confidence value is currently a rule-score mapping, **not** a statistically calibrated probability. It must not be shown as "chance of success" until calibrated against out-of-sample backtests.
+- This is an educational scenario calculator, not a validated predictive model. The former confidence field was renamed to ruleStrength in commit c1446a3b25ea44260e9925907e8ff577b5248e63. It is an arbitrary mapping from internal rule score, **not** a statistically calibrated probability or chance of success. Scenario gating now uses that explicitly named rule-strength field.
 
 ### CI finding and correction
 - Run #144 (ID `50545979575`) failed during unit tests. The failing test was the existing `IranianGoldFairValueEngineTest.rejectsQuotesWithExcessiveTimestampSkew`; the fixture unintentionally made the XAU quote stale before reaching the timestamp-skew assertion.
@@ -533,7 +533,27 @@ The user requires rigorous, explainable analysis and clearly displayed signal sc
 
 ### Essential next work
 1. Add deterministic tests for scoring boundaries, pivot selection, support/resistance, target geometry, and data timestamp handling.
-2. Replace arbitrary score-to-confidence mapping with calibrated reliability from chronological out-of-sample evaluation; until then label it "rule strength", not probability.
+2. Keep ruleStrength explicitly labeled as an uncalibrated internal score; do not describe it as probability. Any future reliability estimate must come from chronological out-of-sample evaluation.
 3. Build a replay/backtest harness including spread, fees, slippage, missed fills, candle-close execution, and no-lookahead rules. Report sample size, win rate, expectancy, max drawdown, profit factor, and confidence intervals.
 4. Integrate the scenario into Android UI with explicit entry range / SL / TP1 / TP2 / invalidation / trigger / rationale / data age, and a visible NO SETUP state.
 5. Never emit real-money trading prompts or auto-execute orders. No performance claim until reproducible evaluation.
+
+
+## 22. CI verification and rule-strength terminology correction (2026-12-20)
+
+### Verified
+- GitHub Actions run #151 (50546467154) completed successfully on commit 5826b77b61d212b71ae45a17e7600460fbb1d0a5.
+- Backend gateway/media validation tests, Android unit tests, debug APK assembly and artifact upload all completed successfully for that commit.
+- This verifies source state through the fair-value test-fixture correction. It does not verify the subsequent rule-strength rename commits below.
+
+### Changed after that CI run
+- Renamed OfflineAnalysisResult.confidence to ruleStrength in OfflineTechnicalAnalysisEngine.kt so an arbitrary score mapping is not mistaken for statistical probability.
+- Added a Persian warning that rule strength is an internal score, not a probability or calibrated win rate.
+- Updated EducationalScenarioEngine to gate on ruleStrength, and updated its unit-test fixture and weak-evidence assertion.
+- Commits: c1446a3b25ea44260e9925907e8ff577b5248e63; 87c91c0249fb273157b9bb34c1ea2566e07dce86; 08844f68e9fdbcb4f17b3793e6cb72342a9b2581.
+
+### Remaining
+- The rename commits still require a fresh CI run.
+- Offline engine and scenario engine remain disconnected from main Android analysis UI and local candle persistence.
+- Historical replay/backtesting with realistic execution costs and no-lookahead remains unimplemented.
+- No APK is being delivered; user requested no install package until the product is complete.
