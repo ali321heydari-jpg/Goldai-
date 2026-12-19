@@ -2,10 +2,10 @@
 
 > **Purpose:** This is the durable handoff record for continuing work if the ChatGPT conversation is lost or a new chat is opened. Read this file first, then inspect the live GitHub repository and latest CI before changing code. Update this file at the end of every meaningful work session.
 >
-> Last verified: 2026-12-19 20:22 UTC
+> Last verified: 2026-12-19 20:24 UTC
 > Repository: https://github.com/ali321heydari-jpg/Goldai-
-> Main branch HEAD before this handoff update: `d71d229d1aa171ec7c769acf080237910c582b21` (`d71d229`)
-> Latest observed CI before this handoff update: run #92, ID `50535238772`, queued for the chart-timeframe update. Runs #90 and #91 were in progress at the same check.
+> Main branch HEAD before this handoff refresh: `97f55d15f45d14e9c949d90c05230e67a75d7d6d` (`97f55d1`)
+> Latest observed CI: run #95, ID `50535321809`, queued for this documentation commit. Run #94, ID `50535305678`, was in progress for the media-identifier privacy change; its test result was not yet available.
 
 ## 0. Instructions for the next assistant/session
 
