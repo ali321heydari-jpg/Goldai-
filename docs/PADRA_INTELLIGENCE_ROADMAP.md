@@ -296,3 +296,14 @@ The first deterministic implementation is `analysis/AnalysisConsistencyChecker.k
 - **INFO:** preserve context such as multi-timeframe composition without treating it as a failure.
 
 This layer must never convert findings into a trade instruction or a probability. It should eventually appear in the report UI as a visible integrity panel, with each finding linked to the exact evidence and source timestamp. Keep all findings deterministic and testable. Future extensions may compare independently computed indicators and synchronized cross-market datasets, but only when instrument, timeframe, source and timestamp semantics are explicit. Never compare raw price levels across different instruments as though they share a scale.
+
+
+## 58. PADRA Analysis Control Room
+
+The concept is now represented by `AnalysisControlRoomEngine.kt`, which aggregates the independent report-consistency review and the candle dataset integrity passport into one deterministic status.
+
+- **CLEAR:** no consistency finding and no dataset warning.
+- **REVIEW_REQUIRED:** warnings, mixed evidence, missing dataset passport, time gaps or incomplete volume coverage need visible review.
+- **BLOCKED:** a report-contract or provenance/timestamp integrity blocker exists; the report must not be presented as a completed analysis.
+
+The control room does not overwrite the primary report, invent evidence, or issue directions. It retains the independent checker result and dataset diagnostics as separate components. Future UI must make each finding traceable to its evidence and timestamp. Cross-market comparisons require synchronized source/time metadata and instrument-specific normalization; raw prices from different instruments must never be directly compared.
