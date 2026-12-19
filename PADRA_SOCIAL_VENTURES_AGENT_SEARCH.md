@@ -159,3 +159,43 @@ A general-purpose, source-grounded search and research experience, not a busines
 7. Expand Workflow Studio, Business OS, Knowledge Vault, API/agent marketplace, and additional media capabilities after reliability and user validation.
 
 Every phase requires acceptance tests, privacy/security review, accessibility and localization checks, operational ownership, support processes, and jurisdiction-specific legal review. Feature count is not a success metric; measurable user value, trust, safety, and reliability are.
+
+
+## 10. Additional approved concepts
+
+These concepts extend the strategic scope and remain future roadmap items, not implemented capabilities.
+
+### Padra Workflow Studio
+- A visual automation builder for user-defined workflows across Padra modules and connected services.
+- Triggers may include schedules, user actions, approved data events, and completed tasks.
+- Each workflow has a readable plan, permission manifest, test/dry-run mode, execution history, failure handling, pause, and rollback/compensation where feasible.
+- Consequential actions require explicit approval; enforce rate limits, least privilege, and connector-specific scopes.
+
+### Padra Business OS
+- A modular workspace for small businesses: lightweight CRM, customer support, project/task tracking, sales pipeline, document templates, reporting, and integrations with accounting/invoicing providers.
+- Do not represent the product as a bank, accounting authority, tax adviser, or regulated professional service.
+- Keep customer records tenant-isolated and provide export, retention, access, and deletion controls.
+
+### Padra Knowledge Vault
+- A private, user-controlled knowledge base for notes, documents, research, saved search results, learning progress, and project context.
+- Support semantic search, source provenance, permissions, retention settings, export, and deletion.
+- Private content is not shared with social feeds, advertisers, other users, or external AI providers by default. External processing requires clear disclosure and consent.
+
+### Padra Decision Lab
+- A structured decision-support workspace for business and personal projects.
+- Capture the decision, objectives, assumptions, alternatives, constraints, risks, evidence, uncertainty, and review date.
+- Support scenario analysis and post-decision review without presenting model output as certainty or replacing qualified professional advice where required.
+
+### Padra Agent Marketplace
+- A catalogue of specialist agents and integrations from vetted developers and partners.
+- Require declared capabilities, permission scopes, data handling disclosures, pricing, version history, test results, security review proportionate to risk, and user ratings with anti-manipulation controls.
+- Sandbox agents, isolate execution, apply quotas, and provide revoke/report mechanisms.
+- Do not permit agents to obtain broad account access by default or silently chain consequential actions.
+
+### Padra Trust Centre
+- A user-facing transparency centre for service availability, security practices, privacy controls, incident notices, data provenance, AI evaluation methodology, model/version changes, and known limitations.
+- Publish meaningful service-level and quality metrics only when measured and clearly scoped.
+- Provide security contact and vulnerability disclosure process, incident communication, and status history.
+
+### Integration principle
+These products should share identity and navigation while preserving separate service boundaries, data stores where appropriate, scoped permissions, audit logs, and independent launch gates. Build only after user research confirms demand and the core platform is reliable.
