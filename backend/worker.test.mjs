@@ -126,5 +126,3 @@ test("rejects provider evidence that cites a candle absent from the request", as
   assert.equal(payload.providers.filter((p) => p.provider === "FAILED").length, 2);
   assert.equal(payload.providers.every((p) => p.error.includes("evidence")), true);
 });
-
-});
