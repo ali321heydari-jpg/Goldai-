@@ -181,3 +181,19 @@ These are approved product directions for architecture and roadmap planning, not
 - Generate daily model-quality and strategy-quality reports with baseline comparisons, regime breakdowns, sample sizes, uncertainty, costs, and failure analysis.
 - Let research automation propose and test candidate improvements continuously, but never let it silently change production. Require held-out/walk-forward evidence, release approval, staged rollout, and rollback.
 - The objective is continuous improvement; never promise that each calendar day will outperform the previous day. When evidence is weak or performance degrades, hold or roll back.
+
+
+## Strategic expansion — personal agent, search, security, social, and ventures (2026-12-19)
+
+The detailed product specification is in `PADRA_SOCIAL_VENTURES_AGENT_SEARCH.md`. These are approved strategic directions, not implemented features.
+
+- **Padra Personal AI Agent:** permissioned daily task execution, planning, research, document/report creation, reminders, connected productivity tools, and verified action logs. Use plan/preview/authorize/execute/verify; require confirmation for consequential actions and provide revoke/undo controls.
+- **Padra Market Opportunity Monitoring:** evidence-based, user-configured informational alerts tied to timestamped evaluation records. Show sample size, horizon, uncertainty, regime scope, data freshness, and counter-evidence. Never invent success probabilities or promise returns; abstain when evidence is inadequate.
+- **Padra Cybersecurity & Device Safety:** device-health and security-awareness centre using supported OS APIs and vetted security providers. Clearly distinguish confirmed detections from heuristic advice and unavailable checks. Never claim complete malware detection or guaranteed protection; no covert monitoring or destructive actions without consent.
+- **Padra Search:** general web and news search plus business, science, education, software, media, and market research. Cite sources, dates, and publishers; distinguish facts from inference; turn research into saved projects and practical deliverables.
+- **Padra Social:** profiles, follow graph, posts, short videos, stories, engagement, reporting, blocking, moderation, appeals, copyright processes, anti-scam/manipulation controls, and clear sponsorship disclosures. Keep advertising separate from editorial ranking and AI analysis.
+- **Creator monetization:** consider a transparent share of net attributable ad revenue based on qualified monetizable views. The proposed $1 creator / $2 Padra per illustrative $3 net per 1,000 qualified views is not a guaranteed rate. Define invalid traffic, deductions, tax, reserves, eligibility, disputes, and payout statements.
+- **Padra Ventures:** opt-in founder/investor profiles, criteria-based matching, permissioned pitch rooms/data rooms, identity/status verification where required, IP protection, fraud controls, and auditable introductions. Start with networking; defer success fees, securities placement, custody, and transaction execution until jurisdiction-specific legal/licensing approval.
+- **Further concepts:** Workflow Studio, Business OS for small businesses, private Knowledge Vault, Decision Lab, vetted API/agent marketplace, and a public Trust Centre.
+- **Platform architecture:** unified account with separate service permissions and data boundaries; tenant isolation, consent, audit, retention/export/deletion, and explicit controls for external AI processing of private data.
+- **Sequencing:** core market/data/account foundations → low-risk personal agent → cited Search → security-awareness centre → moderated Social pilot → non-transactional Ventures introductions → broader workflow/business tools. Each stage requires measurable user validation, reliability, privacy/security, accessibility, and legal gates.
