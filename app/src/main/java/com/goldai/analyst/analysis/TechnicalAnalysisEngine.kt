@@ -18,7 +18,8 @@ object TechnicalAnalysisEngine {
         latestClose: Double,
         indicators: IndicatorSnapshot,
         quality: MarketDataQualityResult,
-        volumeProfile: FixedRangeVolumeProfile? = null
+        volumeProfile: FixedRangeVolumeProfile? = null,
+        closedCandles: List<Candle> = emptyList()
     ): AnalysisReport {
         require(reportId.isNotBlank())
         require(instrument.isNotBlank())
@@ -117,6 +118,40 @@ object TechnicalAnalysisEngine {
                     source = source,
                     confidence = 0.40
                 )
+            }
+            // Structure is calculated only from the caller-designated closed candles.
+            // Never mix a provisional live candle into swing/BOS/FVG evidence.
+            val usableClosedCandles = closedCandles.takeIf { candles ->
+                candles.isNotEmpty() &&
+                    candles.all { it.isValid() } &&
+                    candles.zipWithNext().all { (a, b) -> b.timestampMillis > a.timestampMillis } &&
+                    candles.last().timestampMillis <= (dataAsOf ?: generatedAtMillis)
+            }.orEmpty()
+            if (usableClosedCandles.isNotEmpty()) {
+                val structure = MarketStructureEngine.analyze(usableClosedCandles)
+                when (structure.latestBreak) {
+                    StructureBreak.BULLISH_BOS -> supporting += EvidenceItem(
+                        "market-structure-bullish-bos", EvidencePolarity.NEUTRAL,
+                        "ساختار کندل‌های بسته‌شده، شکست صعودی آخرین پیوت تأییدشده (BOS) را نشان می‌دهد؛ این مشاهده به‌تنهایی سیگنال ورود نیست.",
+                        instrument, timeframe.displayName, usableClosedCandles.last().timestampMillis, source, 0.45
+                    )
+                    StructureBreak.BEARISH_BOS -> supporting += EvidenceItem(
+                        "market-structure-bearish-bos", EvidencePolarity.NEUTRAL,
+                        "ساختار کندل‌های بسته‌شده، شکست نزولی آخرین پیوت تأییدشده (BOS) را نشان می‌دهد؛ این مشاهده به‌تنهایی سیگنال ورود نیست.",
+                        instrument, timeframe.displayName, usableClosedCandles.last().timestampMillis, source, 0.45
+                    )
+                    StructureBreak.NONE -> Unit
+                }
+                val zoneCount = structure.supplyDemandZones.size
+                val gapCount = structure.fairValueGaps.size
+                if (zoneCount + gapCount > 0) {
+                    supporting += EvidenceItem(
+                        "market-structure-zones",
+                        EvidencePolarity.NEUTRAL,
+                        "$gapCount شکاف ارزش منصفانه (FVG) و $zoneCount ناحیه عرضه/تقاضای تقریبی شناسایی شد؛ این نواحی نیازمند بازبینی و اعتبارسنجی‌اند.",
+                        instrument, timeframe.displayName, usableClosedCandles.last().timestampMillis, source, 0.35
+                    )
+                }
             }
             confidence = if (regime == MarketRegime.RANGE) 0.45 else 0.60
         }
