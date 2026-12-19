@@ -1,6 +1,7 @@
 export interface Env {
   OPENAI_API_KEY: string;
   GEMINI_API_KEY: string;
+  PADRA_GATEWAY_TOKEN: string;
   ALLOWED_ORIGIN?: string;
   OPENAI_MODEL?: string;
   GEMINI_MODEL?: string;
@@ -27,7 +28,7 @@ function validInput(x: any): x is AnalysisInput {
   if (!x || !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR"].includes(x.instrument)) return false;
   if (!["M1", "M5", "M10", "M15", "M30", "H1", "H2"].includes(x.timeframe)) return false;
   if (!Number.isSafeInteger(x.asOfMillis) || x.asOfMillis <= 0) return false;
-  if (typeof x.source !== "string" || !x.source.trim() || !Array.isArray(x.candles)) return false;
+  if (typeof x.source !== "string" || !x.source.trim() || Array.isArray(x.candles) === false) return false;
   if (x.candles.length < 50 || x.candles.length > 500) return false;
   let previous = -1;
   for (const c of x.candles) {
@@ -75,10 +76,10 @@ async function askOpenAI(env: Env, input: AnalysisInput) {
 async function askGemini(env: Env, input: AnalysisInput) {
   const model = env.GEMINI_MODEL || "gemini-2.0-flash";
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
@@ -110,14 +111,22 @@ export default {
     const headers = cors(origin, env.ALLOWED_ORIGIN || "");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
-    if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok", providersConfigured: Boolean(env.OPENAI_API_KEY && env.GEMINI_API_KEY) }, 200, headers);
+    if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok" }, 200, headers);
     if (url.pathname !== "/v1/analyze" || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
     if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
+    if (!env.PADRA_GATEWAY_TOKEN || request.headers.get("authorization") !== `Bearer ${env.PADRA_GATEWAY_TOKEN}`) {
+      return json({ error: "unauthorized" }, 401, headers);
+    }
     if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503, headers);
     const declaredLength = Number(request.headers.get("content-length") || "0");
     if (declaredLength > 256_000) return json({ error: "payload_too_large" }, 413, headers);
+    let raw: string;
+    try {
+      raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 256_000) return json({ error: "payload_too_large" }, 413, headers);
+    } catch { return json({ error: "invalid_body" }, 400, headers); }
     let input: unknown;
-    try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+    try { input = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400, headers); }
     if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
     const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
     const providers = results.map((r) => r.status === "fulfilled"
