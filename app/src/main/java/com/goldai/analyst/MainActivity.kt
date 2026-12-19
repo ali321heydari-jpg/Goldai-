@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
         } }}
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=20.dp)) {
-            item { Text("داشبورد بازار",fontSize=23.sp,fontWeight=FontWeight.Bold); Text("نسخه آزمایشی — داده‌های نمایشی، نه قیمت زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp) }
+            item { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) { Surface(color=MaterialTheme.colorScheme.primary,shape=RoundedCornerShape(12.dp)) { Text("P",modifier=Modifier.padding(horizontal=13.dp,vertical=7.dp),fontSize=25.sp,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onPrimary) }; Column { Text("Padra Gold AI Analyst",fontSize=21.sp,fontWeight=FontWeight.Bold); Text("نسخه آزمایشی — داده‌های نمایشی، نه قیمت زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=11.sp) } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text("ارسال نمودار برای تحلیل", fontWeight=FontWeight.Bold)
                 Text("عکس نمودار یا ویدئوی حرکت قیمت را از گالری انتخاب کن.", fontSize=12.sp, color=MaterialTheme.colorScheme.secondary)
@@ -171,26 +171,22 @@ class MainActivity : ComponentActivity() {
             } else if(tab=="تحلیل") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("تحلیل و سناریوی آموزشی",fontWeight=FontWeight.Bold)
-                    val e20 = ema(demoCloses,20)
-                    val e50 = ema(demoCloses,50)
-                    val momentum = rsi(demoCloses)
-                    val volatility = atr(demoCloses)
-                    val bullish = e20 > e50 && momentum >= 50.0 && momentum < 70.0
-                    val bearish = e20 < e50 && momentum <= 50.0 && momentum > 30.0
-                    val bias = when { bullish -> "تمایل صعودی (BUY آموزشی)"; bearish -> "تمایل نزولی (SELL آموزشی)"; else -> "انتظار (WAIT)" }
-                    Text("نتیجهٔ سناریو: $bias",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary,fontSize=18.sp)
-                    Text("بازار: $market • تایم‌فریم: $timeframe • منبع: دادهٔ ساختگی Demo")
+                    Text("موتور تحلیل Padra",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Text("موتور تحلیل کامل هنوز متصل نیست",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onErrorContainer)
+                            Text("این نسخه نمی‌تواند از روی دادهٔ ساختگی نتیجهٔ بازار تولید کند. برای جلوگیری از نمایش تحلیل گمراه‌کننده، خروجی جهت‌دار BUY/SELL حذف شده است.",color=MaterialTheme.colorScheme.onErrorContainer,fontSize=12.sp)
+                        }
+                    }
+                    Text("وضعیت قابلیت‌ها",fontWeight=FontWeight.SemiBold)
+                    MetricRow("دادهٔ زنده و تاریخی","در انتظار اتصال منبع معتبر")
+                    MetricRow("تحلیل تکنیکال چندتایم‌فریمی","در حال توسعه")
+                    MetricRow("ساختار بازار و نقدینگی","در حال توسعه")
+                    MetricRow("تحلیل عکس و ویدئو با هوش مصنوعی","در حال توسعه")
+                    MetricRow("اخبار و ارزش منصفانه","در حال توسعه")
                     Divider()
-                    Text("شواهد محاسباتی",fontWeight=FontWeight.SemiBold)
-                    MetricRow("EMA 20","%.2f".format(e20))
-                    MetricRow("EMA 50","%.2f".format(e50))
-                    MetricRow("RSI 14","%.1f".format(momentum))
-                    MetricRow("ATR تقریبی","%.2f".format(volatility))
-                    Text(when { bullish -> "EMA20 بالاتر از EMA50 است و RSI در محدودهٔ مومنتوم مثبتِ غیر افراطی قرار دارد."; bearish -> "EMA20 پایین‌تر از EMA50 است و RSI مومنتوم منفی را نشان می‌دهد."; else -> "شرایط روند و مومنتوم هم‌زمان تأیید کافی نمی‌دهند؛ در این نمونه بهتر است نتیجه WAIT باشد." },fontSize=13.sp)
-                    Divider()
-                    Text("مواردی که هنوز بررسی نشده‌اند",fontWeight=FontWeight.SemiBold)
-                    Text("ساختار بازار (BOS/CHoCH)، نقدینگی، FVG، Order Block، حجم، اخبار، اونس/دلار و ارزش منصفانه هنوز به دادهٔ واقعی متصل نیستند.")
-                    Text("این خروجی فقط نمایش منطق اولیه روی دادهٔ ساختگی است؛ سیگنال بازار زنده، نقطهٔ ورود، حد ضرر یا هدف قیمتی ارائه نمی‌کند.",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
+                    Text("ورودی فعلی: $market • تایم‌فریم انتخابی: $timeframe")
+                    Text("به محض اتصال دادهٔ معتبر و موتور تحلیل آزموده‌شده، این بخش شواهد، سناریوهای جایگزین، عدم‌قطعیت و شرایط ابطال را نمایش می‌دهد. تا آن زمان هیچ سیگنال ساختگی ارائه نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
