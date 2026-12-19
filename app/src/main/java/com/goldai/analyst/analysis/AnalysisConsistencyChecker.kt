@@ -85,21 +85,15 @@ object AnalysisConsistencyChecker {
             )
         }
 
-        val expectedPolarity = when (report.scenario.direction) {
-            AnalysisDirection.BUY -> EvidencePolarity.SUPPORTS
-            AnalysisDirection.SELL -> EvidencePolarity.CONTRADICTS
-            AnalysisDirection.WAIT, AnalysisDirection.UNAVAILABLE -> null
-        }
-        if (expectedPolarity != null && evidence.isNotEmpty()) {
-            val aligned = evidence.count { it.polarity == expectedPolarity }
-            val opposed = evidence.size - aligned
-            if (opposed > aligned) {
-                findings += ConsistencyFinding(
-                    "scenario-evidence-conflict",
-                    ConsistencySeverity.WARNING,
-                    "جهت سناریو با اکثریت شواهد هم‌راستا نیست؛ سناریو باید بازبینی شود."
-                )
-            }
+        if ((report.scenario.direction == AnalysisDirection.BUY ||
+                report.scenario.direction == AnalysisDirection.SELL) &&
+            evidence.isNotEmpty() && contradict > support
+        ) {
+            findings += ConsistencyFinding(
+                "scenario-evidence-conflict",
+                ConsistencySeverity.WARNING,
+                "تعداد شواهد مخالف سناریو از شواهد موافق بیشتر است؛ سناریو باید بازبینی شود."
+            )
         }
 
         val timeframes = evidence.map { it.timeframe }.distinct()
