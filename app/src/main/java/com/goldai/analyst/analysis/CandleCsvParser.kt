@@ -108,15 +108,9 @@ object CandleCsvParser {
         val text = value?.trim().orEmpty()
         if (text.isEmpty()) return null
         text.toLongOrNull()?.let { return it.takeIf { timestamp -> timestamp >= 0L } }
-        return try {
-            OffsetDateTime.parse(text).toInstant().toEpochMilli()
-        } catch (_: DateTimeParseException) {
-            try {
-                Instant.parse(text).toEpochMilli()
-            } catch (_: DateTimeParseException) {
-                null
-            }
-        }
+        // Parse the canonical UTC form first, then accept other explicit ISO offsets.
+        return runCatching { Instant.parse(text).toEpochMilli() }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrNull()
     }
 
     private fun detectDelimiter(header: String): Char? {
