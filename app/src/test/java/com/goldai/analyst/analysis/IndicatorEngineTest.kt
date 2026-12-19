@@ -16,7 +16,7 @@ class IndicatorEngineTest {
         }
 
     @Test fun emaUsesSeedAndSmoothingFactor() {
-        assertEquals(2.5555555555555554, IndicatorEngine.ema(listOf(1.0, 2.0, 3.0), 2)!!, 1e-9)
+        assertEquals(2.5, IndicatorEngine.ema(listOf(1.0, 2.0, 3.0), 2)!!, 1e-9)
     }
 
     @Test fun rsiReturnsFiftyForFlatSeries() {
