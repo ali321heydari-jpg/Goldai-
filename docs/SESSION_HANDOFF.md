@@ -510,3 +510,30 @@ The app's core technical analysis must continue to work without internet and wit
 4. Verify tests and APK build on a CI run whose commit includes both engine and tests.
 5. The existing `TechnicalAnalysisEngine` still deliberately returns WAIT-only educational reports; the new offline engine is separate and not yet the UI's default analysis path. Do not claim the app is fully offline-ready until integration and UI tests pass.
 6. No API credentials, paid data, hosting, model requests or deployment without explicit user approval.
+
+
+## 21. Transparent educational scenario engine (2026-12-20)
+
+### User requirement
+The user requires rigorous, explainable analysis and clearly displayed signal scenarios with entry, stop-loss and take-profit. Accuracy must be measurable; never imply certainty or guaranteed fills/results.
+
+### Implemented in source (not yet UI-integrated)
+- Added `EducationalScenarioEngine.kt` and `EducationalScenarioEngineTest.kt`.
+- Produces a review-only BUY/SELL scenario only when the offline directional context is non-neutral and confidence gate is met; otherwise explicitly returns NONE / no setup.
+- Exposes entry review zone, stop-loss, TP1, TP2, per-unit risk, reward/risk ratios, invalidation condition, confirmation trigger, rationale and limitations.
+- Stop is placed beyond approximate structural level with ATR buffer; targets use a minimum reward/risk gate and R-multiple fallback if the structural target does not meet it.
+- Explicit caveats: local cached data only, no current news/cross-market context, no spread/slippage/fees/liquidity modeling, no order execution. Touching entry zone alone is not a trigger.
+- Added tests for bullish/bearish geometry, no setup on neutral/weak evidence, and invalid risk/reward configuration.
+- This is an educational scenario calculator, not a validated predictive model. The offline engine's confidence value is currently a rule-score mapping, **not** a statistically calibrated probability. It must not be shown as "chance of success" until calibrated against out-of-sample backtests.
+
+### CI finding and correction
+- Run #144 (ID `50545979575`) failed during unit tests. The failing test was the existing `IranianGoldFairValueEngineTest.rejectsQuotesWithExcessiveTimestampSkew`; the fixture unintentionally made the XAU quote stale before reaching the timestamp-skew assertion.
+- Corrected the fixture so all quotes remain within stale limits while the inter-quote observation skew exceeds the configured maximum.
+- New CI verification is pending; do not claim the offline/scenario changes pass until a run on the corrected commit completes.
+
+### Essential next work
+1. Add deterministic tests for scoring boundaries, pivot selection, support/resistance, target geometry, and data timestamp handling.
+2. Replace arbitrary score-to-confidence mapping with calibrated reliability from chronological out-of-sample evaluation; until then label it "rule strength", not probability.
+3. Build a replay/backtest harness including spread, fees, slippage, missed fills, candle-close execution, and no-lookahead rules. Report sample size, win rate, expectancy, max drawdown, profit factor, and confidence intervals.
+4. Integrate the scenario into Android UI with explicit entry range / SL / TP1 / TP2 / invalidation / trigger / rationale / data age, and a visible NO SETUP state.
+5. Never emit real-money trading prompts or auto-execute orders. No performance claim until reproducible evaluation.
