@@ -1,0 +1,112 @@
+package com.goldai.analyst.analysis
+
+import com.goldai.analyst.market.MarketDataQualityResult
+import com.goldai.analyst.market.MarketDataQualityStatus
+import com.goldai.analyst.market.Timeframe
+
+/**
+ * Converts validated indicator snapshots into an auditable educational report.
+ * It deliberately emits WAIT scenarios only; it is not a trading-signal engine.
+ */
+object TechnicalAnalysisEngine {
+    fun buildReport(
+        reportId: String,
+        instrument: String,
+        timeframe: Timeframe,
+        source: String,
+        generatedAtMillis: Long,
+        latestClose: Double,
+        indicators: IndicatorSnapshot,
+        quality: MarketDataQualityResult
+    ): AnalysisReport {
+        require(reportId.isNotBlank())
+        require(instrument.isNotBlank())
+        require(source.isNotBlank())
+        require(generatedAtMillis >= 0L)
+        require(latestClose.isFinite() && latestClose > 0.0)
+
+        val dataAsOf = quality.latestCandleAtMillis
+        val reasons = buildList {
+            addAll(quality.reasons)
+            addAll(indicators.warnings)
+            if (quality.status == MarketDataQualityStatus.BLOCKED) {
+                add("دروازه کیفیت داده، تحلیل را مسدود کرده است.")
+            }
+            if (!indicators.isSufficient) add("مقادیر کامل اندیکاتورها در دسترس نیست.")
+        }
+
+        val unavailable = quality.status == MarketDataQualityStatus.BLOCKED ||
+            !indicators.isSufficient ||
+            indicators.ema20 == null || indicators.ema50 == null ||
+            indicators.rsi14 == null || indicators.atr14 == null
+
+        val supporting = mutableListOf<EvidenceItem>()
+        val contradicting = mutableListOf<EvidenceItem>()
+        var regime = MarketRegime.UNKNOWN
+        var confidence = 0.0
+
+        if (!unavailable) {
+            val fast = indicators.ema20!!
+            val slow = indicators.ema50!!
+            val bullish = latestClose > fast && fast > slow
+            val bearish = latestClose < fast && fast < slow
+            regime = when {
+                bullish -> MarketRegime.BULLISH
+                bearish -> MarketRegime.BEARISH
+                else -> MarketRegime.RANGE
+            }
+            val trendPolarity = when (regime) {
+                MarketRegime.BULLISH -> EvidencePolarity.SUPPORTS
+                MarketRegime.BEARISH -> EvidencePolarity.SUPPORTS
+                else -> EvidencePolarity.NEUTRAL
+            }
+            val trendText = when (regime) {
+                MarketRegime.BULLISH -> "قیمت بالاتر از EMA20 و EMA20 بالاتر از EMA50 است."
+                MarketRegime.BEARISH -> "قیمت پایین‌تر از EMA20 و EMA20 پایین‌تر از EMA50 است."
+                else -> "چیدمان قیمت و میانگین‌ها روند هم‌جهت و روشنی نشان نمی‌دهد."
+                MarketRegime.UNKNOWN -> "وضعیت روند نامشخص است."
+            }
+            val trend = EvidenceItem(
+                "trend-ema20-ema50", trendPolarity, trendText, instrument,
+                timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.65
+            )
+            if (trendPolarity == EvidencePolarity.SUPPORTS) supporting += trend
+            else supporting += trend.copy(polarity = EvidencePolarity.NEUTRAL)
+
+            val rsi = indicators.rsi14!!
+            val rsiItem = EvidenceItem(
+                "momentum-rsi14",
+                if (rsi >= 70.0 || rsi <= 30.0) EvidencePolarity.CONTRADICTS else EvidencePolarity.NEUTRAL,
+                "RSI14 برابر %.2f است؛ این مقدار به‌تنهایی جهت بازار را تعیین نمی‌کند.".format(java.util.Locale.US, rsi),
+                instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.5
+            )
+            if (rsiItem.polarity == EvidencePolarity.CONTRADICTS) contradicting += rsiItem
+            else supporting += rsiItem
+            confidence = if (regime == MarketRegime.RANGE) 0.45 else 0.60
+        }
+
+        val scenario = AnalysisScenario(
+            direction = if (unavailable) AnalysisDirection.UNAVAILABLE else AnalysisDirection.WAIT,
+            rationale = if (unavailable)
+                "به‌دلیل کیفیت ناکافی داده یا ناقص بودن اندیکاتورها، نتیجه‌گیری انجام نمی‌شود."
+            else
+                "این گزارش فقط وضعیت و شواهد فنی را توصیف می‌کند؛ برای تصمیم معاملاتی طراحی نشده است.",
+            invalidationCondition = null
+        )
+
+        return AnalysisReport(
+            contractVersion = AnalysisReport.CURRENT_CONTRACT_VERSION,
+            reportId = reportId,
+            mode = AnalysisMode.EDUCATIONAL,
+            instrument = instrument,
+            generatedAtMillis = generatedAtMillis,
+            dataAsOfMillis = dataAsOf,
+            regime = regime,
+            scenario = scenario,
+            supportingEvidence = supporting,
+            contradictingEvidence = contradicting,
+            abstentionReasons = if (unavailable) reasons.ifEmpty { listOf("شواهد کافی نیست.") } else emptyList(),
+            confidence = confidence
+        )
+    }
+}
