@@ -607,3 +607,9 @@ The user requires rigorous, explainable analysis and clearly displayed signal sc
 - The scenario engine currently uses its existing ATR/structure rules and TP1 only. It is not a trained or optimized strategy, and ruleStrength is not a win probability.
 - Next: add provider tests with deterministic synthetic OHLCV fixtures, add a walk-forward split/evaluation report, then integrate a local historical candle store/import path. Only real, licensed, timestamped datasets can support reliability claims.
 - CI for these commits must be checked before claiming the new integration compiles or passes tests. No APK is being delivered.
+
+
+### Follow-up test arithmetic correction
+- Corrected the slippage test's expected arithmetic: with a 100.25 long entry and 109.75 exit at quantity 2, gross PnL is 19.0; round-trip fees are 2.0; net PnL is 17.0.
+- Commit: `ec658bf91ca4323ba3c3018862d87e57cb7d26e7`.
+- CI for the final test correction has not yet been observed; runs #160–162 for the preceding replay commits were still in progress at the last status check.
