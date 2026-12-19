@@ -207,9 +207,9 @@ class MainActivity : ComponentActivity() {
                         requestStatus = "در حال بررسی نوع، حجم و مشخصات رسانه‌ها…"
                         scope.launch {
                             val prepared = withContext(Dispatchers.IO) {
-                                selectedMediaUris.mapNotNull { uri ->
+                                selectedMediaUris.mapIndexedNotNull { assetIndex, uri ->
                                     try {
-                                        val mime = context.contentResolver.getType(uri) ?: return@mapNotNull null
+                                        val mime = context.contentResolver.getType(uri) ?: return@mapIndexedNotNull null
                                         var size = 0L
                                         context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                                             if (cursor.moveToFirst()) {
@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
                                         if (size <= 0L) return@mapNotNull null
                                         when {
                                             mime.startsWith("image/") -> MediaAsset(
-                                                id = uri.toString(), kind = MediaKind.IMAGE,
+                                                id = "asset-${assetIndex + 1}", kind = MediaKind.IMAGE,
                                                 mimeType = mime, sizeBytes = size
                                             )
                                             mime.startsWith("video/") -> {
@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
                                                         FrameTimestamp(duration * (i + 1) / (count + 1))
                                                     }
                                                     MediaAsset(
-                                                        id = uri.toString(), kind = MediaKind.VIDEO,
+                                                        id = "asset-${assetIndex + 1}", kind = MediaKind.VIDEO,
                                                         mimeType = mime, sizeBytes = size,
                                                         durationMillis = duration, frameTimestamps = stamps
                                                     )
