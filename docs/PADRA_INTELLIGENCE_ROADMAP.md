@@ -307,3 +307,14 @@ The concept is now represented by `AnalysisControlRoomEngine.kt`, which aggregat
 - **BLOCKED:** a report-contract or provenance/timestamp integrity blocker exists; the report must not be presented as a completed analysis.
 
 The control room does not overwrite the primary report, invent evidence, or issue directions. It retains the independent checker result and dataset diagnostics as separate components. Future UI must make each finding traceable to its evidence and timestamp. Cross-market comparisons require synchronized source/time metadata and instrument-specific normalization; raw prices from different instruments must never be directly compared.
+
+
+## 59. Evidence-chain traceability
+
+Implemented in `analysis/EvidenceTraceabilityEngine.kt` and connected to `AnalysisControlRoomEngine`.
+
+- Every consistency finding is mapped back to the exact report evidence items that triggered it, including evidence ID, instrument, timeframe, source, polarity, summary and observed timestamp.
+- Duplicate-ID, foreign-instrument, future-evidence and post-cutoff findings resolve to the relevant evidence rows rather than a generic warning.
+- Dataset diagnostics now retain exact timestamp boundaries for detected time gaps and exact candle timestamps for missing-volume rows. The trace layer exposes the interval, expected median interval and issue detail.
+- Traceability is navigational and explanatory only; it does not repair input, infer missing data, change the analysis, or create a market direction.
+- The current CSV UI still imports and diagnoses a file without silently attaching it to a live chart or report. A later UI task must present trace entries in a dedicated detail view once a real historical-analysis workflow is wired end-to-end.
