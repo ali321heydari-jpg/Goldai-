@@ -690,3 +690,16 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Avoid repainting: confirmed pivots/structure must not be backdated as if known earlier; provisional values must be visually distinct.
 - Add unit, property, prefix/no-look-ahead, integration and replay tests.
 - Expose the same calculations to Android and future web clients through a shared deterministic specification.
+
+
+## 27. Expanded PADRA intelligence roadmap (2026-12-20)
+
+- User approved adding the previously proposed PADRA product/analysis ideas and requested further proactive concepts.
+- Added the dedicated durable roadmap: `docs/PADRA_INTELLIGENCE_ROADMAP.md`.
+- It consolidates all 13 prior roadmap requirements and adds 35 further proposals across analysis intelligence, research/validation, user experience, data trust, privacy and Android/web parity. Major additions include evidence dependency graphs, scenario trees, regime-conditioned rules, volatility-normalized diagnostics, breakout quality, zone lifecycle, event library, fair-value sensitivity, blind forecast protocol, calibration gates, robustness stress tests, parameter sensitivity, multiple-testing controls, benchmark comparisons, MAE/MFE path diagnostics, dataset fingerprints, rule retirement, PADRA Confidence Map, historical analysis timeline, "Why not?" explanations, snapshot diffs, voice reports, learning mode, session reviews, accessibility, source trust registry, quote synchronization, CSV/JSON import, encrypted local workspace, conformance tests, feature rollback and privacy audit panel.
+- The roadmap explicitly marks these as planned, not implemented. It preserves zero-cost/offline-first constraints, no automatic execution, no uncalibrated probability claims and strict no-lookahead rules.
+- New roadmap commit: `87b5a002b9cd1a411845a05896989923a27bc1a2`.
+- CI review found push run #171 (ID `50549377377`) for earlier HEAD `14c549b` completed **failure** during unit-test compilation. Backend validation passed; Kotlin production sources compiled; failure was a nullable expected value passed to JUnit `assertEquals` in `AdvancedIndicatorEngineTest.kt` (anchored VWAP assertion).
+- Corrected the test to assert the non-null value explicitly. Fix commit: `b4c3d27b8037937d68ecd695a8be1831cc62f620`.
+- The fix and roadmap commits landed around the same time; verify the latest main HEAD and CI run before claiming the correction is validated. APK assembly was skipped in failed run #171. No APK is being delivered.
+- Next: verify current main HEAD and run CI; if tests pass, continue by checking ADX Wilder reference-vector correctness and adding report-integration tests for closed-candle/volume gating.
