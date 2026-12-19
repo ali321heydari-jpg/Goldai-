@@ -962,3 +962,34 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Added `AnalysisControlRoomEngine.kt` and unit tests. It aggregates independent report-consistency review with candle dataset diagnostics into CLEAR / REVIEW_REQUIRED / BLOCKED. Missing passport, gaps and partial volume coverage require review; provenance/contract blockers dominate and block the report.
 - Test fixture correction: control-room clear-path tests use 60 candles to avoid the dataset engine's intentional short-history warning.
 - New CI for control-room source/tests and roadmap is pending at the current checkpoint; verify before claiming pass.
+
+
+## 2026-12-20 continuation — evidence-chain traceability
+
+### Implemented
+- Added `EvidenceTraceabilityEngine.kt`: consistency findings resolve to exact report evidence IDs, instrument, timeframe, source, polarity, summary and observed timestamp.
+- Added timestamped dataset issues to `CandleDatasetDiagnosticsEngine`: time-gap issues identify the previous/current candle timestamps plus observed and expected interval; missing-volume issues identify the exact candle timestamp.
+- Connected trace entries to `AnalysisControlRoomResult.traceability`. The control room now carries both aggregate status and drill-down provenance records.
+- Added unit tests for provenance mismatch, data-cutoff mismatch, exact gap boundaries, missing-volume candle timestamps and clean datasets.
+- Corrected the earlier control-room test fixture compile issue by defining its local candle factory.
+
+### CI diagnosis and verification
+- Runs #216 succeeded for the control-room engine source.
+- Runs #217–220 failed in unit-test compilation/execution. The failures were traced to the control-room test fixture: an undefined `candle(...)` helper in the provenance test, plus a short-history warning in the original clear-path fixture. The helper is now defined and the healthy fixture uses 60 candles.
+- The evidence-traceability code and tests were committed after this correction. Their CI results must be polled before marking the work verified.
+- Existing Android UI still does not display a drill-down trace view; traceability is exposed by the analysis/control-room API. CSV import remains validation/diagnostics only and is not silently treated as a live feed or connected analysis result.
+
+### Latest commits
+- `fb34fdc` fix control-room test candle fixture.
+- `9b943b7` add timestamped dataset integrity issues.
+- `4e52ae5` add evidence-chain traceability engine.
+- `f3d71f0` add traceability tests.
+- `68af664` connect traceability to control room result.
+- `5db20c1` assert traceability exposure in control-room tests.
+- `92bd785` document roadmap section 59.
+
+### Next
+1. Poll CI for the latest commits and inspect any failing unit test logs.
+2. If green, add a focused report-review UI that renders each trace finding and exact evidence/candle timestamp; only after a real historical report-generation path is available.
+3. Build an end-to-end historical import → metadata declaration → validation → report → control-room → trace workflow without treating historical data as current.
+4. Keep all work offline/no-cost; do not activate paid APIs, live feeds, hosting, deployment, or automated execution without explicit approval.
