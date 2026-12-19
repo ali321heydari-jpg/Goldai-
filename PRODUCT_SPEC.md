@@ -135,3 +135,13 @@
 - Separate production, staging, research, and backtest datasets/environments. Restrict staff access and log sensitive administrative actions.
 - Define service-level objectives for data freshness, chart availability, authentication, billing reconciliation, and incident communication.
 - Provide transparent privacy, retention, deletion, terms, risk disclosures, fee schedules, and support channels for each launch jurisdiction.
+
+
+### Daily autonomous evaluation and controlled improvement (core product requirement)
+- Run a scheduled evaluation cycle every day, plus event-triggered checks when sufficient new outcome data arrives. Evaluate the AI itself, each analysis, every published educational signal/scenario, and every strategy version against the market outcome that followed.
+- Maintain an immutable prediction ledger: original timestamp, instrument/venue, timeframe, input-data snapshot and freshness, analysis/model/rule version, forecast direction and conditions, confidence, invalidation, and outcome window. Never rewrite a historical prediction after seeing the result.
+- Score predictions only after their defined evaluation horizon has elapsed. Distinguish forecast accuracy from strategy profitability; include realistic spread, fees, slippage, funding, latency, and fill assumptions for strategy tests.
+- Daily reports must identify what improved, what degraded, which market regimes/instruments/timeframes changed, sample sizes, statistical uncertainty, and known data gaps. Compare candidate versions against the current production baseline and simple benchmarks.
+- The system should continuously seek improvement, but monotonic day-over-day improvement cannot be guaranteed. If a candidate does not demonstrate robust out-of-sample improvement, retain the previous production version or abstain; never promote a candidate solely because it performed well on recent in-sample data.
+- Any proposed change to prompts, features, thresholds, strategies, or models must be versioned, reproducible, independently tested, and pass leakage/overfitting checks. Production promotion requires explicit release approval, staged monitoring, and rollback capability.
+- Users should be able to inspect historical AI forecasts and their eventual outcomes, including failed calls and abstentions, in the AI Performance Centre. Do not delete losing predictions from performance statistics.

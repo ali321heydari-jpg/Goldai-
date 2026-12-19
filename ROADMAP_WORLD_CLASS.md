@@ -173,3 +173,11 @@ These are approved product directions for architecture and roadmap planning, not
 - Create a transparent "AI performance centre" showing sample size, methodology, out-of-sample results, calibration, drawdown, regime breakdown, model version, and known limitations.
 - Give users granular privacy controls for profile visibility, copy-trading consent, community activity, and data retention.
 - Use modular add-ons and staged launch gates rather than bundling unproven financial services into the first release.
+
+
+### Mandatory daily AI evaluation cycle
+- Schedule a daily pipeline that evaluates all matured forecasts, analysis scenarios, signal-like educational outputs, and strategy versions against subsequent market data.
+- Keep an append-only prediction/outcome ledger and reproducible input snapshots. Evaluate direction, calibration, invalidation behavior, and strategy economics separately.
+- Generate daily model-quality and strategy-quality reports with baseline comparisons, regime breakdowns, sample sizes, uncertainty, costs, and failure analysis.
+- Let research automation propose and test candidate improvements continuously, but never let it silently change production. Require held-out/walk-forward evidence, release approval, staged rollout, and rollback.
+- The objective is continuous improvement; never promise that each calendar day will outperform the previous day. When evidence is weak or performance degrades, hold or roll back.

@@ -116,3 +116,12 @@ Payment provider events are verified server-side and idempotent. Entitlements de
 
 ### Data isolation and privacy
 Use explicit data classifications and retention policies for identity, KYC, financial, trading, media, community, and analytics data. Apply least privilege, encryption, key rotation, audit trails, deletion/export workflows, and region-specific data residency where required. Do not send sensitive identity or financial data to AI providers unless necessary, consented, and contractually protected.
+
+
+### Daily evaluation scheduler and immutable prediction ledger
+- A scheduler starts daily evaluation jobs and can also enqueue event-triggered jobs when forecast horizons mature or enough new market data is available.
+- Store predictions append-only with data snapshot IDs, source timestamps/freshness, instrument/venue/timeframe, algorithm/model/prompt/strategy versions, confidence, forecast horizon, conditions, and invalidation. Store outcomes as linked records; do not mutate the original prediction.
+- Evaluation workers calculate forecast metrics and strategy metrics separately. Strategy simulation includes venue-specific fees, spread, slippage, funding, latency, and fill assumptions. Reports include sample size, uncertainty, regime segmentation, baseline comparisons, and failure diagnostics.
+- Research workers may generate candidate versions and run reproducible experiments against isolated datasets. Dataset partitioning and point-in-time joins must prevent look-ahead, leakage, and contamination.
+- A release controller is the only path from research to production: signed candidate artifact → independent validation → approval → shadow/canary → monitoring → promote or rollback. The inference service never self-edits its deployed model or strategy.
+- The daily pipeline must record skipped/failed jobs and data-quality blockers. Absence of adequate data must produce "not evaluated" rather than fabricated performance.
