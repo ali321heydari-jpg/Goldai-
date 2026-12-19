@@ -31,13 +31,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
-import kotlin.math.abs
 import kotlin.math.max
 
 private val demoCloses = listOf(2320.0,2324.0,2318.0,2327.0,2331.0,2328.0,2336.0,2332.0,2340.0,2344.0,2339.0,2347.0,2351.0,2348.0,2355.0,2352.0,2360.0,2357.0,2364.0,2368.0,2362.0,2370.0,2374.0,2371.0,2378.0,2375.0,2382.0,2386.0,2380.0,2389.0)
-private fun ema(v: List<Double>, p: Int): Double { if (v.isEmpty()) return 0.0; val a=2.0/(p+1); return v.drop(1).fold(v.first()){s,x->a*x+(1-a)*s} }
-private fun rsi(v: List<Double>, p: Int=14): Double { if(v.size<2)return 50.0; val c=v.zipWithNext{a,b->b-a}.takeLast(p); val g=c.filter{it>0}.sum()/p; val l=c.filter{it<0}.sumOf{abs(it)}/p; if(l==0.0)return 100.0; val rs=g/l; return 100.0-100.0/(1.0+rs) }
-private fun atr(v: List<Double>, p: Int=14): Double { if(v.size<2)return 0.0; return v.zipWithNext{a,b->abs(b-a)}.takeLast(p).average() }
+private val demoCandles = demoCloses.mapIndexed { index, close ->
+    val previous = demoCloses.getOrNull(index - 1) ?: close
+    Candle(
+        timestampMillis = index * 60_000L,
+        open = previous,
+        high = maxOf(previous, close) + 1.0,
+        low = minOf(previous, close) - 1.0,
+        close = close
+    )
+}
+private val demoIndicators = IndicatorEngine.analyze(demoCandles)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent {
@@ -163,10 +170,11 @@ class MainActivity : ComponentActivity() {
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("اندیکاتورها",fontWeight=FontWeight.Bold)
-                    MetricRow("EMA 20","%.2f".format(ema(demoCloses,20)))
-                    MetricRow("EMA 50","%.2f".format(ema(demoCloses,50)))
-                    MetricRow("RSI 14","%.1f".format(rsi(demoCloses)))
-                    MetricRow("ATR 14 (تقریبی)","%.2f".format(atr(demoCloses)))
+                    MetricRow("EMA 20", demoIndicators.ema20?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("EMA 50", demoIndicators.ema50?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("RSI 14", demoIndicators.rsi14?.let { "%.1f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("ATR 14", demoIndicators.atr14?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    Text("محاسبات با موتور اندیکاتور آزموده‌شده انجام شده‌اند؛ ورودی همچنان دادهٔ ساختگی Demo است.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="تحلیل") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
