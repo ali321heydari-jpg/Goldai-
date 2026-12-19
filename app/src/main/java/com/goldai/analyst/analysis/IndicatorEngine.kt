@@ -71,9 +71,12 @@ object IndicatorEngine {
     fun ema(values: List<Double>, period: Int): Double? {
         if (period <= 0 || values.size < period || values.any { !it.isFinite() }) return null
         val alpha = 2.0 / (period + 1.0)
-        return values.drop(1).fold(values.first()) { previous, value ->
-            alpha * value + (1.0 - alpha) * previous
+        // Seed with the first-period simple average, then apply the standard EMA recurrence.
+        var current = values.take(period).average()
+        for (value in values.drop(period)) {
+            current = alpha * value + (1.0 - alpha) * current
         }
+        return current
     }
 
     fun rsiWilder(closes: List<Double>, period: Int = 14): Double? {
