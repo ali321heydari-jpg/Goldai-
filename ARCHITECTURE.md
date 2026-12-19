@@ -125,3 +125,7 @@ Use explicit data classifications and retention policies for identity, KYC, fina
 - Research workers may generate candidate versions and run reproducible experiments against isolated datasets. Dataset partitioning and point-in-time joins must prevent look-ahead, leakage, and contamination.
 - A release controller is the only path from research to production: signed candidate artifact → independent validation → approval → shadow/canary → monitoring → promote or rollback. The inference service never self-edits its deployed model or strategy.
 - The daily pipeline must record skipped/failed jobs and data-quality blockers. Absence of adequate data must produce "not evaluated" rather than fabricated performance.
+
+## Shared PADRA platform foundation
+
+The cross-product boundaries, shared capabilities, phased extraction strategy, and non-negotiable platform rules are documented in [`docs/platform/PLATFORM_FOUNDATION.md`](docs/platform/PLATFORM_FOUNDATION.md). This is an architecture-only plan; implementation remains gated by product readiness and must not slow the first Gold AI Analyst release.
