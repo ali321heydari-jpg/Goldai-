@@ -114,4 +114,44 @@ class TechnicalAnalysisEngineTest {
         assertTrue(report.isValid)
         assertFalse(report.supportingEvidence.any { it.id == "volume-profile-fixed-range" })
     }
+    @Test fun closedCandleStructureIsIncludedAsNeutralEvidence() {
+        val candles = listOf(
+            Candle(60_000L, 10.0, 11.0, 9.0, 10.5, 100.0),
+            Candle(120_000L, 10.5, 13.0, 10.2, 12.8, 100.0),
+            Candle(180_000L, 12.8, 14.0, 11.5, 13.5, 100.0),
+            Candle(240_000L, 13.5, 14.5, 12.0, 14.0, 100.0),
+            Candle(300_000L, 14.0, 15.0, 13.0, 14.5, 100.0),
+            Candle(360_000L, 14.5, 15.2, 13.8, 14.8, 100.0),
+            Candle(420_000L, 14.8, 15.4, 14.0, 15.0, 100.0)
+        )
+        val quality = MarketDataQualityResult(
+            MarketDataQualityStatus.READY, candles.size, 420_000L, emptyList()
+        )
+        val report = TechnicalAnalysisEngine.buildReport(
+            "r8", "XAUUSD", Timeframe.M5, "test-feed", 500_000L, 110.0,
+            complete, quality, closedCandles = candles
+        )
+        val evidence = report.supportingEvidence.single { it.id == "market-structure-zones" }
+        assertTrue(report.isValid)
+        assertEquals(EvidencePolarity.NEUTRAL, evidence.polarity)
+        assertTrue(evidence.summary.contains("FVG"))
+        assertEquals(420_000L, evidence.observedAtMillis)
+        assertEquals(AnalysisDirection.WAIT, report.scenario.direction)
+    }
+
+    @Test fun futureClosedCandleSetIsExcludedFromStructureEvidence() {
+        val candles = (1..7).map { i ->
+            Candle(i * 60_000L, 10.0, 11.0, 9.0, 10.5, 100.0)
+        }
+        val quality = MarketDataQualityResult(
+            MarketDataQualityStatus.READY, candles.size, 300_000L, emptyList()
+        )
+        val report = TechnicalAnalysisEngine.buildReport(
+            "r9", "XAUUSD", Timeframe.M5, "test-feed", 500_000L, 110.0,
+            complete, quality, closedCandles = candles
+        )
+        assertTrue(report.isValid)
+        assertFalse(report.supportingEvidence.any { it.id.startsWith("market-structure-") })
+    }
+
 }
