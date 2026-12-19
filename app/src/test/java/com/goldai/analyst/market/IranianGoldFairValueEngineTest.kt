@@ -61,7 +61,11 @@ class IranianGoldFairValueEngineTest {
 
     @Test
     fun rejectsQuotesWithExcessiveTimestampSkew() {
-        val (xau, fx, local) = inputs()
+        val (_, _, local) = inputs()
+        // Keep every quote within the stale threshold while making the cross-market
+        // observation skew exceed the stricter synchronization threshold.
+        val xau = quote(Instrument.XAU_USD, 2_000.0, PriceUnit.USD_PER_TROY_OUNCE, 1_300_000L)
+        val fx = quote(Instrument.USD_IRR, 500_000.0, PriceUnit.IRR_PER_USD, 1_500_000L)
         val lateLocal = local.copy(observedAtMillis = 1_500_000L, receivedAtMillis = 1_500_100L)
         val result = IranianGoldFairValueEngine.calculate(
             xau, fx, lateLocal, 1_500_500L, maxObservationSkewMillis = 120_000L
