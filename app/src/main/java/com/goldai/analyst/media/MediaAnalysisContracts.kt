@@ -16,6 +16,8 @@ data class MediaAsset(
     val kind: MediaKind,
     val mimeType: String,
     val sizeBytes: Long,
+    /** Optional per-asset timeframe; null inherits the request default. */
+    val timeframe: Timeframe? = null,
     val durationMillis: Long? = null,
     val frameTimestamps: List<FrameTimestamp> = emptyList()
 ) {
@@ -52,8 +54,11 @@ data class MediaAnalysisRequest(
         if (requestId.isBlank()) return "شناسه درخواست خالی است."
         if (contractVersion != 1) return "نسخه قرارداد درخواست پشتیبانی نمی‌شود."
         if (assets.isEmpty()) return "هیچ رسانه‌ای برای تحلیل انتخاب نشده است."
-        if (assets.size > 5) return "حداکثر پنج رسانه در هر درخواست مجاز است."
+        if (assets.size > 12) return "حداکثر دوازده رسانه در هر پرونده تحلیل مجاز است."
         if (instrumentLabel.isBlank()) return "نماد بازار مشخص نشده است."
+        if (assets.map { it.id }.distinct().size != assets.size) return "شناسه رسانه‌ها باید یکتا باشد."
+        if (assets.sumOf { it.sizeBytes.coerceAtLeast(0L) } > 300L * 1024 * 1024) return "حجم مجموع رسانه‌ها از سقف ۳۰۰ مگابایت بیشتر است."
+        if (assets.sumOf { it.frameTimestamps.size } > 48) return "در مجموع حداکثر ۴۸ فریم ویدئویی قابل بررسی است."
         return assets.firstNotNullOfOrNull { it.validationError() }
     }
 }
