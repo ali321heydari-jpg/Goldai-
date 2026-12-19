@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
                                                 if (index >= 0 && !cursor.isNull(index)) size = cursor.getLong(index)
                                             }
                                         }
-                                        if (size <= 0L) return@mapNotNull null
+                                        if (size <= 0L) return@mapIndexedNotNull null
                                         when {
                                             mime.startsWith("image/") -> MediaAsset(
                                                 id = "asset-${assetIndex + 1}", kind = MediaKind.IMAGE,
