@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                Text("این نسخه تصویر را می‌خواند و از ویدئو فریم استخراج می‌کند؛ تفسیر هوشمند رسانه و تبدیل فایل صوتی به متن هنوز متصل نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+                Text("این نسخه تصویر را می‌خواند و از ویدئو فریم استخراج می‌کند؛ تحلیل هوشمند رسانه هنوز متصل نشده است؛ ورودی گفتاری و خواندن متن از سرویس‌های گفتار دستگاه استفاده می‌کنند.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 Divider()
                 Text("خلاصه درخواست تحلیل",fontWeight=FontWeight.SemiBold)
                 Text("بازار: " + market + " • تایم‌فریم: " + timeframe,fontSize=12.sp)
