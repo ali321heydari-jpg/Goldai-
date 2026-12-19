@@ -136,7 +136,19 @@ class MainActivity : ComponentActivity() {
                         if (declaredSize > 25_000_000L) {
                             null
                         } else {
-                            val csv = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            val csv = context.contentResolver.openInputStream(uri)?.use { input ->
+                                val output = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(8 * 1024)
+                                var total = 0
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    if (total > 25_000_000) throw IllegalArgumentException("CSV exceeds 25 MB")
+                                    output.write(buffer, 0, count)
+                                }
+                                output.toString(Charsets.UTF_8.name())
+                            }
                             csv?.let { CandleCsvParser.parse(it) }
                         }
                     } catch (_: Exception) { null }
