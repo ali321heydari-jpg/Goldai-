@@ -31,7 +31,7 @@ class AdvancedIndicatorEngineTest {
         )
         val expected = (((20.0 + 22.0 + 20.0) / 3.0) * 1.0 +
             ((30.0 + 32.0 + 30.0) / 3.0) * 3.0) / 4.0
-        assertEquals(expected, AdvancedIndicatorEngine.anchoredVwap(input, 2), 1e-9)
+        assertEquals(expected, AdvancedIndicatorEngine.anchoredVwap(input, 2)!!, 1e-9)
     }
 
     @Test fun vwapRejectsMissingOrZeroTotalVolume() {
