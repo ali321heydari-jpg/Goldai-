@@ -6,6 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -48,9 +55,47 @@ class MainActivity : ComponentActivity() {
     var selectedMediaType by remember { mutableStateOf("") }
     var selectedAudio by remember { mutableStateOf<Uri?>(null) }
     var analysisNote by remember { mutableStateOf("") }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var videoFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var mediaStatus by remember { mutableStateOf("هنوز رسانه‌ای پردازش نشده است.") }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "تصویر" } }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "ویدئو" } }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) selectedAudio = uri }
+    
+    LaunchedEffect(selectedMedia, selectedMediaType) {
+        val uri = selectedMedia
+        if (uri != null) {
+            mediaStatus = "در حال آماده‌سازی رسانه…"
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    if (selectedMediaType == "تصویر") {
+                        val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                        Pair(bitmap, emptyList<Bitmap>())
+                    } else {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(this@MainActivity, uri)
+                            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            val count = if (duration > 0) 6 else 0
+                            val frames = (0 until count).mapNotNull { i ->
+                                val timeUs = (duration * 1000L) * (i + 1) / (count + 1)
+                                retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            }
+                            Pair(null, frames)
+                        } finally { retriever.release() }
+                    }
+                } catch (_: Exception) { Pair(null, emptyList<Bitmap>()) }
+            }
+            previewBitmap = result.first
+            videoFrames = result.second
+            mediaStatus = when {
+                selectedMediaType == "تصویر" && previewBitmap != null -> "تصویر با موفقیت خوانده شد."
+                selectedMediaType == "ویدئو" && videoFrames.isNotEmpty() -> videoFrames.size.toString() + " فریم از ویدئو استخراج شد."
+                else -> "خواندن رسانه ناموفق بود یا قالب آن پشتیبانی نمی‌شود."
+            }
+        }
+    }
+
     val last=demoCloses.last()
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
@@ -74,7 +119,20 @@ class MainActivity : ComponentActivity() {
                     Text("$selectedMediaType انتخاب شد", color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.SemiBold)
                     Text("رسانه انتخاب شده است؛ هنوز به سرور تحلیل ارسال نمی‌شود و تحلیل خودکار فعال نیست.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 } else Text("هنوز فایلی انتخاب نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
-                Text("وضعیت: انتخاب عکس، ویدئو و فایل صوتی از دستگاه؛ ضبط مستقیم و تحلیل واقعی در مراحل بعدی.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+                
+                Text(mediaStatus, fontSize=12.sp, color=MaterialTheme.colorScheme.primary)
+                previewBitmap?.let { bmp -> Image(bitmap=bmp.asImageBitmap(),contentDescription="پیش‌نمایش نمودار",modifier=Modifier.fillMaxWidth().heightIn(max=260.dp)) }
+                if (videoFrames.isNotEmpty()) {
+                    Text("فریم‌های استخراج‌شده از ویدئو (" + videoFrames.size + ")",fontWeight=FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        videoFrames.take(3).forEach { frame -> Image(bitmap=frame.asImageBitmap(),contentDescription="فریم ویدئو",modifier=Modifier.weight(1f).height(90.dp)) }
+                    }
+                    if (videoFrames.size > 3) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        videoFrames.drop(3).take(3).forEach { frame -> Image(bitmap=frame.asImageBitmap(),contentDescription="فریم ویدئو",modifier=Modifier.weight(1f).height(90.dp)) }
+                    }
+                }
+                Text("این نسخه تصویر را می‌خواند و از ویدئو فریم استخراج می‌کند؛ تفسیر هوشمند رسانه و تبدیل فایل صوتی به متن هنوز متصل نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+
             } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
