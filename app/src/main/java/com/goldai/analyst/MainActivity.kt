@@ -94,11 +94,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun MetricRow(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label);Text(value,fontWeight=FontWeight.SemiBold)} }
 @Composable private fun PriceChart(values:List<Double>) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha=0.25f)
     Canvas(Modifier.fillMaxWidth().height(190.dp).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(12.dp)).padding(8.dp)) {
         if(values.size<2)return@Canvas
         val low=values.minOrNull()?:0.0; val high=values.maxOrNull()?:1.0; val span=max(high-low,0.0001); val path=Path()
         values.forEachIndexed { i,v -> val x=size.width*i/(values.size-1); val y=size.height-((v-low)/span*size.height).toFloat(); if(i==0)path.moveTo(x,y) else path.lineTo(x,y) }
-        drawPath(path,color=MaterialTheme.colorScheme.primary,style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx(),cap=StrokeCap.Round))
-        for(i in 1..3){val y=size.height*i/4;drawLine(MaterialTheme.colorScheme.outline.copy(alpha=0.25f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())}
+        drawPath(path,color=lineColor,style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx(),cap=StrokeCap.Round))
+        for(i in 1..3){val y=size.height*i/4;drawLine(gridColor,Offset(0f,y),Offset(size.width,y),1.dp.toPx())}
     }
 }
