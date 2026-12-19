@@ -584,3 +584,26 @@ The user requires rigorous, explainable analysis and clearly displayed signal sc
 2. Add instrument-specific cost and tick-size adapters, explicit gap-through-stop fills, and risk-based sizing as separate tested modules.
 3. Add walk-forward evaluation and bootstrap confidence intervals only after real, timestamped historical data is available.
 4. Integrate local candle persistence and replay results into the Android UI; keep the app clearly marked demo until a verified data feed exists.
+
+## 24. Scenario-to-replay integration and execution-model corrections (2026-12-20)
+
+### Implemented
+- Added `EducationalScenarioReplayProvider.kt`, which feeds each historical prefix into `OfflineTechnicalAnalysisEngine`, passes an explicit historical as-of timestamp, then calls `EducationalScenarioEngine`.
+- Only WAIT_FOR_TRIGGER scenarios with complete levels become replay plans. BUY/SELL scenarios map to long/short replay sides; the scenario entry zone is carried into the replay plan.
+- Replay now skips an entry if the next candle opens outside the scenario entry zone. This avoids treating every generated zone as an unconditional market entry.
+- Corrected a prior accounting defect: slippage was already reflected in entry/exit fill prices and was also subtracted as a fee. Slippage is now applied only to fill prices; `totalCosts` contains explicit fees only.
+- Added conservative gap handling: stop gaps fill at the adverse opening price, target gaps at the opening price, both with adverse slippage. Same-candle stop/target ambiguity still resolves to stop-first.
+- Invalid replay metrics now use a safe equity fallback rather than propagating NaN/invalid initial equity.
+- Expanded replay tests for prefix-only signal input, single-count slippage, entry-zone misses, and gap-through-stop execution.
+
+### Commits
+- `e21fd9bffe8ee7c2314b190054b4d9bae1bb2568` — correct replay fills, gap handling and slippage accounting.
+- `4e72ce0346c47b5660d5cbbeeca8939236089312` — test replay gaps, entry zones and single-count slippage.
+- `87cdbf17d4ed1c1729e15d815171e115df765714` — connect offline educational scenarios to replay provider.
+
+### Boundaries / next work
+- This is a source-level integration seam; it is not yet surfaced in Android UI and no historical market dataset has been imported.
+- Historical freshness is evaluated against each historical candle's own timestamp; the provider does not fabricate current data or use wall-clock time for old replay samples.
+- The scenario engine currently uses its existing ATR/structure rules and TP1 only. It is not a trained or optimized strategy, and ruleStrength is not a win probability.
+- Next: add provider tests with deterministic synthetic OHLCV fixtures, add a walk-forward split/evaluation report, then integrate a local historical candle store/import path. Only real, licensed, timestamped datasets can support reliability claims.
+- CI for these commits must be checked before claiming the new integration compiles or passes tests. No APK is being delivered.
