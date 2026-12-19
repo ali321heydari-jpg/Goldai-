@@ -7,7 +7,7 @@ const png = "iVBORw0KGgoAAAANSUhEUg==";
 test("accepts a bounded PNG whose signature matches its declared MIME", () => {
   const result = validateImageAnalysisInput({ imageBase64: png, mimeType: "image/png", instrument: "XAUUSD", timeframe: "M5" });
   assert.equal(result.ok, true);
-  if (result.ok) assert.equal(result.bytes.length, 13);
+  if (result.ok) assert.equal(result.bytes.length, 16);
 });
 
 test("rejects a MIME spoof where PNG bytes are declared as JPEG", () => {
