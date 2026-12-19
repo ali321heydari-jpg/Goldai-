@@ -19,7 +19,9 @@ class FixedRangeVolumeProfileCalculatorTest {
         )!!
         assertTrue(profile.isValid())
         assertEquals(500.0, profile.totalVolume, 1e-8)
-        assertTrue(profile.pointOfControl in 11.0..13.0)
+        assertEquals(11.1666666667, profile.pointOfControl, 1e-8)
+        assertEquals(11.0, profile.valueAreaLow, 1e-8)
+        assertEquals(13.0, profile.valueAreaHigh, 1e-8)
         assertTrue(profile.valueAreaLow <= profile.pointOfControl)
         assertTrue(profile.valueAreaHigh >= profile.pointOfControl)
     }
