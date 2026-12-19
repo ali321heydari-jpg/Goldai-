@@ -1,3 +1,5 @@
+import { validateImageAnalysisInput } from "./image-input.ts";
+
 export interface Env {
   OPENAI_API_KEY: string;
   GEMINI_API_KEY: string;
@@ -56,66 +58,71 @@ function validInput(x: any): x is AnalysisInput {
 
 function validateAssessment(raw: any, input: AnalysisInput) {
   const biases = ["BULLISH", "BEARISH", "NEUTRAL", "ABSTAIN"];
-  if (!raw || typeof raw !== "object" || !biases.includes(raw.bias)) {
-    throw new Error("Provider returned an invalid bias.");
-  }
-  if (typeof raw.confidence !== "number" || !Number.isFinite(raw.confidence) ||
-      raw.confidence < 0 || raw.confidence > 1) {
+  if (!raw || typeof raw !== "object" || !biases.includes(raw.bias)) throw new Error("Provider returned an invalid bias.");
+  if (typeof raw.confidence !== "number" || !Number.isFinite(raw.confidence) || raw.confidence < 0 || raw.confidence > 1) {
     throw new Error("Provider returned invalid confidence.");
   }
   if (!Array.isArray(raw.evidence) || !Array.isArray(raw.contradictions) ||
-      !Array.isArray(raw.invalidations) || !Array.isArray(raw.missingData)) {
-    throw new Error("Provider returned an invalid evidence schema.");
-  }
+      !Array.isArray(raw.invalidations) || !Array.isArray(raw.missingData)) throw new Error("Provider returned an invalid evidence schema.");
   const allowedTimes = new Set(input.candles.map((c) => c.t));
   for (const item of raw.evidence) {
-    if (!item || typeof item.id !== "string" || !item.id.trim() ||
-        typeof item.summary !== "string" || !item.summary.trim() ||
-        !Number.isSafeInteger(item.candleTimeMillis) ||
-        !allowedTimes.has(item.candleTimeMillis)) {
+    if (!item || typeof item.id !== "string" || !item.id.trim() || typeof item.summary !== "string" ||
+        !item.summary.trim() || !Number.isSafeInteger(item.candleTimeMillis) || !allowedTimes.has(item.candleTimeMillis)) {
       throw new Error("Provider evidence does not reference a supplied candle.");
     }
   }
-  if (raw.bias !== "ABSTAIN" && raw.evidence.length === 0) {
-    throw new Error("Directional provider opinion has no evidence reference.");
-  }
+  if (raw.bias !== "ABSTAIN" && raw.evidence.length === 0) throw new Error("Directional provider opinion has no evidence reference.");
   for (const key of ["contradictions", "invalidations", "missingData"]) {
-    if (raw[key].some((value: unknown) => typeof value !== "string" || value.length > 500)) {
-      throw new Error("Provider returned invalid text fields.");
-    }
+    if (raw[key].some((value: unknown) => typeof value !== "string" || value.length > 500)) throw new Error("Provider returned invalid text fields.");
   }
-  return {
-    bias: raw.bias,
-    confidence: raw.confidence,
-    evidence: raw.evidence,
-    contradictions: raw.contradictions,
-    invalidations: raw.invalidations,
-    missingData: raw.missingData,
-  };
+  return { bias: raw.bias, confidence: raw.confidence, evidence: raw.evidence,
+    contradictions: raw.contradictions, invalidations: raw.invalidations, missingData: raw.missingData };
 }
 
 const systemPrompt = `You are a cautious market-research assistant, not an execution agent.
-Analyze only the supplied closed-candle data. Never invent prices, news, volume, indicators or timestamps.
-Return one JSON object with keys: bias (BULLISH|BEARISH|NEUTRAL|ABSTAIN), confidence (0..1),
-evidence (array of {id, summary, candleTimeMillis}), contradictions (array of strings),
-invalidations (array of strings), and missingData (array of strings).
+Analyze only supplied closed-candle data. Never invent prices, news, volume, indicators or timestamps.
+Return JSON: bias (BULLISH|BEARISH|NEUTRAL|ABSTAIN), confidence (0..1),
+evidence (array of {id, summary, candleTimeMillis}), contradictions, invalidations, missingData.
 A directional bias is not an entry signal. If data is insufficient, stale, contradictory or ambiguous,
-choose ABSTAIN. Do not output an entry, stop loss or take profit unless the request includes validated
-levels and an explicitly tested strategy. Clearly distinguish calculated facts from interpretation.`;
+choose ABSTAIN. Do not output an entry, stop loss or take profit unless validated levels and a tested strategy are supplied.
+Clearly distinguish calculated facts from interpretation.`;
+
+const imagePrompt = `Inspect this user-provided financial chart screenshot as visual evidence only.
+Return JSON with keys: instrumentGuess, timeframeGuess, visiblePriceText, trend (UP|DOWN|RANGE|UNCLEAR),
+observations (array of short strings), possibleLevels (array of {label, priceText, confidence}),
+uncertainties (array of strings), missingContext (array of strings).
+Do not invent unreadable numbers. Use null for unknown guesses and empty arrays when not visible.
+Do not issue BUY/SELL instructions, entries, stop-loss or take-profit. State that screenshot interpretation
+cannot verify live prices, candle finality, volume-at-price or macro/news context.`;
+
+function validateImageAssessment(raw: any) {
+  if (!raw || typeof raw !== "object" ||
+      ![null, "XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR", "UNKNOWN"].includes(raw.instrumentGuess) ||
+      ![null, "M1", "M5", "M10", "M15", "M30", "H1", "H2", "UNKNOWN"].includes(raw.timeframeGuess) ||
+      ![ "UP", "DOWN", "RANGE", "UNCLEAR" ].includes(raw.trend) ||
+      (raw.visiblePriceText !== null && typeof raw.visiblePriceText !== "string") ||
+      !Array.isArray(raw.observations) || !Array.isArray(raw.possibleLevels) ||
+      !Array.isArray(raw.uncertainties) || !Array.isArray(raw.missingContext)) throw new Error("Invalid image assessment schema.");
+  for (const key of ["observations", "uncertainties", "missingContext"]) {
+    if (raw[key].length > 30 || raw[key].some((v: unknown) => typeof v !== "string" || v.length > 500)) {
+      throw new Error("Invalid image assessment text.");
+    }
+  }
+  if (raw.possibleLevels.length > 20 || raw.possibleLevels.some((v: any) =>
+    !v || typeof v.label !== "string" || v.label.length > 100 ||
+    (v.priceText !== null && typeof v.priceText !== "string") ||
+    typeof v.confidence !== "number" || !Number.isFinite(v.confidence) || v.confidence < 0 || v.confidence > 1
+  )) throw new Error("Invalid image level schema.");
+  return raw;
+}
 
 async function askOpenAI(env: Env, input: AnalysisInput) {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      model: env.OPENAI_MODEL || "gpt-4o-mini",
-      temperature: 0.1,
+    body: JSON.stringify({ model: env.OPENAI_MODEL || "gpt-4o-mini", temperature: 0.1,
       response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: JSON.stringify(input) },
-      ],
-    }),
+      messages: [{ role: "system", content: systemPrompt }, { role: "user", content: JSON.stringify(input) }] }),
   });
   if (!response.ok) throw new Error(`OpenAI provider HTTP ${response.status}`);
   const body: any = await response.json();
@@ -126,18 +133,12 @@ async function askOpenAI(env: Env, input: AnalysisInput) {
 
 async function askGemini(env: Env, input: AnalysisInput) {
   const model = env.GEMINI_MODEL || "gemini-2.0-flash";
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
-        generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
-      }),
-    },
-  );
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
+      generationConfig: { temperature: 0.1, responseMimeType: "application/json" } }),
+  });
   if (!response.ok) throw new Error(`Gemini provider HTTP ${response.status}`);
   const body: any = await response.json();
   const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
@@ -145,11 +146,50 @@ async function askGemini(env: Env, input: AnalysisInput) {
   return { provider: "GEMINI", assessment: validateAssessment(JSON.parse(content), input) };
 }
 
+async function askOpenAIImage(env: Env, input: any) {
+  const dataUrl = `data:${input.mimeType};base64,${input.imageBase64}`;
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ model: env.OPENAI_MODEL || "gpt-4o-mini", temperature: 0.1,
+      response_format: { type: "json_object" }, messages: [
+        { role: "system", content: imagePrompt },
+        { role: "user", content: [
+          { type: "text", text: JSON.stringify({ instrument: input.instrument, timeframe: input.timeframe, note: input.note }) },
+          { type: "image_url", image_url: { url: dataUrl, detail: "high" } },
+        ] },
+      ] }),
+  });
+  if (!response.ok) throw new Error(`OpenAI image provider HTTP ${response.status}`);
+  const body: any = await response.json();
+  const content = body.choices?.[0]?.message?.content;
+  if (typeof content !== "string") throw new Error("OpenAI returned no image assessment");
+  return { provider: "OPENAI", assessment: validateImageAssessment(JSON.parse(content)) };
+}
+
+async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
+  const model = env.GEMINI_MODEL || "gemini-2.0-flash";
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 8192, bytes.length)));
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: imagePrompt }] },
+      contents: [{ role: "user", parts: [
+        { text: JSON.stringify({ instrument: input.instrument, timeframe: input.timeframe, note: input.note }) },
+        { inlineData: { mimeType: input.mimeType, data: btoa(binary) } },
+      ] }],
+      generationConfig: { temperature: 0.1, responseMimeType: "application/json" } }),
+  });
+  if (!response.ok) throw new Error(`Gemini image provider HTTP ${response.status}`);
+  const body: any = await response.json();
+  const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
+  if (!content) throw new Error("Gemini returned no image assessment");
+  return { provider: "GEMINI", assessment: validateImageAssessment(JSON.parse(content)) };
+}
+
 function cors(origin: string, allowed: string) {
   const headers = new Headers();
   if (allowed && origin === allowed) {
-    headers.set("access-control-allow-origin", allowed);
-    headers.set("vary", "Origin");
+    headers.set("access-control-allow-origin", allowed); headers.set("vary", "Origin");
     headers.set("access-control-allow-headers", "content-type, authorization");
     headers.set("access-control-allow-methods", "POST, OPTIONS");
   }
@@ -163,30 +203,35 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok" }, 200, headers);
-    if (url.pathname !== "/v1/analyze" || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
+    if (!["/v1/analyze", "/v1/analyze-image"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
     if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
-    if (!env.PADRA_GATEWAY_TOKEN || request.headers.get("authorization") !== `Bearer ${env.PADRA_GATEWAY_TOKEN}`) {
-      return json({ error: "unauthorized" }, 401, headers);
-    }
+    if (!env.PADRA_GATEWAY_TOKEN || request.headers.get("authorization") !== `Bearer ${env.PADRA_GATEWAY_TOKEN}`) return json({ error: "unauthorized" }, 401, headers);
     if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503, headers);
+    const isImage = url.pathname === "/v1/analyze-image";
+    const maxBody = isImage ? 2_900_000 : 256_000;
     const declaredLength = Number(request.headers.get("content-length") || "0");
-    if (declaredLength > 256_000) return json({ error: "payload_too_large" }, 413, headers);
+    if (declaredLength > maxBody) return json({ error: "payload_too_large" }, 413, headers);
     let raw: string;
-    try {
-      raw = await request.text();
-      if (new TextEncoder().encode(raw).byteLength > 256_000) return json({ error: "payload_too_large" }, 413, headers);
-    } catch { return json({ error: "invalid_body" }, 400, headers); }
-    let input: unknown;
+    try { raw = await request.text(); if (new TextEncoder().encode(raw).byteLength > maxBody) return json({ error: "payload_too_large" }, 413, headers); }
+    catch { return json({ error: "invalid_body" }, 400, headers); }
+    let input: any;
     try { input = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400, headers); }
+    if (isImage) {
+      const validated = validateImageAnalysisInput(input);
+      if (!validated.ok) return json({ error: validated.reason }, 422, headers);
+      const results = await Promise.allSettled([
+        askOpenAIImage(env, validated.input),
+        askGeminiImage(env, validated.input, validated.bytes),
+      ]);
+      const providers = results.map((r) => r.status === "fulfilled" ? r.value :
+        { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
+      return json({ providers, note: "Screenshot interpretation only; not a verified live market feed or trading signal. Provider output is untrusted until reviewed." }, 200, headers);
+    }
     if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
     const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
-    const providers = results.map((r) => r.status === "fulfilled"
-      ? r.value
-      : { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
-    return json({
-      requestAsOfMillis: input.asOfMillis,
-      providers,
-      note: "Provider opinions are independent research inputs. A deterministic validator must verify evidence and timestamps before any consensus or trading scenario is shown.",
-    }, 200, headers);
+    const providers = results.map((r) => r.status === "fulfilled" ? r.value :
+      { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
+    return json({ requestAsOfMillis: input.asOfMillis, providers,
+      note: "Provider opinions are independent research inputs. A deterministic validator must verify evidence and timestamps before any consensus or trading scenario is shown." }, 200, headers);
   },
 };
