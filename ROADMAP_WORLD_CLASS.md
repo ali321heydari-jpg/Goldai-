@@ -114,3 +114,10 @@ Build a trustworthy, Persian-first gold-market research and education platform, 
 - Current analysis is a simple rule demonstration over synthetic closes, not an AI engine.
 - No validated live feed, real OHLCV chart, news pipeline, fair-value engine, automated structure detection, semantic image/video analysis, speech-to-text, voice assistant, web client, or subscription flow is complete.
 - The crowned-lion/P launcher artwork is not yet integrated into Android resources.
+
+
+## Strategic requirements added (2026-12-19)
+- Internationalization is foundational: Persian first, future language packs (for example English, Arabic, Turkish, German) with RTL/LTR, locale-aware formatting, and language-independent market settings.
+- A separate companion chart indicator is planned for concise chart-native markers/alerts. The app provides the detailed explanation and learning context. Both must share versioned analysis definitions through a documented contract and pass synchronization/data/timeframe tests before parity is claimed.
+- A comprehensive multilingual learning centre is planned for a later phase, from beginner to advanced, linked to concepts in analysis reports. It is not a current priority.
+- Analytical quality outranks signal frequency. Use reproducible and out-of-sample validation, independent fixtures, calibration, false-positive reporting, realistic simulated costs, immutable analysis history, and abstention when data/evidence is inadequate. No flawless-signal claims.
