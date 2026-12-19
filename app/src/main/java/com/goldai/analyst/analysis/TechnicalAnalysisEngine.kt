@@ -119,6 +119,42 @@ object TechnicalAnalysisEngine {
                     confidence = 0.40
                 )
             }
+            // Advanced indicators are calculated only from the validated closed-candle prefix.
+            val advanced = AdvancedIndicatorEngine.analyze(usableClosedCandlesForAdvanced(closedCandles, dataAsOf, generatedAtMillis))
+            advanced.adx14?.let { adx ->
+                supporting += EvidenceItem(
+                    "trend-strength-adx14", EvidencePolarity.NEUTRAL,
+                    "ADX14 برابر %.2f است؛ این شاخص قدرت روند را توصیف می‌کند، نه جهت صعودی یا نزولی آن."
+                        .format(java.util.Locale.US, adx),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.55
+                )
+            }
+            advanced.anchoredVwap?.let { vwap ->
+                supporting += EvidenceItem(
+                    "volume-anchored-vwap", EvidencePolarity.NEUTRAL,
+                    "Anchored VWAP از زمان شروع مشخص‌شده %.6f است؛ این محاسبه به حجم ورودی وابسته است و مرز سشن را خودکار حدس نمی‌زند."
+                        .format(java.util.Locale.US, vwap),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.45
+                )
+            }
+            advanced.bollingerBandwidthPercent?.let { bandwidth ->
+                supporting += EvidenceItem(
+                    "volatility-bollinger-bandwidth", EvidencePolarity.NEUTRAL,
+                    "پهنای باند بولینگر برابر %.3f%% است؛ برای مقایسه فشردگی/گسترش نوسان در همان ابزار و تایم‌فریم استفاده می‌شود."
+                        .format(java.util.Locale.US, bandwidth),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.45
+                )
+            }
+            advanced.obv?.let { obv ->
+                supporting += EvidenceItem(
+                    "volume-obv", EvidencePolarity.NEUTRAL,
+                    "مقدار تجمعی OBV برابر %.3f است؛ مقدار مطلق آن به نقطه شروع تاریخچه وابسته است و حجم منبع باید معتبر باشد."
+                        .format(java.util.Locale.US, obv),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.35
+                )
+            }
+            reasons.addAll(advanced.warnings)
+
             // Structure is calculated only from the caller-designated closed candles.
             // Never mix a provisional live candle into swing/BOS/FVG evidence.
             val usableClosedCandles = closedCandles.takeIf { candles ->
@@ -179,5 +215,18 @@ object TechnicalAnalysisEngine {
             abstentionReasons = if (unavailable) reasons.ifEmpty { listOf("شواهد کافی نیست.") } else emptyList(),
             confidence = confidence
         )
+    }
+
+    private fun usableClosedCandlesForAdvanced(
+        candles: List<Candle>,
+        dataAsOfMillis: Long?,
+        generatedAtMillis: Long
+    ): List<Candle> {
+        if (candles.isEmpty()) return emptyList()
+        val cutoff = dataAsOfMillis ?: generatedAtMillis
+        return candles.takeIf { input ->
+            input.all { it.isValid() && it.timestampMillis <= cutoff } &&
+                input.zipWithNext().all { (a, b) -> b.timestampMillis > a.timestampMillis }
+        }.orEmpty()
     }
 }
