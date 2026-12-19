@@ -4,6 +4,17 @@ package com.goldai.analyst.analysis
  * Descriptive integrity passport for an imported candle series.
  * It does not infer the instrument, timeframe, exchange session or candle closure.
  */
+enum class DatasetIssueType { TIME_GAP, MISSING_VOLUME }
+
+data class CandleDatasetIssue(
+    val type: DatasetIssueType,
+    val fromTimestampMillis: Long,
+    val toTimestampMillis: Long,
+    val observedIntervalMillis: Long?,
+    val expectedIntervalMillis: Long?,
+    val detail: String
+)
+
 data class CandleDatasetDiagnostics(
     val candleCount: Int,
     val firstTimestampMillis: Long,
@@ -14,7 +25,8 @@ data class CandleDatasetDiagnostics(
     val volumeCoveragePercent: Double,
     val minimumPrice: Double,
     val maximumPrice: Double,
-    val warnings: List<String>
+    val warnings: List<String>,
+    val issues: List<CandleDatasetIssue> = emptyList()
 )
 
 object CandleDatasetDiagnosticsEngine {
@@ -37,6 +49,24 @@ object CandleDatasetDiagnosticsEngine {
         val gapThreshold = median?.toDouble()?.times(1.5)
         val gaps = if (gapThreshold == null) 0 else intervals.count { it.toDouble() > gapThreshold }
         val volumeCoverage = candles.count { it.volume != null } * 100.0 / candles.size
+        val issues = mutableListOf<CandleDatasetIssue>()
+        if (median != null) {
+            candles.zipWithNext().forEach { (previous, current) ->
+                val interval = current.timestampMillis - previous.timestampMillis
+                if (interval.toDouble() > median.toDouble() * 1.5) {
+                    issues += CandleDatasetIssue(
+                        DatasetIssueType.TIME_GAP, previous.timestampMillis, current.timestampMillis,
+                        interval, median, "فاصله زمانی از آستانه ۱٫۵ برابر میانه بیشتر است."
+                    )
+                }
+            }
+        }
+        candles.filter { it.volume == null }.forEach { candle ->
+            issues += CandleDatasetIssue(
+                DatasetIssueType.MISSING_VOLUME, candle.timestampMillis, candle.timestampMillis,
+                null, median, "حجم این کندل در فایل ورودی موجود نیست."
+            )
+        }
         val warnings = mutableListOf<String>()
         if (candles.size < 50) warnings += "کمتر از ۵۰ کندل وجود دارد؛ برخی محاسبات کامل ممکن است در دسترس نباشند."
         if (gaps > 0) warnings += "$gaps فاصله زمانی بزرگ‌تر از ۱٫۵ برابر فاصله میانه مشاهده شد."
@@ -52,7 +82,8 @@ object CandleDatasetDiagnosticsEngine {
             volumeCoveragePercent = volumeCoverage,
             minimumPrice = candles.minOf { it.low },
             maximumPrice = candles.maxOf { it.high },
-            warnings = warnings
+            warnings = warnings,
+            issues = issues
         )
     }
 }
