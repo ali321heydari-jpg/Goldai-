@@ -46,8 +46,11 @@ class MainActivity : ComponentActivity() {
     var tab by remember { mutableStateOf("نمودار") }
     var selectedMedia by remember { mutableStateOf<Uri?>(null) }
     var selectedMediaType by remember { mutableStateOf("") }
+    var selectedAudio by remember { mutableStateOf<Uri?>(null) }
+    var analysisNote by remember { mutableStateOf("") }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "تصویر" } }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { selectedMedia = uri; selectedMediaType = "ویدئو" } }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) selectedAudio = uri }
     val last=demoCloses.last()
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
@@ -64,10 +67,14 @@ class MainActivity : ComponentActivity() {
                     Button(onClick={imagePicker.launch("image/*")}, modifier=Modifier.weight(1f)) { Text("انتخاب عکس") }
                     OutlinedButton(onClick={videoPicker.launch("video/*")}, modifier=Modifier.weight(1f)) { Text("انتخاب ویدئو") }
                 }
+                OutlinedButton(onClick={audioPicker.launch("audio/*")}, modifier=Modifier.fillMaxWidth()) { Text("افزودن توضیح صوتی") }
+                OutlinedTextField(value=analysisNote,onValueChange={analysisNote=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیح متنی (اختیاری)")},placeholder={Text("مثلاً نماد، تایم‌فریم و چیزی که می‌خواهی بررسی شود…")},minLines=2)
+                if (selectedAudio != null) Text("توضیح صوتی انتخاب شد", color=MaterialTheme.colorScheme.primary, fontSize=12.sp)
                 if (selectedMedia != null) {
                     Text("$selectedMediaType انتخاب شد", color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.SemiBold)
-                    Text("فایل آمادهٔ ارسال است؛ تحلیل خودکار رسانه هنوز در حال توسعه است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+                    Text("رسانه انتخاب شده است؛ هنوز به سرور تحلیل ارسال نمی‌شود و تحلیل خودکار فعال نیست.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 } else Text("هنوز فایلی انتخاب نشده است.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+                Text("وضعیت: انتخاب عکس، ویدئو و فایل صوتی از دستگاه؛ ضبط مستقیم و تحلیل واقعی در مراحل بعدی.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
             } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
