@@ -17,7 +17,8 @@ object TechnicalAnalysisEngine {
         generatedAtMillis: Long,
         latestClose: Double,
         indicators: IndicatorSnapshot,
-        quality: MarketDataQualityResult
+        quality: MarketDataQualityResult,
+        volumeProfile: FixedRangeVolumeProfile? = null
     ): AnalysisReport {
         require(reportId.isNotBlank())
         require(instrument.isNotBlank())
@@ -26,6 +27,11 @@ object TechnicalAnalysisEngine {
         require(latestClose.isFinite() && latestClose > 0.0)
 
         val dataAsOf = quality.latestCandleAtMillis
+        val usableVolumeProfile = volumeProfile?.takeIf { profile ->
+            profile.isValid() &&
+                profile.rangeEndMillis <= generatedAtMillis &&
+                (dataAsOf == null || profile.rangeEndMillis <= dataAsOf)
+        }
         val reasons = buildList {
             addAll(quality.reasons)
             addAll(indicators.warnings)
@@ -92,6 +98,26 @@ object TechnicalAnalysisEngine {
                     .format(java.util.Locale.US, atr, atrPercent),
                 instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.70
             )
+
+            usableVolumeProfile?.let { profile ->
+                supporting += EvidenceItem(
+                    id = "volume-profile-fixed-range",
+                    polarity = EvidencePolarity.NEUTRAL,
+                    summary = "پروفایل حجم تقریبی بر پایه OHLCV: POC=%.6f، VAL=%.6f، VAH=%.6f؛ ناحیه ارزش %.0f%% حجم انتخاب‌شده را پوشش می‌دهد. توزیع حجم در بازه High-Low هر کندل یکنواخت فرض شده و داده واقعی معاملات در هر قیمت نیست."
+                        .format(
+                            java.util.Locale.US,
+                            profile.pointOfControl,
+                            profile.valueAreaLow,
+                            profile.valueAreaHigh,
+                            profile.valueAreaPercent * 100.0
+                        ),
+                    instrument = instrument,
+                    timeframe = timeframe.displayName,
+                    observedAtMillis = profile.rangeEndMillis,
+                    source = source,
+                    confidence = 0.40
+                )
+            }
             confidence = if (regime == MarketRegime.RANGE) 0.45 else 0.60
         }
 
