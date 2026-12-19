@@ -66,3 +66,18 @@ AI is an interpretation assistant, not the source of truth for prices or indicat
 ## Current implementation boundary
 
 The isolated domain components are `analysis/IndicatorEngine.kt`, `market/MarketDataContracts.kt`, and `media/MediaAnalysisContracts.kt`. They accept validated OHLC candles and normalized quote data without Android/UI/network dependencies. Unit tests cover indicator calculations, quote validation, and freshness classification. The dashboard's synthetic demo series remains explicitly demo-only and must not be passed off as market data.
+
+
+## Internationalization and market context
+
+The product separates **UI locale** from **market configuration**. A user's display language must never silently change the instrument, quote currency, market venue, or timezone used by an analysis.
+
+- UI locale controls translated strings, help content, number/date presentation, font selection, and text direction (RTL/LTR).
+- Market configuration independently selects instrument, venue/provider, quote currency, and market session.
+- Timezone is explicit market/user presentation metadata; all stored event timestamps remain UTC epoch values.
+- Instrument identifiers and price units are canonical domain values, never translated labels.
+- User-facing labels are resolved in the presentation layer; domain calculations do not depend on locale.
+- Initial locale is Persian (RTL). English, Arabic, Turkish, and German are planned; unsupported translations fall back to a defined base locale without changing market settings.
+- Translation keys are stable identifiers, not embedded prose. Pluralization and locale-aware formatting belong to the presentation layer.
+
+This separation is a release requirement for the future multi-country product and for consistent output between the app and the companion chart indicator.
