@@ -855,3 +855,16 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
   - `5d4bf0217e8d131cca9b917bcd5317c9e208ba84` fix ADX minimum history boundary.
   - `ac24fab85fc200b1228968a432d1546185470586` add ADX reference-vector tests.
 - CI runs #186–190 were still queued/in progress at checkpoint time; run #190 corresponds to the latest code commit. Verify the latest run before claiming success.
+
+
+## 2026-12-20 CI failure investigation and correction
+
+- Investigated failing CI runs #186–192 rather than treating the earlier implementation as complete. Unit-test logs showed two regressions:
+  1. Existing test `closedCandleStructureIsIncludedAsNeutralEvidence` still expected the established evidence ID `market-structure-zones`; the integration had unintentionally renamed it. Restored the stable ID.
+  2. New lifecycle integration fixture supplied only five candles, below `MarketStructureEngine`'s minimum of seven for pivot strength 2, so no structure zones were generated. Expanded the fixture to seven valid candles and moved the as-of timestamp to the final candle.
+- The latest inspected failing run #192 had 111 tests, with exactly those two test failures; Kotlin compilation itself succeeded. The ADX test changes compiled.
+- Fix commits:
+  - `acf85a13bc0fc2da3ecfcb5cdfd4174e235d7ee4` preserve the existing evidence identifier.
+  - `8890ac936bffc5154671415343795d27ae3e88c7` correct the lifecycle fixture and as-of cutoff.
+- CI run #193 for the identifier correction was in progress; run #194 for the fixture correction was queued at checkpoint time. Verify run #194 before declaring tests green.
+- No APK is being distributed. Release and physical-device verification gates remain unchanged.
