@@ -3,12 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths:
-      - '**/*.kt'
-      - '**/*.kts'
-      - '*.kts'
-      - 'app/src/**'
-      - '.github/workflows/android.yml'
 permissions:
   contents: read
 jobs:
@@ -27,6 +21,6 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-Analyst-debug
+          name: Padra-Gold-AI-Analyst-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
