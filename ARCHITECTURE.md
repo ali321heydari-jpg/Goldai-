@@ -42,7 +42,7 @@ The current repository is a small prototype. These boundaries will be introduced
 
 - `MarketDataRepository`: fetch normalized quotes and historical candles with provenance and freshness. The first Android-side contract now defines canonical instruments, timeframes, price units, quote validation, and explicit freshness states; provider DTOs remain outside this boundary.
 - `AnalysisRepository`: run a versioned analysis case and return evidence plus uncertainty.
-- `MediaAnalysisGateway`: submit validated media metadata and receive structured, confidence-scored observations with source-asset and frame-time provenance. The first provider-independent contract and validation tests are implemented; no AI provider is connected.
+- `MediaAnalysisGateway`: submit one coordinated case containing up to 12 images/videos, per-asset timeframe metadata, and timestamped video frames; receive structured, confidence-scored observations with source-asset and frame-time provenance. Aggregate payload and frame caps are validated. The provider-independent contract and tests are implemented; no AI provider is connected.
 - `AssistantGateway`: send a conversation request to the Padra backend; backend chooses the AI provider.
 - `AnalysisStore`: persist user-approved cases, model/rule versions, and evaluation results.
 
