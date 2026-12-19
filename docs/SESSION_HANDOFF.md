@@ -703,3 +703,15 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Corrected the test to assert the non-null value explicitly. Fix commit: `b4c3d27b8037937d68ecd695a8be1831cc62f620`.
 - The fix and roadmap commits landed around the same time; verify the latest main HEAD and CI run before claiming the correction is validated. APK assembly was skipped in failed run #171. No APK is being delivered.
 - Next: verify current main HEAD and run CI; if tests pass, continue by checking ADX Wilder reference-vector correctness and adding report-integration tests for closed-candle/volume gating.
+
+
+## 28. Live multi-market charts and final product-design requirements (2026-12-20)
+
+- User explicitly confirmed future live-chart connectivity for forex and other markets. Added section 49 to `docs/PADRA_INTELLIGENCE_ROADMAP.md`: FX, XAU/USD, metals, commodities/energy, indices/equities and optional additional market categories subject to legal/regional/product constraints.
+- Architecture requirements: provider-neutral adapters; separate ingestion/chart/analysis/execution; streaming plus polling fallback; symbol/contract/session/timezone normalization; bid/ask vs last/mid; source/receive timestamps; reconnect/backoff/heartbeat/gap recovery; provisional-vs-closed candle distinction; historical backfill; official API/license compliance; no embedded secrets; explicit cost approval.
+- Initial sequence: local CSV/JSON imports and offline chart data first, then a verified free provider adapter only if its license, availability and reliability are suitable. Paid feeds, hosting or backend spend require explicit user approval.
+- User wants visual appearance and user experience polished in the final phase, not prematurely. Added section 50-51: premium distinctive PADRA identity (restore selected crowned golden lion/P asset when available), Persian RTL, progressive disclosure, readable charts, low-clutter dashboard, onboarding/demo, accessibility and final visual design gate.
+- User asked for addiction/dependency-oriented psychological design. Do not implement addictive or coercive dark patterns. Reframed product goal as ethical engagement through trust, clarity, measured reliability and user control. Explicitly prohibit FOMO pressure, fake scarcity/social proof/performance, shame, compulsive notification patterns or claims users cannot trade independently. Measure comprehension, false-confidence, alert fatigue and user satisfaction rather than session length.
+- Added live-data and UI acceptance tests for stale feeds, reconnect, timestamp skew, duplicates, gaps, provisional candles, market sessions and contract metadata.
+- Roadmap update commit: `574e6bdb98accc01a2f21f8a9a8bc2ec57f403fc`.
+- Reminder: roadmap entries are planned, not implemented. Maintain zero-cost/offline-first approach; no paid services or provider calls without approval. Continue checking latest CI after the prior test fix before claiming validation.
