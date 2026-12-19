@@ -3,77 +3,102 @@ package com.goldai.analyst
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.abs
+import kotlin.math.max
+
+private val demoCloses = listOf(2320.0,2324.0,2318.0,2327.0,2331.0,2328.0,2336.0,2332.0,2340.0,2344.0,2339.0,2347.0,2351.0,2348.0,2355.0,2352.0,2360.0,2357.0,2364.0,2368.0,2362.0,2370.0,2374.0,2371.0,2378.0,2375.0,2382.0,2386.0,2380.0,2389.0)
+private fun ema(v: List<Double>, p: Int): Double { if (v.isEmpty()) return 0.0; val a=2.0/(p+1); return v.drop(1).fold(v.first()){s,x->a*x+(1-a)*s} }
+private fun rsi(v: List<Double>, p: Int=14): Double { if(v.size<2)return 50.0; val c=v.zipWithNext{a,b->b-a}.takeLast(p); val g=c.filter{it>0}.sum()/p; val l=c.filter{it<0}.sumOf{abs(it)}/p; if(l==0.0)return 100.0; val rs=g/l; return 100.0-100.0/(1.0+rs) }
+private fun atr(v: List<Double>, p: Int=14): Double { if(v.size<2)return 0.0; return v.zipWithNext{a,b->abs(b-a)}.takeLast(p).average() }
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme {
-                    GoldDashboard()
-                }
-            }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            MaterialTheme(colorScheme=darkColorScheme()) { GoldDashboard() }
         }
-    }
+    } }
 }
 
-@Composable
-private fun GoldDashboard() {
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun GoldDashboard() {
+    var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
+    var timeframe by remember { mutableStateOf("۵ دقیقه") }
+    var tab by remember { mutableStateOf("نمودار") }
+    val last=demoCloses.last()
     Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("تحلیل‌گر هوشمند طلا", fontWeight = FontWeight.Bold) }
-            )
-        }
+        topBar={CenterAlignedTopAppBar(title={Text("Gold AI Analyst",fontWeight=FontWeight.Bold)})},
+        bottomBar={NavigationBar { listOf("نمودار","تحلیل","درباره").forEach { item ->
+            NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Text(when(item){"نمودار"->"⌁";"تحلیل"->"◎";else->"ⓘ"})},label={Text(item)})
+        } }}
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Text("Gold AI Analyst", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                Text("داشبورد بازار", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=20.dp)) {
+            item { Text("داشبورد بازار",fontSize=23.sp,fontWeight=FontWeight.Bold); Text("نسخه آزمایشی — داده‌های نمایشی، نه قیمت زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp) }
+            item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
+                listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it},label={Text(it)}) }
+                Text("قیمت نمونه: ${"%.2f".format(last)}",fontSize=25.sp,fontWeight=FontWeight.Bold)
+                Text("وضعیت منبع: Demo • بدون اتصال زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
+            } } }
+            if(tab=="نمودار") {
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text("نمودار قیمت",fontWeight=FontWeight.Bold)
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it},label={Text(it,fontSize=10.sp)}) } }
+                    PriceChart(demoCloses)
+                    Text("تایم‌فریم انتخابی: $timeframe • داده ساختگی آموزشی",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                } } }
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("اندیکاتورها",fontWeight=FontWeight.Bold)
+                    MetricRow("EMA 20","%.2f".format(ema(demoCloses,20)))
+                    MetricRow("EMA 50","%.2f".format(ema(demoCloses,50)))
+                    MetricRow("RSI 14","%.1f".format(rsi(demoCloses)))
+                    MetricRow("ATR 14 (تقریبی)","%.2f".format(atr(demoCloses)))
+                } } }
+            } else if(tab=="تحلیل") {
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("چارچوب تحلیل آموزشی",fontWeight=FontWeight.Bold)
+                    Text("• روند: مقایسه EMA20 و EMA50")
+                    Text("• مومنتوم: بررسی RSI14")
+                    Text("• نوسان: بررسی ATR14")
+                    Text("• ساختار بازار: در نسخه‌های بعدی BOS، CHoCH، FVG و نواحی عرضه/تقاضا")
+                    Text("این صفحه سیگنال خریدوفروش یا توصیه ورود و خروج تولید نمی‌کند.",color=MaterialTheme.colorScheme.tertiary)
+                } } }
+            } else {
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("درباره Gold AI Analyst",fontWeight=FontWeight.Bold)
+                    Text("ابزار فارسی برای مشاهده و یادگیری تحلیل بازار طلا.")
+                    Text("در این نسخه هیچ سفارش معاملاتی اجرا نمی‌شود و قیمت‌ها نمایشی‌اند.")
+                    Text("منبع داده در نسخه متصل، کنار هر قیمت و با زمان به‌روزرسانی نمایش داده خواهد شد.")
+                } } }
             }
-            item { MarketCard("طلای ۱۸ عیار", "داده هنوز متصل نشده") }
-            item { MarketCard("مظنه آب‌شده", "داده هنوز متصل نشده") }
-            item { MarketCard("اونس جهانی XAU/USD", "داده هنوز متصل نشده") }
-            item {
-                Card {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("وضعیت تحلیل", fontWeight = FontWeight.Bold)
-                        Text("پس از اتصال منبع داده، نمودار و اندیکاتورها در این بخش نمایش داده می‌شوند.")
-                        Text("حالت فعلی: پیش‌نمایش رابط کاربری", color = MaterialTheme.colorScheme.secondary)
-                    }
-                }
-            }
+            item { Text("توجه: اطلاعات این نسخه صرفاً نمایشی و آموزشی است و نباید مبنای تصمیم مالی قرار گیرد.",color=MaterialTheme.colorScheme.secondary,fontSize=11.sp) }
         }
     }
 }
 
-@Composable
-private fun MarketCard(title: String, status: String) {
-    Card {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
-                Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-            }
-            Text("—", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        }
+@Composable private fun MetricRow(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label);Text(value,fontWeight=FontWeight.SemiBold)} }
+@Composable private fun PriceChart(values:List<Double>) {
+    Canvas(Modifier.fillMaxWidth().height(190.dp).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(12.dp)).padding(8.dp)) {
+        if(values.size<2)return@Canvas
+        val low=values.minOrNull()?:0.0; val high=values.maxOrNull()?:1.0; val span=max(high-low,0.0001); val path=Path()
+        values.forEachIndexed { i,v -> val x=size.width*i/(values.size-1); val y=size.height-((v-low)/span*size.height).toFloat(); if(i==0)path.moveTo(x,y) else path.lineTo(x,y) }
+        drawPath(path,color=MaterialTheme.colorScheme.primary,style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx(),cap=StrokeCap.Round))
+        for(i in 1..3){val y=size.height*i/4;drawLine(MaterialTheme.colorScheme.outline.copy(alpha=0.25f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())}
     }
 }
