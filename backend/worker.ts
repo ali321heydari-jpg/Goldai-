@@ -1,0 +1,131 @@
+export interface Env {
+  OPENAI_API_KEY: string;
+  GEMINI_API_KEY: string;
+  ALLOWED_ORIGIN?: string;
+  OPENAI_MODEL?: string;
+  GEMINI_MODEL?: string;
+}
+
+type AnalysisInput = {
+  instrument: "XAUUSD" | "GOLD18_IR" | "MELTED_GOLD_IR";
+  timeframe: "M1" | "M5" | "M10" | "M15" | "M30" | "H1" | "H2";
+  asOfMillis: number;
+  source: string;
+  candles: Array<{ t: number; o: number; h: number; l: number; c: number; v?: number }>;
+  indicators?: { ema20?: number; ema50?: number; rsi14?: number; atr14?: number };
+  note?: string;
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+
+function validInput(x: any): x is AnalysisInput {
+  if (!x || !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR"].includes(x.instrument)) return false;
+  if (!["M1", "M5", "M10", "M15", "M30", "H1", "H2"].includes(x.timeframe)) return false;
+  if (!Number.isSafeInteger(x.asOfMillis) || x.asOfMillis <= 0) return false;
+  if (typeof x.source !== "string" || !x.source.trim() || !Array.isArray(x.candles)) return false;
+  if (x.candles.length < 50 || x.candles.length > 500) return false;
+  let previous = -1;
+  for (const c of x.candles) {
+    if (!c || !Number.isSafeInteger(c.t) || c.t <= previous) return false;
+    previous = c.t;
+    const values = [c.o, c.h, c.l, c.c];
+    if (!values.every((v) => typeof v === "number" && Number.isFinite(v) && v > 0)) return false;
+    if (c.h < Math.max(c.o, c.c, c.l) || c.l > Math.min(c.o, c.c, c.h)) return false;
+    if (c.v !== undefined && (!Number.isFinite(c.v) || c.v < 0)) return false;
+  }
+  if (previous > x.asOfMillis) return false;
+  return true;
+}
+
+const systemPrompt = `You are a cautious market-research assistant, not an execution agent.
+Analyze only the supplied closed-candle data. Never invent prices, news, volume, indicators or timestamps.
+Return one JSON object with keys: bias (BULLISH|BEARISH|NEUTRAL|ABSTAIN), confidence (0..1),
+evidence (array of {id, summary, candleTimeMillis}), contradictions (array of strings),
+invalidations (array of strings), and missingData (array of strings).
+A directional bias is not an entry signal. If data is insufficient, stale, contradictory or ambiguous,
+choose ABSTAIN. Do not output an entry, stop loss or take profit unless the request includes validated
+levels and an explicitly tested strategy. Clearly distinguish calculated facts from interpretation.`;
+
+async function askOpenAI(env: Env, input: AnalysisInput) {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: env.OPENAI_MODEL || "gpt-4o-mini",
+      temperature: 0.1,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: JSON.stringify(input) },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error(`OpenAI provider HTTP ${response.status}`);
+  const body: any = await response.json();
+  const content = body.choices?.[0]?.message?.content;
+  if (typeof content !== "string") throw new Error("OpenAI returned no structured content");
+  return { provider: "OPENAI", assessment: JSON.parse(content) };
+}
+
+async function askGemini(env: Env, input: AnalysisInput) {
+  const model = env.GEMINI_MODEL || "gemini-2.0-flash";
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
+        generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
+      }),
+    },
+  );
+  if (!response.ok) throw new Error(`Gemini provider HTTP ${response.status}`);
+  const body: any = await response.json();
+  const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
+  if (!content) throw new Error("Gemini returned no structured content");
+  return { provider: "GEMINI", assessment: JSON.parse(content) };
+}
+
+function cors(origin: string, allowed: string) {
+  const headers = new Headers();
+  if (allowed && origin === allowed) {
+    headers.set("access-control-allow-origin", allowed);
+    headers.set("vary", "Origin");
+    headers.set("access-control-allow-headers", "content-type, authorization");
+    headers.set("access-control-allow-methods", "POST, OPTIONS");
+  }
+  return headers;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const origin = request.headers.get("origin") || "";
+    const headers = cors(origin, env.ALLOWED_ORIGIN || "");
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    const url = new URL(request.url);
+    if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok", providersConfigured: Boolean(env.OPENAI_API_KEY && env.GEMINI_API_KEY) });
+    if (url.pathname !== "/v1/analyze" || request.method !== "POST") return json({ error: "not_found" }, 404);
+    if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403);
+    if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503);
+    const declaredLength = Number(request.headers.get("content-length") || "0");
+    if (declaredLength > 256_000) return json({ error: "payload_too_large" }, 413);
+    let input: unknown;
+    try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+    if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422);
+    const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
+    const providers = results.map((r) => r.status === "fulfilled"
+      ? r.value
+      : { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
+    return json({
+      requestAsOfMillis: input.asOfMillis,
+      providers,
+      note: "Provider opinions are independent research inputs. A deterministic validator must verify evidence and timestamps before any consensus or trading scenario is shown.",
+    });
+  },
+};
