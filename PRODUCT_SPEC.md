@@ -64,3 +64,11 @@
 - Implemented: Persian RTL Compose shell, demo dashboard, demo indicator calculations, timeframe selection, gallery image/video selection, app display name Padra Gold AI Analyst.
 - Not yet implemented: live data connection, real OHLC chart, news ingestion, fair-value engine, automated structure detection, AI media interpretation, voice, web client, and final lion/crown launcher artwork integration.
 - Any screen still using demo data must remain explicitly labelled Demo.
+
+
+## Strategic requirements — multilingual product, companion indicator, and learning
+- Persian is the first language, not the only language. Build localization foundations now: stable translation keys, RTL/LTR support, locale-aware dates/numbers/units, accessible labels, and language packs. Future languages may include English, Arabic, Turkish, German, and others; add them only with domain-aware review. UI language must remain independent from market, currency, instrument, and timezone.
+- Build a separate chart-platform companion indicator for users who want concise chart-native directional markers/alerts. The mobile/web app is the detailed destination for rationale, evidence, multi-timeframe context, uncertainty, invalidation, history, and explanations.
+- The indicator and app must share versioned analysis definitions and compatible data/time semantics through a documented contract. Validate feed differences, symbol mapping, timeframe alignment, candle-close behavior, latency, alerts, and platform constraints before claiming parity. No order execution.
+- Plan a substantial multilingual learning centre from beginner to advanced, connected contextually to concepts shown in analysis reports. It is a later priority; do not divert current effort from reliable data and analysis.
+- Quality is pursued through reproducible tests, independent reference fixtures, held-out and walk-forward evaluation, calibration, false-positive tracking, realistic simulated costs, and conservative abstention. Never promise flawless predictions or hide failures.
