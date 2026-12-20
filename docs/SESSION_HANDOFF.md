@@ -1395,3 +1395,39 @@ Keep these as the long-term portfolio, not active parallel work:
 
 ### Release gate
 Do not send a final installation link or call Phase 1 complete until the full release checklist passes: real data-source status is honest; all critical user flows work; core tests and CI pass; debug/release APK builds; device install/smoke tests are completed where required; no critical crash or data-integrity issue remains; permissions/privacy and branding are checked; and all advertised features match actual implementation. "Bug-free" cannot be guaranteed, but known blockers must be closed and limitations disclosed.
+
+
+## 2026-12-21 — TradingView and AI image integration audit
+
+### Verified facts
+- CI #281 (run ID `50677455148`) for commit `420b6036af1abfc9272f690ad6266704a2ba90d9` completed successfully. This was a documentation/idea-register update, not a production integration.
+- `README.md` explicitly says live data, real candlestick chart, AI image/video analysis and news are not ready.
+- `MainActivity.kt` lines around 377–397 explicitly state selected media is not sent to a server and AI media analysis is not connected. Lines around 403–470 only validate and prepare a `MediaAnalysisRequest`; they do not upload media.
+- Android supports image/video selection, preview decoding and video frame extraction. `MediaAnalysisContracts.kt` supports up to 12 mixed assets, 300 MB total and up to 48 video frames.
+- `backend/worker.ts` contains a source-complete `POST /v1/analyze-image` route calling OpenAI vision and Gemini multimodal endpoints, but `backend/README.md` says the gateway is not deployed and no live provider calls are active.
+- Backend image endpoint currently accepts a single image payload capped at 2 MiB decoded. It is not compatible yet with the Android mixed-media contract or video-frame batch workflow.
+- Backend tests mock both providers. They validate request construction, MIME checks, auth and response schema; they do not prove actual provider availability or model quality.
+- There is no Android network client, no endpoint configuration, no upload transport and no AI result screen wired to this gateway.
+- AI provider contracts and consensus logic are abstractions/validation, not a connected provider integration.
+
+### TradingView research and architecture decision
+- TradingView Widgets are hosted embeds with TradingView-provided data. They are not a supported way to inject PADRA's own OHLCV candles or export widget data for our analysis.
+- Advanced Charts requires a separate private-library access approval and a custom Datafeed API. Public TradingView guidance currently requires a registered company and a working dedicated website; the library is not offered for personal hobby/study/testing projects.
+- Lightweight Charts is Apache 2.0 open-source chart rendering, but contains no market data and no built-in indicator engine. PADRA must provide the candles and indicators.
+- Preferred candidate for Android: bundle Lightweight Charts locally in a WebView, feed it the exact canonical OHLCV dataset used by deterministic analysis, and keep analysis independent from chart rendering. Validate WebView performance and security before adoption.
+- Do not scrape TradingView pages, automate login, extract hidden widget data or use chart screenshots as the primary market feed.
+- This chat does not have an authenticated interactive TradingView browser session or access to the user's installed Android app. No TradingView screenshot was captured or uploaded; do not claim otherwise.
+
+### Files added/updated
+- Added `docs/TRADINGVIEW_AND_AI_INTEGRATION.md` with product distinctions, architecture, constraints, verified AI status, screenshot testing and release blockers.
+- Appended current verified TradingView/AI integration status to `PRODUCT_SPEC.md`.
+
+### Next implementation tasks
+1. Add a canonical `ChartDataSource` contract and deterministic candle fixture parity test, then prototype a locally bundled Lightweight Charts WebView using only fixture data.
+2. Decide market data provider/authorization and build a canonical OHLCV adapter; do not rely on TradingView widget scraping or image OCR.
+3. Reconcile image upload limits and the Android mixed-media/video contract with the backend route.
+4. Add secure Android-to-backend transport only after server auth design is safe for a public APK; never embed shared gateway tokens or provider keys in the app.
+5. Deploy backend only after privacy/retention review, rate limiting, monitoring and explicit cost approval.
+6. Build AI result UI and authorized end-to-end tests.
+7. Continue core app integration and release checklist; no final APK until all advertised Phase 1 functions work and are tested.
+
