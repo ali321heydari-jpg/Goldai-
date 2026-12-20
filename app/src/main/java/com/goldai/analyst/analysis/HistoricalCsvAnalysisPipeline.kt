@@ -17,7 +17,8 @@ data class HistoricalDatasetAnalysis(
     val report: AnalysisReport,
     val controlRoom: AnalysisControlRoomResult,
     val notes: List<String>,
-    val datasetFingerprintSha256: String
+    val datasetFingerprintSha256: String,
+    val metadata: HistoricalDatasetMetadata?
 )
 
 object HistoricalCsvAnalysisPipeline {
@@ -27,9 +28,11 @@ object HistoricalCsvAnalysisPipeline {
         timeframe: Timeframe,
         generatedAtMillis: Long,
         sourceLabel: String = "CSV محلی کاربر (تاریخی)",
-        allCandlesConfirmedClosed: Boolean = false
+        allCandlesConfirmedClosed: Boolean = false,
+        metadata: HistoricalDatasetMetadata? = null
     ): HistoricalDatasetAnalysis? {
         if (!allCandlesConfirmedClosed) return null
+        if (metadata != null && (!metadata.isValid || metadata.instrument != instrument || metadata.timeframe != timeframe)) return null
         if (candles.isEmpty() || generatedAtMillis < 0L || sourceLabel.isBlank()) return null
         val diagnostics = CandleDatasetDiagnosticsEngine.inspect(candles) ?: return null
         val latest = diagnostics.lastTimestampMillis
@@ -77,7 +80,11 @@ object HistoricalCsvAnalysisPipeline {
         val notes = buildList {
             add("این گزارش فقط از تاریخچه CSV محلی ساخته شده و قیمت زنده نیست.")
             add("نماد و تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند؛ از خود فایل CSV قابل اثبات نیستند.")
-            add("واحد قیمت و ارز مقادیر OHLC نیز از CSV عمومی قابل استنتاج قطعی نیست و باید با منبع فایل تطبیق داده شود؛ وضعیت واحد فعلاً تأییدنشده است.")
+            if (metadata == null) {
+                add("واحد قیمت، ارز، معنای حجم و مبنای زمانی از CSV عمومی قابل استنتاج قطعی نیستند؛ فراداده معنایی اعلام نشده است.")
+            } else {
+                add("فراداده معنایی: ${metadata.trustLabel}. واحد قیمت: ${metadata.priceUnit}; معنای حجم: ${metadata.volumeMeaning}; مبنای زمان: ${metadata.timestampBasis}.")
+            }
             add("اثر انگشت SHA-256 روی مقادیر کندل‌های پارس‌شده محاسبه شده است؛ این هش، هش بایت‌های فایل CSV اصلی نیست.")
             add("کاربر تأیید کرده تمام کندل‌های فایل بسته شده‌اند؛ این تأیید از OHLCV قابل اثبات خودکار نیست.")
             if (indicators.candleCount < 50) {
@@ -86,7 +93,7 @@ object HistoricalCsvAnalysisPipeline {
         }
         return HistoricalDatasetAnalysis(
             instrument, timeframe, sourceLabel, auditedDiagnostics, indicators,
-            report, controlRoom, notes, fingerprint
+            report, controlRoom, notes, fingerprint, metadata
         )
     }
 }
