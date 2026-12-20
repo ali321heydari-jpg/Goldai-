@@ -198,3 +198,25 @@ For every new idea, append:
 - Invalid core data must never be converted into a fabricated BUY/SELL.
 - No automatic trading, paid services or recurring costs without explicit user approval.
 - A successful CI build proves tests/build for that commit; it does not prove live feeds, device compatibility, prediction accuracy or a production-ready release.
+
+
+## 6. Newly researched integration ideas (2026-12-21)
+
+31. **TradingView-Compatible Chart Renderer (user-requested; researched)**
+    - Status: researched proposal; not yet approved as an implementation dependency.
+    - Candidate: TradingView Lightweight Charts, locally bundled in a secured Android WebView.
+    - PADRA owns data normalization and the OHLCV feed; chart and analysis engine consume the exact same validated candle snapshots.
+    - Chart renderer is presentation only. It cannot be the data source of truth.
+    - Advanced Charts is a separate access-controlled product requiring approval and a custom datafeed; Widgets are convenient hosted embeds but do not expose PADRA's own raw candle stream for analysis.
+    - Success criteria: candle/time parity, symbol/timezone correctness, closed-candle status, responsive zoom/crosshair, accessible loading/error states, and no dependence on screenshot OCR.
+    - Risks: WebView lifecycle/performance, offline operation, licensing/attribution, data licensing, Android memory, and chart-to-engine timestamp drift.
+
+32. **End-to-End Vision Integration and Media Contract Reconciliation (assistant-proposed after audit)**
+    - Status: implementation gap identified; not yet deployed.
+    - Connect the Android media picker to the existing backend route only after secure user authentication, request signing, rate limiting, privacy/retention policy and provider-cost approval.
+    - Reconcile Android's mixed image/video case contract (up to 12 assets and 48 frames) with the backend's current single-image request (2 MiB decoded).
+    - Add result UI with provider-by-provider success/failure, visible text, observations, source-asset references, uncertainty and limitations.
+    - Separate mocked transport tests from authorized live provider smoke tests; never treat mocked responses as model-quality evidence.
+    - Ensure image analysis remains supplementary; it must not replace validated OHLCV or produce unverified live-price claims.
+    - Success criteria: authorized test image passes Android selection -> secure transport -> backend -> vision providers -> response validation -> result UI, with negative tests for oversized/invalid assets, provider outage, timeout, malformed output and user cancellation.
+
