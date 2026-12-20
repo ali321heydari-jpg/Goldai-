@@ -16,7 +16,8 @@ data class HistoricalDatasetAnalysis(
     val indicators: IndicatorSnapshot,
     val report: AnalysisReport,
     val controlRoom: AnalysisControlRoomResult,
-    val notes: List<String>
+    val notes: List<String>,
+    val datasetFingerprintSha256: String
 )
 
 object HistoricalCsvAnalysisPipeline {
@@ -51,6 +52,7 @@ object HistoricalCsvAnalysisPipeline {
             issues = diagnostics.issues + cadenceIssue
         )
 
+        val fingerprint = DatasetFingerprintEngine.sha256(candles) ?: return null
         val indicators = IndicatorEngine.analyze(candles)
         // Anchor the quality gate to the last historical observation. This intentionally
         // disables live-freshness semantics while preserving chronology and gap checks.
@@ -75,7 +77,8 @@ object HistoricalCsvAnalysisPipeline {
         val notes = buildList {
             add("این گزارش فقط از تاریخچه CSV محلی ساخته شده و قیمت زنده نیست.")
             add("نماد و تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند؛ از خود فایل CSV قابل اثبات نیستند.")
-            add("واحد قیمت و ارز مقادیر OHLC نیز از CSV عمومی قابل استنتاج قطعی نیست و باید با منبع فایل تطبیق داده شود.")
+            add("واحد قیمت و ارز مقادیر OHLC نیز از CSV عمومی قابل استنتاج قطعی نیست و باید با منبع فایل تطبیق داده شود؛ وضعیت واحد فعلاً تأییدنشده است.")
+            add("اثر انگشت SHA-256 روی مقادیر کندل‌های پارس‌شده محاسبه شده است؛ این هش، هش بایت‌های فایل CSV اصلی نیست.")
             add("کاربر تأیید کرده تمام کندل‌های فایل بسته شده‌اند؛ این تأیید از OHLCV قابل اثبات خودکار نیست.")
             if (indicators.candleCount < 50) {
                 add("برای تحلیل کامل حداقل ۵۰ کندل لازم است.")
@@ -83,7 +86,7 @@ object HistoricalCsvAnalysisPipeline {
         }
         return HistoricalDatasetAnalysis(
             instrument, timeframe, sourceLabel, auditedDiagnostics, indicators,
-            report, controlRoom, notes
+            report, controlRoom, notes, fingerprint
         )
     }
 }
