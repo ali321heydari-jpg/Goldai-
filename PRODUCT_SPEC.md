@@ -61,10 +61,10 @@
 5. Image/video ingestion and analysis service.
 6. Demo journal, replay/backtesting, voice, and web client.
 
-## Current implementation status (2026-12-19)
-- Implemented: Persian RTL Compose shell, demo dashboard, demo indicator calculations, timeframe selection, mixed image-and-video gallery selection in one case, app display name Padra Gold AI Analyst.
+## Current implementation status (2026-12-21)
+- Implemented: Persian RTL Compose shell, demo dashboard, OHLC candlestick rendering for the bundled Demo fixture and user-imported historical CSV candles, indicator calculations over the currently displayed candle dataset, timeframe selection, mixed image-and-video gallery selection in one case, app display name Padra Gold AI Analyst.
 - Implemented since initial shell: provider-independent media analysis request/result contracts, per-asset timeframe metadata, up to 12 assets per case, aggregate payload/frame limits, timestamped frame provenance, and unit tests. Android gallery UI now supports mixed multi-select for images and videos in one case and prepares previews/frames. The actual AI analysis service is not connected. The launcher icon resource is currently a temporary vector approximation, not the approved original crest artwork.
-- Not yet implemented: live data connection, real OHLC chart, news ingestion, fair-value engine, automated structure detection, AI media interpretation/backend connection, voice, and web client.
+- Not yet implemented: live market-data connection/refresh, Lightweight Charts integration (the current candlestick renderer is a native Compose Canvas POC), news ingestion, production fair-value pipeline, automated structure detection, end-to-end AI media interpretation/backend connection, voice assistant integration, and web client.
 - Any screen still using demo data must remain explicitly labelled Demo.
 
 
