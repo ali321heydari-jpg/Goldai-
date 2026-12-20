@@ -1500,3 +1500,26 @@ Do not send a final installation link or call Phase 1 complete until the full re
 3. Research and prototype the official Lightweight Charts Android wrapper separately; confirm the exact artifact/API version and attribution requirements before adding a dependency.
 4. Keep chart rendering independent from the analysis engine. Do not treat demo values as live, and do not claim a live provider or AI media service is connected.
 5. Continue with historical-data visualization, data-quality tests and educational replay. Do not add order placement or live financial execution capabilities.
+
+
+## 2026-12-21 continuation — independent ounce and mazaneh chart datasets
+
+### Repository changes
+- MainActivity commit: `9318fa8f31adf41b55da2110e6275d49830376e2`.
+- Product specification commit: `381c3475bb1692a8d2e08b8f3401881cd2f71b0e`.
+- The chart screen now keeps a separate in-memory historical candle dataset per selected instrument, rather than replacing the only dataset when the user changes instruments.
+- Added a side-by-side historical chart panel for `مظنه آب‌شده` and `اونس جهانی XAU/USD`. Each panel renders its own imported OHLC candles and explicitly reports when its dataset is absent.
+- Existing instrument selection loads the dataset associated with that instrument; CSV imports are stored against the currently selected instrument.
+- This remains historical-file visualization. It is not a live feed and does not verify the declared source of a CSV.
+
+### HivaX source status
+- The official HivaX homepage was reachable but did not expose a documented public chart/data API in the reviewed page.
+- No direct HivaX feed connection was implemented or claimed.
+- The specification now requires an official documented feed/API and authorized access before direct integration. Do not scrape undocumented/private endpoints or treat an embedded trading page as a data feed.
+- If official API documentation or a provider-approved integration contract becomes available, review authentication, rate limits, timestamp semantics, symbol units, redistribution permissions, and source attribution before implementation.
+
+### Next verification
+- CI must verify the chart/data-selection change and spec update.
+- Check for state consistency when switching among the three instruments, importing separate files, rejecting a file, and returning to a previously imported instrument.
+- Extract a pure dataset registry/state reducer and unit-test per-instrument isolation before adding network transport.
+- Continue the Lightweight Charts POC separately; do not conflate native Compose Canvas with TradingView Lightweight Charts.
