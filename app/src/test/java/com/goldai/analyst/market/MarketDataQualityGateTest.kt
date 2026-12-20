@@ -122,6 +122,9 @@ class MarketDataQualityGateTest {
         val input = candles().toMutableList()
         val previous = input[20]
         input[21] = input[21].copy(timestampMillis = previous.timestampMillis + 2 * Timeframe.M5.durationMillis)
+        for (index in 22 until input.size) {
+            input[index] = input[index].copy(timestampMillis = input[index].timestampMillis + Timeframe.M5.durationMillis)
+        }
         val result = MarketDataQualityGate.evaluate(
             input, Timeframe.M5, input.last().timestampMillis + 10_000L
         )
