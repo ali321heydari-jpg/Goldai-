@@ -25,8 +25,10 @@ object HistoricalCsvAnalysisPipeline {
         instrument: Instrument,
         timeframe: Timeframe,
         generatedAtMillis: Long,
-        sourceLabel: String = "CSV محلی کاربر (تاریخی)"
+        sourceLabel: String = "CSV محلی کاربر (تاریخی)",
+        allCandlesConfirmedClosed: Boolean = false
     ): HistoricalDatasetAnalysis? {
+        if (!allCandlesConfirmedClosed) return null
         if (candles.isEmpty() || generatedAtMillis < 0L || sourceLabel.isBlank()) return null
         val diagnostics = CandleDatasetDiagnosticsEngine.inspect(candles) ?: return null
         val latest = diagnostics.lastTimestampMillis
@@ -74,7 +76,7 @@ object HistoricalCsvAnalysisPipeline {
             add("این گزارش فقط از تاریخچه CSV محلی ساخته شده و قیمت زنده نیست.")
             add("نماد و تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند؛ از خود فایل CSV قابل اثبات نیستند.")
             add("واحد قیمت و ارز مقادیر OHLC نیز از CSV عمومی قابل استنتاج قطعی نیست و باید با منبع فایل تطبیق داده شود.")
-            add("بسته بودن کندل‌ها از ساختار OHLCV قابل تشخیص قطعی نیست و باید از منبع فایل تأیید شود.")
+            add("کاربر تأیید کرده تمام کندل‌های فایل بسته شده‌اند؛ این تأیید از OHLCV قابل اثبات خودکار نیست.")
             if (indicators.candleCount < 50) {
                 add("برای تحلیل کامل حداقل ۵۰ کندل لازم است.")
             }
