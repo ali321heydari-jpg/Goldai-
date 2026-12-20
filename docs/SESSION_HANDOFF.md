@@ -1212,3 +1212,52 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 1. Poll CI #270 (and the CI run for this handoff refresh) and inspect failures if any.
 2. Add focused state-transition tests for retained CSV report rebuilding if practical without coupling tests to Compose UI.
 3. Continue CSV data-quality work: gaps, duplicate/out-of-order timestamps, invalid OHLC ranges, timezone/session assumptions and incomplete candles.
+
+
+## 2026-12-20 continuation — verified UI CI and expanded quality-test coverage
+
+### Verification of previous UI follow-up
+- Commit `5dcd7c92ff09b54f94beb71b235178a7b511baf7` — `Align CSV import UI with automatic report rebuild`.
+- CI #270, run ID `50674879643`, completed successfully.
+- Verified steps: backend gateway/media validation tests, Android unit tests, debug APK assembly and artifact upload all succeeded.
+- Artifact: `Padra-Gold-AI-Analyst-debug`, ID `17385343651`, 16,062,573 bytes; created 2026-12-20 and expires 2027-03-20.
+- Run URL: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50674879643
+
+### New test coverage committed
+- Commit `33f2f108e6b51c8ba58eecd3e5694130f04127dc` — `Expand market data quality boundary tests`.
+- Expanded `MarketDataQualityGateTest.kt` with focused cases for duplicate timestamps, out-of-order timestamps, invalid OHLC ranges, non-finite volume, exact two-interval gap boundary and latest-candle age at the configured limit.
+- Existing quality gate behavior remains conservative: invalid candles, non-monotonic timestamps, future latest candles and stale data are blocked; insufficient history and unusual gaps are warnings.
+- CI #272, run ID `50675879589`, was queued for this test commit at checkpoint time. **Do not call this batch verified until #272 completes successfully.**
+- Run URL: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50675879589
+
+### Canonical PADRA idea register (strategic, not implemented)
+Keep these as the long-term portfolio, not active parallel work:
+1. PADRA Gold AI Analyst — first product and current sole delivery priority.
+2. PADRA Search — source-grounded web/news/technical/business research.
+3. PADRA AI Agent / Personal Agent — permissioned multi-step task planning and execution.
+4. PADRA Markets — broader market intelligence beyond the initial gold scope.
+5. PADRA Cybersecurity / Trust Centre — security, privacy, trust and protection services.
+6. PADRA Social — community and collaboration.
+7. PADRA Academy — learning and education.
+8. PADRA Developers / API — developer tools, integrations and APIs.
+9. PADRA Workflow Studio — workflow automation.
+10. PADRA Business OS — business operations and management workspace.
+11. PADRA Media AI — image, video, audio and document understanding/creation.
+12. PADRA Agent Marketplace — discovery and distribution of permissioned agents.
+13. PADRA Ventures — venture discovery, founder/investor and company-building initiatives.
+14. PADRA Knowledge Vault — private, permission-scoped knowledge and memory.
+15. PADRA Decision Lab — structured decision analysis and scenario evaluation.
+16. PADRA Exchange — a possible future exchange layer for data/services/agents; concept only.
+17. PADRA Identity and shared platform foundations — account, tenant/workspace, entitlement, localization, billing and security foundations; shared infrastructure, not a standalone launch commitment.
+
+### Idea intake and sequencing rules
+- Preserve every new product, feature, business-model or architecture idea in this file under a dated idea-log entry, with its source/status: user-proposed, assistant-proposed, researched, validated, rejected or deferred.
+- Do not silently convert brainstorms into approved requirements. Mark assumptions and ask only when a consequential product/business decision truly needs the user's approval.
+- Keep the first release focused: Gold AI Analyst only. No parallel product build, paid provider, recurring cost or live trading execution without explicit approval.
+- For each future idea, record the customer problem, target user, value proposition, dependencies, cost/risk, validation method and decision gate before scheduling implementation.
+
+### Immediate next action
+1. Poll CI #272 and inspect logs if it fails.
+2. If green, extend CSV import quality checks with explicit timezone/session and incomplete-candle declarations; never infer these facts from OHLCV alone.
+3. Review the parser/pipeline to determine whether quality diagnostics are consistently surfaced in the UI and whether any blocking condition can still produce a report.
+4. Update this file after the next meaningful code/test change.
