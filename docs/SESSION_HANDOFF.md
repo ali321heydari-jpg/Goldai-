@@ -1032,3 +1032,34 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Historical CSV reports now explicitly state that OHLC price unit/currency cannot be inferred reliably from generic OHLCV columns. The user must verify unit/currency against the originating export.
 - Initial pipeline CI exposed an overstrict test assumption: an otherwise structurally valid report can legitimately carry consistency trace entries (for example mixed/overheated evidence), so a clean dataset test must assert absence of dataset-integrity issues rather than absence of every report finding or force CLEAR. Test fixture was softened to avoid a mechanically overheated trend, and the assertion now checks non-blocking status plus no dataset issue traces.
 - The corrected test is in commit `31b0176`; the unit/currency disclosure is in `7b246a5`. CI for these latest changes still needs confirmation.
+
+
+## 2026-12-20 continuation — explicit historical candle-closure gate
+
+### Verified baseline
+- CI runs #238, #239 and #240 all completed successfully.
+
+### Implemented after that checkpoint
+- `HistoricalCsvAnalysisPipeline.analyze` now has an explicit `allCandlesConfirmedClosed` gate, defaulting to false. It returns no analysis until the caller confirms closure.
+- Android CSV import includes a visible checkbox attesting that all candles in the selected file are closed. If not confirmed, it performs import/diagnostics only and asks the user to confirm then reselect the file.
+- Changing the selected market or timeframe clears the prior CSV report and requires re-import, preventing stale instrument/timeframe labels.
+- The report notes that candle closure is user-confirmed and cannot be proven from OHLCV itself.
+- Tests were updated to require explicit confirmation and add a refusal-path test. A missed short-history fixture argument was caught during review and corrected in commit `86d0c22` before CI verification.
+
+### Commits in this batch
+- `8dd84b9` require explicit closed-candle confirmation in CSV UI.
+- `7c16cdb` block historical analysis until candle closure is confirmed.
+- `d24bdcd` test explicit closed-candle analysis gate.
+- `defba99` invalidate stale CSV report when metadata changes.
+- `86d0c22` confirm closed historical candles in short-history test.
+
+### Verification status
+- CI for commits above is running; inspect the latest Actions runs before claiming success.
+- Important limitation: this is a user attestation, not source-authenticated candle-finalization metadata. It reduces accidental use of provisional candles but cannot prove the export's claim.
+
+### Next engineering tracks
+1. Finish CI verification for this batch and repair any failures.
+2. Add source/file fingerprint and explicit price/volume-unit declarations to a reproducible dataset passport.
+3. Add an end-to-end parser → diagnostics → confirmed historical pipeline test using a CSV fixture.
+4. Review UI state transitions and import error handling; keep imported historical data separate from demo/live chart state.
+5. Keep all work offline/no-cost; no API spend, paid data, hosting or deployment without explicit permission.
