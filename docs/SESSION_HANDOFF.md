@@ -1191,3 +1191,24 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - The CSV timestamp basis is still declarative only; timezone normalization and market-session checks are not implemented.
 - Volume meaning is still declarative only; no provider-specific volume normalization is implemented.
 - Add a dedicated state-transition test or extract the rebuild decision into a testable coordinator if the UI flow grows further.
+
+
+
+## 2026-12-20 continuation — CSV UI consistency follow-up
+
+### Implemented
+- Corrected the market and timeframe change messages: both now state that the report is rebuilt from the already imported CSV rather than asking the user to select the file again.
+- Corrected the optional-metadata toggle message to describe the same retained-data rebuild behavior.
+- Removed the one-option price-unit dropdown and its redundant state. The UI now displays a read-only unit derived from the selected instrument (IRR/gram for 18K gold, IRR/mithqal for melted gold, USD/troy ounce for XAU/USD).
+- Kept an explicit warning that the displayed unit is a convention derived from the selected instrument, not independent proof that the CSV's actual values use that unit.
+- Removed the obsolete price-unit state from the report-rebuild effect dependencies.
+
+### Commit and verification
+- Commit: `5dcd7c9` — `Align CSV import UI with automatic report rebuild`.
+- CI #270 (run ID `50674879643`) was queued when this checkpoint was written. Do not claim this UI follow-up passes until the run for the final source SHA completes successfully.
+- Previous rebuild implementation CI #267, #268 and #269 all completed successfully, including unit tests, debug APK assembly and artifact upload.
+
+### Next exact action
+1. Poll CI #270 (and the CI run for this handoff refresh) and inspect failures if any.
+2. Add focused state-transition tests for retained CSV report rebuilding if practical without coupling tests to Compose UI.
+3. Continue CSV data-quality work: gaps, duplicate/out-of-order timestamps, invalid OHLC ranges, timezone/session assumptions and incomplete candles.
