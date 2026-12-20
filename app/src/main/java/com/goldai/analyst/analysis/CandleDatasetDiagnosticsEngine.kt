@@ -4,7 +4,7 @@ package com.goldai.analyst.analysis
  * Descriptive integrity passport for an imported candle series.
  * It does not infer the instrument, timeframe, exchange session or candle closure.
  */
-enum class DatasetIssueType { TIME_GAP, MISSING_VOLUME }
+enum class DatasetIssueType { TIME_GAP, MISSING_VOLUME, TIMEFRAME_MISMATCH }
 
 data class CandleDatasetIssue(
     val type: DatasetIssueType,
