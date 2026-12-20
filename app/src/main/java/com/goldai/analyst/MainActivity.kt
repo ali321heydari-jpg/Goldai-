@@ -51,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -343,7 +345,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    val last=demoCloses.last()
+    val chartCandles = csvImportedCandles ?: demoCandles
+    val chartIndicators = IndicatorEngine.analyze(chartCandles)
+    val last = chartCandles.lastOrNull()?.close ?: demoCloses.last()
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
         bottomBar={NavigationBar { listOf("نمودار","تحلیل","درباره").forEach { item ->
@@ -475,7 +479,7 @@ class MainActivity : ComponentActivity() {
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
                 listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it; csvAnalysis=null; csvStatus="بازار تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it)}) }
-                Text("قیمت نمونه: ${"%.2f".format(last)}",fontSize=25.sp,fontWeight=FontWeight.Bold)
+                Text((if (csvImportedCandles == null) "قیمت نمونهٔ Demo: " else "آخرین قیمت فایل: ") + "%.2f".format(last),fontSize=25.sp,fontWeight=FontWeight.Bold)
                 Text("وضعیت منبع: Demo • بدون اتصال زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
             } } }
             if(tab=="نمودار") {
@@ -596,16 +600,16 @@ class MainActivity : ComponentActivity() {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it,fontSize=10.sp)}) } }
-                    PriceChart(demoCloses)
-                    Text("تایم‌فریم انتخابی برای درخواست: $timeframe • نمودار فعلی دادهٔ ساختگی با فاصلهٔ ثابت ۱ دقیقه است و با تغییر انتخاب، بازنمونه‌گیری نمی‌شود",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    CandleChart(chartCandles)
+                    Text(if (csvImportedCandles == null) "نمودار کندلی با دادهٔ ساختگی Demo نمایش داده می‌شود؛ این داده قیمت بازار نیست." else "نمودار از ${chartCandles.size} کندل فایل تاریخی واردشده ساخته شده است. تایم‌فریم انتخابی به‌تنهایی داده را بازنمونه‌گیری نمی‌کند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("اندیکاتورها",fontWeight=FontWeight.Bold)
-                    MetricRow("EMA 20", demoIndicators.ema20?.let { "%.2f".format(it) } ?: "داده کافی نیست")
-                    MetricRow("EMA 50", demoIndicators.ema50?.let { "%.2f".format(it) } ?: "داده کافی نیست")
-                    MetricRow("RSI 14", demoIndicators.rsi14?.let { "%.1f".format(it) } ?: "داده کافی نیست")
-                    MetricRow("ATR 14", demoIndicators.atr14?.let { "%.2f".format(it) } ?: "داده کافی نیست")
-                    Text("محاسبات با موتور اندیکاتور آزموده‌شده انجام شده‌اند؛ ورودی همچنان دادهٔ ساختگی Demo است.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    MetricRow("EMA 20", chartIndicators.ema20?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("EMA 50", chartIndicators.ema50?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("RSI 14", chartIndicators.rsi14?.let { "%.1f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("ATR 14", chartIndicators.atr14?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    Text(if (csvImportedCandles == null) "محاسبات با موتور اندیکاتور انجام شده‌اند؛ ورودی دادهٔ ساختگی Demo است." else "اندیکاتورها مستقیماً از کندل‌های CSV واردشده محاسبه شده‌اند؛ اعتبار منبع فایل جداگانه باید بررسی شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="تحلیل") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -641,14 +645,64 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun MetricRow(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label);Text(value,fontWeight=FontWeight.SemiBold)} }
-@Composable private fun PriceChart(values:List<Double>) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha=0.25f)
-    Canvas(Modifier.fillMaxWidth().height(190.dp).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(12.dp)).padding(8.dp)) {
-        if(values.size<2)return@Canvas
-        val low=values.minOrNull()?:0.0; val high=values.maxOrNull()?:1.0; val span=max(high-low,0.0001); val path=Path()
-        values.forEachIndexed { i,v -> val x=size.width*i/(values.size-1); val y=size.height-((v-low)/span*size.height).toFloat(); if(i==0)path.moveTo(x,y) else path.lineTo(x,y) }
-        drawPath(path,color=lineColor,style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx(),cap=StrokeCap.Round))
-        for(i in 1..3){val y=size.height*i/4;drawLine(gridColor,Offset(0f,y),Offset(size.width,y),1.dp.toPx())}
+@Composable private fun CandleChart(candles: List<Candle>) {
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+    val risingColor = Color(0xFF26A69A)
+    val fallingColor = Color(0xFFEF5350)
+    val visible = candles.takeLast(80)
+
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(230.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .padding(8.dp)
+    ) {
+        if (visible.isEmpty() || visible.any { !it.isValid() }) return@Canvas
+
+        val rawLow = visible.minOf { it.low }
+        val rawHigh = visible.maxOf { it.high }
+        val rawRange = rawHigh - rawLow
+        val padding = if (rawRange > 0.0) rawRange * 0.06 else maxOf(rawHigh * 0.01, 0.01)
+        val low = rawLow - padding
+        val high = rawHigh + padding
+        val range = (high - low).coerceAtLeast(0.000001)
+        val chartTop = 6.dp.toPx()
+        val chartBottom = size.height - 6.dp.toPx()
+        val chartHeight = (chartBottom - chartTop).coerceAtLeast(1f)
+        val step = size.width / visible.size
+        val bodyWidth = (step * 0.62f).coerceAtLeast(2.dp.toPx())
+
+        fun y(price: Double): Float =
+            chartBottom - (((price - low) / range) * chartHeight).toFloat()
+
+        for (line in 1..4) {
+            val lineY = chartTop + chartHeight * line / 5f
+            drawLine(
+                color = gridColor,
+                start = Offset(0f, lineY),
+                end = Offset(size.width, lineY),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+
+        visible.forEachIndexed { index, candle ->
+            val centerX = step * (index + 0.5f)
+            val color = if (candle.close >= candle.open) risingColor else fallingColor
+            drawLine(
+                color = color,
+                start = Offset(centerX, y(candle.high)),
+                end = Offset(centerX, y(candle.low)),
+                strokeWidth = 1.2.dp.toPx()
+            )
+            val bodyTop = minOf(y(candle.open), y(candle.close))
+            val bodyBottom = maxOf(y(candle.open), y(candle.close))
+            val bodyHeight = (bodyBottom - bodyTop).coerceAtLeast(1.5.dp.toPx())
+            drawRect(
+                color = color,
+                topLeft = Offset(centerX - bodyWidth / 2f, bodyTop),
+                size = Size(bodyWidth, bodyHeight)
+            )
+        }
     }
 }
