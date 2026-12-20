@@ -60,11 +60,11 @@ class HistoricalCsvAnalysisPipelineTest {
 
     @Test fun parsedCsvFlowsIntoConfirmedHistoricalReport() {
         val csv = buildString {
-            append("timestamp,open,high,low,close,volume\\n")
+            append("timestamp,open,high,low,close,volume\n")
             repeat(80) { index ->
                 val close = 2_300.0 + index * 0.2 + if (index % 2 == 0) 0.4 else -0.4
                 val open = close - 0.2
-                append("${index * 60_000L},$open,${close + 0.8},${close - 0.8},$close,12\\n")
+                append("${index * 60_000L},$open,${close + 0.8},${close - 0.8},$close,12\n")
             }
         }
         val parsed = CandleCsvParser.parse(csv)
