@@ -485,9 +485,10 @@ class MainActivity : ComponentActivity() {
                         Text("ثبت اختیاری فرادادهٔ منبع (اعلام کاربر، تأییدنشده)",fontSize=11.sp)
                     }
                     if (csvMetadataEnabled) {
+                        if (csvSourceLabel.isBlank()) Text("برای ثبت فراداده، نام منبع را وارد کن؛ تا آن زمان این بخش به گزارش متصل نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
                         OutlinedTextField(
                             value = csvSourceLabel,
-                            onValueChange = { csvSourceLabel = it; csvAnalysis = null },
+                            onValueChange = { csvSourceLabel = it; csvAnalysis = null; csvStatus = "فراداده تغییر کرد؛ برای تولید گزارش تازه فایل را دوباره انتخاب کن." },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("نام منبع / پلتفرم / فایل خروجی") },
                             placeholder = { Text("مثلاً خروجی CSV پلتفرم…") },
@@ -552,8 +553,10 @@ class MainActivity : ComponentActivity() {
                             MetricRow("نماد اعلام‌شده",analysis.instrument.displayName)
                             MetricRow("تایم‌فریم اعلام‌شده",analysis.timeframe.displayName)
                             MetricRow("SHA-256 دادهٔ پارس‌شده",analysis.datasetFingerprintSha256)
-                            MetricRow("واحد قیمت / ارز","تأییدنشده — نیازمند تطبیق با منبع CSV")
-                            MetricRow("واحد حجم","تأییدنشده — معنای حجم از فایل عمومی معلوم نیست")
+                            MetricRow("واحد قیمت / ارز",analysis.metadata?.let { it.priceUnit.name + " • " + it.trustLabel } ?: "اعلام نشده / تأییدنشده")
+                            MetricRow("معنای حجم",analysis.metadata?.volumeMeaning?.name ?: "نامشخص — از فایل عمومی قابل استنتاج نیست")
+                            MetricRow("مبنای زمان",analysis.metadata?.timestampBasis?.name ?: "نامشخص — از فایل عمومی قابل استنتاج نیست")
+                            MetricRow("منبع اعلام‌شده",analysis.metadata?.sourceLabel ?: "ثبت نشده")
                             MetricRow("وضعیت ساختار بازار",analysis.report.regime.name)
                             MetricRow("تعداد شواهد گزارش",(analysis.report.supportingEvidence.size + analysis.report.contradictingEvidence.size).toString())
                             MetricRow("وضعیت سناریو",analysis.report.scenario.direction.name)
