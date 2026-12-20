@@ -5,6 +5,10 @@ import com.goldai.analyst.analysis.IndicatorEngine
 import com.goldai.analyst.analysis.CandleCsvParser
 import com.goldai.analyst.analysis.CandleDatasetDiagnostics
 import com.goldai.analyst.analysis.CandleDatasetDiagnosticsEngine
+import com.goldai.analyst.analysis.HistoricalCsvAnalysisPipeline
+import com.goldai.analyst.analysis.HistoricalDatasetAnalysis
+import com.goldai.analyst.market.Instrument
+import com.goldai.analyst.market.Timeframe as MarketTimeframe
 import com.goldai.analyst.media.FrameTimestamp
 import com.goldai.analyst.media.MediaAsset
 import com.goldai.analyst.media.MediaAnalysisRequest
@@ -120,6 +124,7 @@ class MainActivity : ComponentActivity() {
     var importedCandleCount by remember { mutableIntStateOf(0) }
     var importedLatestAt by remember { mutableStateOf<Long?>(null) }
     var csvDiagnostics by remember { mutableStateOf<CandleDatasetDiagnostics?>(null) }
+    var csvAnalysis by remember { mutableStateOf<HistoricalDatasetAnalysis?>(null) }
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             csvStatus = "در حال خواندن و اعتبارسنجی CSV…"
@@ -157,16 +162,41 @@ class MainActivity : ComponentActivity() {
                     importedCandleCount = 0
                     importedLatestAt = null
                     csvDiagnostics = null
+                    csvAnalysis = null
                     csvStatus = "خواندن فایل ناموفق بود یا حجم آن بیش از حد مجاز است."
                 } else if (parsed.isSuccess) {
                     importedCandleCount = parsed.candles.size
                     importedLatestAt = parsed.candles.last().timestampMillis
                     csvDiagnostics = CandleDatasetDiagnosticsEngine.inspect(parsed.candles)
-                    csvStatus = "اعتبارسنجی موفق: ${parsed.candles.size} کندل مرتب و معتبر خوانده شد. این داده هنوز به نمودار یا موتور تحلیل متصل نشده است."
+                    val selectedInstrument = when (market) {
+                        "طلای ۱۸ عیار" -> Instrument.GOLD_18K_IRAN
+                        "مظنه آب‌شده" -> Instrument.MELTED_GOLD_IRAN
+                        else -> Instrument.XAU_USD
+                    }
+                    val selectedTimeframe = when (timeframe) {
+                        "۱ دقیقه" -> MarketTimeframe.M1
+                        "۵ دقیقه" -> MarketTimeframe.M5
+                        "۱۰ دقیقه" -> MarketTimeframe.M10
+                        "۱۵ دقیقه" -> MarketTimeframe.M15
+                        "۳۰ دقیقه" -> MarketTimeframe.M30
+                        "۱ ساعت" -> MarketTimeframe.H1
+                        "۲ ساعت" -> MarketTimeframe.H2
+                        else -> MarketTimeframe.M5
+                    }
+                    csvAnalysis = withContext(Dispatchers.Default) {
+                        HistoricalCsvAnalysisPipeline.analyze(
+                            candles = parsed.candles,
+                            instrument = selectedInstrument,
+                            timeframe = selectedTimeframe,
+                            generatedAtMillis = System.currentTimeMillis()
+                        )
+                    }
+                    csvStatus = "اعتبارسنجی و تحلیل تاریخی محلی انجام شد؛ داده زنده نیست و نماد/تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند."
                 } else {
                     importedCandleCount = 0
                     importedLatestAt = null
                     csvDiagnostics = null
+                    csvAnalysis = null
                     csvStatus = "فایل رد شد: " + parsed.errors.take(3).joinToString(" ")
                 }
             }
@@ -409,7 +439,45 @@ class MainActivity : ComponentActivity() {
                                 Text("• " + warning,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
                             }
                         }
-                        Text("ورود موفق فقط صحت ساختاری فایل را تأیید می‌کند؛ بسته بودن کندل‌ها، پیوستگی تاریخچه و هم‌خوانی نماد/تایم‌فریم باید جداگانه بررسی شوند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                        csvAnalysis?.let { analysis ->
+                            Divider()
+                            Text("گزارش تحلیل تاریخی PADRA",fontWeight=FontWeight.Bold)
+                            val statusLabel = when (analysis.controlRoom.status) {
+                                com.goldai.analyst.analysis.ControlRoomStatus.CLEAR -> "شفاف — بررسی‌های اولیه بدون هشدار"
+                                com.goldai.analyst.analysis.ControlRoomStatus.REVIEW_REQUIRED -> "نیازمند بازبینی"
+                                com.goldai.analyst.analysis.ControlRoomStatus.BLOCKED -> "مسدود — ناسازگاری بحرانی"
+                            }
+                            MetricRow("وضعیت اتاق کنترل",statusLabel)
+                            MetricRow("نماد اعلام‌شده",analysis.instrument.displayName)
+                            MetricRow("تایم‌فریم اعلام‌شده",analysis.timeframe.displayName)
+                            MetricRow("وضعیت ساختار بازار",analysis.report.regime.name)
+                            MetricRow("تعداد شواهد گزارش",(analysis.report.supportingEvidence.size + analysis.report.contradictingEvidence.size).toString())
+                            MetricRow("وضعیت سناریو",analysis.report.scenario.direction.name)
+                            analysis.notes.forEach { Text("• " + it,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary) }
+                            if (analysis.controlRoom.notices.isNotEmpty()) {
+                                Text("هشدارهای کنترل کیفیت",fontWeight=FontWeight.SemiBold)
+                                analysis.controlRoom.notices.forEach { Text("• " + it,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary) }
+                            }
+                            if (analysis.controlRoom.traceability.isNotEmpty()) {
+                                Text("زنجیره ردیابی شواهد",fontWeight=FontWeight.SemiBold)
+                                analysis.controlRoom.traceability.forEach { trace ->
+                                    Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+                                        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                            Text(trace.findingCode,fontWeight=FontWeight.SemiBold,fontSize=11.sp)
+                                            Text(trace.message,fontSize=11.sp)
+                                            trace.evidence.forEach { evidence ->
+                                                Text("شاهد: ${evidence.evidenceId} • ${evidence.instrument} • ${evidence.timeframe} • ${evidence.source} • ${evidence.observedAtMillis}",fontSize=10.sp)
+                                            }
+                                            trace.datasetIssues.forEach { issue ->
+                                                Text("کندل/بازه: ${issue.fromTimestampMillis} تا ${issue.toTimestampMillis} • فاصله مشاهده‌شده: ${issue.observedIntervalMillis ?: "—"} میلی‌ثانیه",fontSize=10.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text("این گزارش صرفاً توصیفی و آموزشی است؛ سناریوی اجرایی یا تضمین نتیجه نیست.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                        }
+                        Text("فایل تاریخی به‌صورت مستقل تحلیل می‌شود؛ هیچ داده‌ای به‌عنوان قیمت زنده یا کندل بسته‌شدهٔ قطعی فرض نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     }
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
