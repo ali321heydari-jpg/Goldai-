@@ -1063,3 +1063,12 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 3. Add an end-to-end parser → diagnostics → confirmed historical pipeline test using a CSV fixture.
 4. Review UI state transitions and import error handling; keep imported historical data separate from demo/live chart state.
 5. Keep all work offline/no-cost; no API spend, paid data, hosting or deployment without explicit permission.
+
+
+### Follow-up test integration and CI findings (2026-12-20)
+- Added a parser-to-report integration test: generate a deterministic CSV fixture, parse it through `CandleCsvParser`, then pass parsed candles through the explicitly confirmed historical analysis pipeline.
+- Commits: `385a25c` initial integration test; `c6d2524` corrected Kotlin newline delimiters in the fixture.
+- CI #241 failed because it ran the UI change before the pipeline signature change had landed on that commit; #242 failed because test call sites had not yet been updated for the new confirmation parameter; #243 and #244 exposed one missed short-history test fixture confirmation. These were sequencing/test-fixture failures, not evidence that the final corrected source passes.
+- The missed fixture was corrected in `86d0c22`. The parser-to-pipeline integration test was added and its newline literal was checked in the fetched source.
+- Latest observed CI runs #245–249 were still in progress at the last poll. Poll the newest run after the latest code commit and inspect full job logs if it fails. Do not mark the batch verified until the latest source SHA has a successful CI result.
+- UI compilation in #242 and #243 succeeded; those runs reached unit tests. Earlier #241 compilation error was due to the concurrent commit ordering described above.
