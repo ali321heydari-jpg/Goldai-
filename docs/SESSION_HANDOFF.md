@@ -1472,3 +1472,31 @@ Do not send a final installation link or call Phase 1 complete until the full re
 - Do not call provider abstractions a connected AI.
 - Do not call external OpenAI/Gemini calls a PADRA-trained model.
 - Do not claim a chart path is connected until its Android implementation, data contract, tests and runtime behavior are verified.
+
+
+## 2026-12-21 continuation — candlestick chart POC
+
+### Verified repository state
+- Main HEAD before this continuation: `d26002df9d5653ee08da255942ed2e4b8cff712c`.
+- Previous CI run #289 / ID `50679134032` completed successfully, including backend tests, Android unit tests, debug APK assembly and artifact upload.
+- The next run for the chart code was observed queued as run #290 / ID `50679620474` for commit `517f7ec023b8617c97b2b6f0b430ae32f445a977`.
+
+### Code change
+- Commit: `517f7ec023b8617c97b2b6f0b430ae32f445a977`.
+- File: `app/src/main/java/com/goldai/analyst/MainActivity.kt`.
+- Replaced the line-only demo plot with a native Compose OHLC candlestick renderer.
+- The chart now selects the imported historical CSV candles when present; otherwise it uses the explicitly labelled synthetic Demo fixture.
+- EMA20, EMA50, RSI14 and ATR14 displayed in the dashboard are now calculated from the same candle list currently shown in the chart, rather than always using the demo fixture.
+- The chart renders candle wicks and bodies with a bounded 80-candle viewport and grid lines.
+- This is a native Compose Canvas POC. It is **not** the TradingView Lightweight Charts library, not a live feed, and not a production market-data connection.
+
+### Specification correction
+- Commit: `be4dc053a3dc864fd15ee3f98f7525ceb3d8e40f`.
+- Updated `PRODUCT_SPEC.md` implementation status to distinguish the native candlestick POC from the not-yet-integrated Lightweight Charts renderer and live market-data connection.
+
+### Next exact actions
+1. Verify CI for the candlestick code and the subsequent specification update; inspect failed job logs if any.
+2. Add focused renderer/data-selection tests or extract the candle viewport/geometry calculations into a pure testable component.
+3. Research and prototype the official Lightweight Charts Android wrapper separately; confirm the exact artifact/API version and attribution requirements before adding a dependency.
+4. Keep chart rendering independent from the analysis engine. Do not treat demo values as live, and do not claim a live provider or AI media service is connected.
+5. Continue with historical-data visualization, data-quality tests and educational replay. Do not add order placement or live financial execution capabilities.
