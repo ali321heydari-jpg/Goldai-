@@ -993,3 +993,36 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 2. If green, add a focused report-review UI that renders each trace finding and exact evidence/candle timestamp; only after a real historical report-generation path is available.
 3. Build an end-to-end historical import → metadata declaration → validation → report → control-room → trace workflow without treating historical data as current.
 4. Keep all work offline/no-cost; do not activate paid APIs, live feeds, hosting, deployment, or automated execution without explicit approval.
+
+
+## 2026-12-20 continuation — historical CSV analysis and UI integration
+
+### Implemented
+- Added `HistoricalCsvAnalysisPipeline.kt`: validated local CSV candles → dataset diagnostics → IndicatorEngine → MarketDataQualityGate → TechnicalAnalysisEngine report → AnalysisControlRoom review → evidence traceability.
+- Historical quality is evaluated relative to the final candle timestamp (not current wall clock), so old CSV data is not falsely marked as a live quote. The report still records its actual generation time and data cutoff.
+- Instrument and timeframe are explicit user-selected metadata; the CSV parser cannot prove them. The pipeline states this limitation and never silently re-labels or repairs data.
+- Insufficient history produces an UNAVAILABLE report rather than invented indicator values or a directional scenario.
+- Added declared-timeframe integrity check: median observed interval differing from the selected timeframe by >20% creates a warning and a traceable issue. This is a review threshold, not a claim that all market sessions have perfectly regular bars.
+- Android CSV import now calls the historical pipeline and renders control-room status, selected metadata, regime, evidence count, notices and exact evidence/dataset trace details.
+- The CSV report is independent of the synthetic demo chart; imported history is not mislabeled as live or automatically merged into the demo series.
+
+### Tests added
+- Valid historical report and clean control room.
+- Insufficient history abstention.
+- Exact gap-boundary trace.
+- Rejection of future/invalid dataset.
+- Declared timeframe mismatch detection and traceability.
+
+### Latest commits
+- `e4823ab` historical CSV pipeline.
+- `522b770` pipeline tests.
+- `de1d603` Android CSV report and trace UI.
+- `4527f04` dataset timeframe mismatch issue type.
+- `67e2833` observed-vs-declared cadence guard.
+- `0120f02` cadence mismatch test.
+- Roadmap section 60 and this handoff update follow.
+
+### Verification status at handoff
+- Previous traceability/control-room batch (#221–228) passed CI.
+- Historical pipeline, Android integration and cadence-guard CI runs (#229 onward) were still running at last poll; poll latest Actions before claiming success.
+- Important next steps: inspect CI results, fix any compile/test failures, then improve historical metadata capture and present a clear data-source passport. Do not claim CSV data is closed/live, and do not infer instrument identity from OHLCV alone.
