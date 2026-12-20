@@ -164,3 +164,14 @@
 - Cached stale data may show a last-known direction with its timestamp, but must be visibly stale and must not be presented as current.
 - Automatic updates must not require reopening the media picker or re-uploading a chart.
 
+
+
+## TradingView charting and AI media integration status (2026-12-21)
+
+- TradingView is a possible chart-rendering technology, not PADRA's source of market data or AI analysis.
+- Preferred candidate: locally bundled TradingView Lightweight Charts inside an Android WebView, after a proof-of-concept. The same canonical, validated OHLCV dataset must feed the chart and deterministic analysis engine. The chart renderer must never be the source of truth.
+- TradingView Widgets can display TradingView-hosted data but do not accept PADRA's own candles or provide a supported raw-data export path for PADRA's analysis. Advanced Charts requires separate access approval and a PADRA-owned datafeed; public eligibility guidance is oriented toward registered companies and working dedicated websites.
+- AI vision backend code exists but is not deployed; Android currently validates/previews media and does not upload it. The backend accepts one image up to 2 MiB, while Android's media contract allows mixed assets and much larger totals. The contracts need reconciliation before end-to-end use.
+- Do not mark AI image analysis as connected until secure deployment, client transport, live provider calls, result UI and end-to-end tests all pass.
+- Screenshot analysis is supplementary visual evidence only; it must not replace a trusted OHLCV feed.
+
