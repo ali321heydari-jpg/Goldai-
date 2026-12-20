@@ -7,7 +7,11 @@ import com.goldai.analyst.analysis.CandleDatasetDiagnostics
 import com.goldai.analyst.analysis.CandleDatasetDiagnosticsEngine
 import com.goldai.analyst.analysis.HistoricalCsvAnalysisPipeline
 import com.goldai.analyst.analysis.HistoricalDatasetAnalysis
+import com.goldai.analyst.analysis.HistoricalDatasetMetadata
+import com.goldai.analyst.analysis.DatasetVolumeMeaning
+import com.goldai.analyst.analysis.DatasetTimestampBasis
 import com.goldai.analyst.market.Instrument
+import com.goldai.analyst.market.PriceUnit
 import com.goldai.analyst.market.Timeframe as MarketTimeframe
 import com.goldai.analyst.media.FrameTimestamp
 import com.goldai.analyst.media.MediaAsset
@@ -126,6 +130,11 @@ class MainActivity : ComponentActivity() {
     var csvDiagnostics by remember { mutableStateOf<CandleDatasetDiagnostics?>(null) }
     var csvAnalysis by remember { mutableStateOf<HistoricalDatasetAnalysis?>(null) }
     var csvCandlesConfirmedClosed by remember { mutableStateOf(false) }
+    var csvMetadataEnabled by remember { mutableStateOf(false) }
+    var csvSourceLabel by remember { mutableStateOf("") }
+    var csvPriceUnit by remember { mutableStateOf("هم‌خوان با نماد انتخاب‌شده") }
+    var csvVolumeMeaning by remember { mutableStateOf("نامشخص") }
+    var csvTimestampBasis by remember { mutableStateOf("نامشخص") }
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             csvStatus = "در حال خواندن و اعتبارسنجی CSV…"
@@ -184,13 +193,46 @@ class MainActivity : ComponentActivity() {
                         "۲ ساعت" -> MarketTimeframe.H2
                         else -> MarketTimeframe.M5
                     }
+                    val declaredMetadata = if (csvMetadataEnabled && csvSourceLabel.isNotBlank()) {
+                        val unit = when (csvPriceUnit) {
+                            "ریال به‌ازای گرم" -> PriceUnit.IRR_PER_GRAM
+                            "ریال به‌ازای مثقال" -> PriceUnit.IRR_PER_MITHQAL
+                            "دلار به‌ازای اونس تروا" -> PriceUnit.USD_PER_TROY_OUNCE
+                            "ریال به‌ازای دلار" -> PriceUnit.IRR_PER_USD
+                            else -> when (selectedInstrument) {
+                                Instrument.GOLD_18K_IRAN -> PriceUnit.IRR_PER_GRAM
+                                Instrument.MELTED_GOLD_IRAN -> PriceUnit.IRR_PER_MITHQAL
+                                Instrument.XAU_USD -> PriceUnit.USD_PER_TROY_OUNCE
+                                Instrument.USD_IRR -> PriceUnit.IRR_PER_USD
+                            }
+                        }
+                        HistoricalDatasetMetadata(
+                            instrument = selectedInstrument,
+                            timeframe = selectedTimeframe,
+                            priceUnit = unit,
+                            volumeMeaning = when (csvVolumeMeaning) {
+                                "واحد معامله‌شده" -> DatasetVolumeMeaning.TRADED_UNITS
+                                "قرارداد" -> DatasetVolumeMeaning.CONTRACTS
+                                "تعداد تیک" -> DatasetVolumeMeaning.TICK_COUNT
+                                else -> DatasetVolumeMeaning.UNKNOWN
+                            },
+                            timestampBasis = when (csvTimestampBasis) {
+                                "UTC" -> DatasetTimestampBasis.UTC
+                                "دارای آفست صریح" -> DatasetTimestampBasis.EXPLICIT_OFFSET
+                                "زمان محلی بازار" -> DatasetTimestampBasis.EXCHANGE_LOCAL
+                                else -> DatasetTimestampBasis.UNKNOWN
+                            },
+                            sourceLabel = csvSourceLabel.trim()
+                        )
+                    } else null
                     csvAnalysis = if (csvCandlesConfirmedClosed) withContext(Dispatchers.Default) {
                         HistoricalCsvAnalysisPipeline.analyze(
                             candles = parsed.candles,
                             instrument = selectedInstrument,
                             timeframe = selectedTimeframe,
                             generatedAtMillis = System.currentTimeMillis(),
-                            allCandlesConfirmedClosed = true
+                            allCandlesConfirmedClosed = true,
+                            metadata = declaredMetadata
                         )
                     } else null
                     csvStatus = if (csvCandlesConfirmedClosed) {
