@@ -208,3 +208,11 @@ The detailed product specification is in `PADRA_SOCIAL_VENTURES_AGENT_SEARCH.md`
 - The historical pipeline rejects supplied metadata that is invalid or conflicts with the pipeline's instrument/timeframe; accepted metadata is attached to the report result and its trust boundary is disclosed in notes.
 - Tests cover unit compatibility, blank source, provenance wording, propagation, and mismatch rejection.
 - Not yet complete: Android UI entry for these optional declarations, source-document attachment, raw CSV byte hash, provider verification, and timezone conversion/session validation.
+
+
+## 63. CSV workflow: rebuild reports from retained parsed data
+- [x] Retain validated parsed candles in screen state after CSV import.
+- [x] Rebuild the historical report when closed-candle confirmation, metadata declarations, selected instrument or timeframe changes; do not require re-importing the same file.
+- [x] Derive the declared price unit from the selected instrument to prevent incompatible unit selection in the UI.
+- [ ] Add lifecycle/state-transition tests and process-death behavior if parsed-dataset persistence is later introduced.
+- [ ] Implement timezone normalization and source-specific volume semantics only with explicit, documented source rules.
