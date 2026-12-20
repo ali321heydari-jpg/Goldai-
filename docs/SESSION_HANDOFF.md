@@ -1348,3 +1348,50 @@ Keep these as the long-term portfolio, not active parallel work:
 - Keep separate validation profiles or explicit modes: `HISTORICAL_IMPORT` validates OHLCV, ordering, duplicates, gaps, timestamp basis and dataset integrity without requiring the final candle to be recent; `LIVE_FEED` additionally checks feed freshness, future timestamps and live-candle state.
 - The Android screen currently computes and displays `CandleDatasetDiagnostics` for CSV imports; verify the historical pipeline's own blocking rules before wiring in any additional gate, to avoid duplicating checks or rejecting legitimate historical data.
 - Gap policy deserves an explicit product decision: a timestamp delta of exactly two timeframe intervals represents one missing interval for continuously traded data, but may be normal across market closures. Gap detection must therefore account for declared session/calendar context rather than a universal fixed threshold.
+
+
+## 2026-12-21 continuation — user-confirmed signal UX and complete idea register
+
+### User decisions recorded
+- The user explicitly requires every valid directional analysis to show **BUY or SELL**; the confidence/quality score must accompany the direction, never replace it.
+- Directional bias and setup readiness are separate. A weak BUY/SELL bias can coexist with `WAIT FOR TRIGGER`; the No-Trade gate must not erase the directional context.
+- Repeated screenshots are not an acceptable primary workflow. The core product must move toward validated data feeds, automatic refresh and event-driven recalculation. Media is supplementary.
+- Missing secondary inputs (news, profile, one timeframe or a secondary provider) should degrade confidence and disclose missing coverage, not automatically block the report.
+- Hard blocks remain appropriate for invalid core data, impossible timestamps, corrupted ordering, symbol/unit mismatch or absent usable price history.
+- Cached old data may show a **last-known** direction only with explicit stale status and as-of time; never present it as live/current.
+- No automatic order execution; no fabricated directional side when the core data itself is invalid. BUY/SELL is mandatory for valid directional analysis, not for unavailable input.
+
+### Files updated
+- Added `docs/IDEA_REGISTER.md` as the canonical complete register for user ideas, assistant-proposed ideas, and the long-term PADRA product portfolio. It includes 30 Gold AI Analyst intelligence/engineering ideas, all 17 PADRA ecosystem concepts, statuses, sequencing and a template for future ideas.
+- Updated `PRODUCT_SPEC.md` with the user's confirmed requirements for explicit BUY/SELL direction, confidence score, separate setup gate, automatic updates and no repeated screenshot dependency.
+- This handoff remains the session recovery checkpoint.
+
+### Current repository and CI re-check (before this documentation update)
+- Main HEAD: `3aa0fcdad48bf9fede0d474fe9acd242c8f03020` — `Document mode-aware historical and live data validation`.
+- Latest CI at that HEAD: run #278, ID `50676530501`, completed successfully.
+- Verified job steps: backend gateway/media tests, Android unit tests, debug APK assembly and artifact upload all succeeded.
+- Artifact: `Padra-Gold-AI-Analyst-debug`, ID `17385992901`, 16,062,570 bytes; expires 2027-03-20.
+- CI URL: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50676530501
+- Open PR #2 remains a separate documentation-only PADRA platform foundation proposal; do not let it delay the Gold AI Analyst release.
+
+### Findings from the full route review
+- `README.md` and `PRODUCT_SPEC.md` confirm the current app still contains demo dashboard/chart data; live price/history feeds and a real candlestick chart are not yet connected.
+- `MainActivity.kt` currently supports local CSV import/rebuild and media selection/preview. Media selection is not a working AI image-analysis service.
+- `HistoricalCsvAnalysisPipeline` correctly anchors the historical quality gate to the last historical observation, avoiding a live freshness rule on historical data.
+- `MarketDataQualityGate` still combines historical/live semantics in one API; the explicit mode/profile separation remains a future code task.
+- `TechnicalAnalysisEngine` is a deterministic report builder and deliberately emits WAIT-style scenarios; it is not currently wired as a live BUY/SELL signal engine.
+- `OfflineTechnicalAnalysisEngine` currently returns a neutral bias when its score is between -2 and +2 and blocks stale data. `EducationalScenarioEngine` also suppresses scenarios when rule strength is below 0.60 or direction is neutral. These behaviors must be refactored into separate direction-vs-readiness outputs and validated with replay tests; do not merely lower thresholds.
+- Existing CI success verifies unit tests and APK compilation only. It does not prove a live feed, screenshot AI, real chart, device behavior, signal accuracy or release readiness.
+
+### Next exact engineering sequence
+1. Inspect the complete UI flow and all engines against the current requirements; map which screens use demo values and which use imported historical data.
+2. Refactor the analysis contract to carry mandatory directional bias for valid core inputs separately from setup readiness and data status.
+3. Design a non-blocking evidence model: secondary missing inputs reduce score/coverage; only core integrity failures block.
+4. Add regression tests for weak-but-directional BUY/SELL, conflicting evidence, stale last-known state, invalid core data, and no repeated media upload dependency.
+5. Separate historical-import and live-feed quality profiles, including explicit session/timezone and candle-finality metadata.
+6. Only then integrate a validated, legally usable automatic feed and wire refresh/alerts. No paid provider or secret until approved.
+7. Add blind, chronological replay and holdout evaluation before making any claim about signal quality.
+8. Continue updating this file after each meaningful change; send the user this recovery URL.
+
+### Release gate
+Do not send a final installation link or call Phase 1 complete until the full release checklist passes: real data-source status is honest; all critical user flows work; core tests and CI pass; debug/release APK builds; device install/smoke tests are completed where required; no critical crash or data-integrity issue remains; permissions/privacy and branding are checked; and all advertised features match actual implementation. "Bug-free" cannot be guaranteed, but known blockers must be closed and limitations disclosed.
