@@ -346,3 +346,13 @@ Implemented a fail-closed guard between CSV import and historical analysis:
 - Unit tests cover the default refusal path and explicitly confirm closure in tests that expect an analysis result.
 
 This is a user attestation, not automatic verification. A future adapter may infer closure only when its source contract provides reliable interval-finalization metadata. Never silently treat the last row as closed.
+
+
+## 62. Reproducible parsed-dataset fingerprint and unit passport
+
+- Added `DatasetFingerprintEngine`, which computes SHA-256 over a versioned canonical representation of the validated parsed candle sequence. The canonical representation preserves row order, timestamps, exact IEEE-754 OHLC values, and the distinction between missing volume and numeric zero.
+- The historical analysis pipeline now carries this fingerprint into the dataset analysis result, and the Android report displays it for audit and comparison.
+- The UI explicitly labels price/currency and volume semantics as unverified. These cannot be safely inferred from generic OHLCV columns.
+- The fingerprint is intentionally **not** described as a hash of the original CSV bytes: whitespace, header spelling, delimiter, quoting and other source-file bytes are not retained by the parser. It identifies the normalized parsed candle sequence only.
+- Unit tests cover deterministic output, SHA-256 length, changed-value sensitivity, row-order sensitivity, missing-volume distinction, and invalid/unordered rejection.
+- This is a local/offline integrity feature; no cloud, API, or paid data dependency was added.
