@@ -334,3 +334,15 @@ A further integrity guard compares the observed median candle interval with the 
 The Android CSV import now invokes this pipeline and displays report status, declared instrument/timeframe, market-structure context, evidence count, notices and trace references. This is a local historical workflow; it does not connect imported candles to the synthetic demo chart or claim live-market freshness.
 
 Tests cover successful historical report creation, insufficient history abstention, exact gap trace references, invalid/future datasets and declared-timeframe mismatch.
+
+
+## 61. Explicit closed-candle confirmation for historical CSV
+
+Implemented a fail-closed guard between CSV import and historical analysis:
+- The analysis pipeline now defaults `allCandlesConfirmedClosed` to false and refuses to build an analysis report until the caller explicitly confirms that every imported candle is closed.
+- The Android CSV workflow exposes a visible confirmation control and requires the file to be selected again after confirmation, so the confirmation is applied to the exact imported dataset.
+- Changing the selected instrument or timeframe clears the displayed historical report and asks for a fresh import, preventing stale metadata from remaining attached to a report.
+- The pipeline records that candle closure was user-confirmed, while still disclosing that OHLCV itself cannot prove closure.
+- Unit tests cover the default refusal path and explicitly confirm closure in tests that expect an analysis result.
+
+This is a user attestation, not automatic verification. A future adapter may infer closure only when its source contract provides reliable interval-finalization metadata. Never silently treat the last row as closed.
