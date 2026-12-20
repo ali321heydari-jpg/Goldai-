@@ -145,3 +145,22 @@
 - The system should continuously seek improvement, but monotonic day-over-day improvement cannot be guaranteed. If a candidate does not demonstrate robust out-of-sample improvement, retain the previous production version or abstain; never promote a candidate solely because it performed well on recent in-sample data.
 - Any proposed change to prompts, features, thresholds, strategies, or models must be versioned, reproducible, independently tested, and pass leakage/overfitting checks. Production promotion requires explicit release approval, staged monitoring, and rollback capability.
 - Users should be able to inspect historical AI forecasts and their eventual outcomes, including failed calls and abstentions, in the AI Performance Centre. Do not delete losing predictions from performance statistics.
+
+
+## User-confirmed directional-output and low-friction analysis requirements (2026-12-21)
+
+### Direction and setup readiness are separate
+- Every valid analysis with usable core price data must show an explicit **BUY** or **SELL** directional bias alongside its quality/confidence score.
+- The score supplements the direction and never replaces it. Show factor contributions, contradictory evidence, missing evidence and the score's meaning.
+- The system must separate directional bias from setup readiness. A report may say BUY with weak evidence and "WAIT FOR TRIGGER"; a conservative entry gate must not erase the directional bias.
+- WAIT is a setup/alert state, not the main directional label. If core data is invalid or absent, do not fabricate a side; clearly state that a valid direction cannot be computed.
+- Do not call rule strength a win probability. Probability language requires calibration and independent out-of-sample validation.
+
+### No repeated screenshot requirement
+- Repeated screenshot capture/upload must not be the normal analysis workflow. A screenshot is optional supporting evidence only.
+- The intended primary workflow is a validated data feed, automatic refresh, local deterministic analysis, and event-driven report/alert updates.
+- The No-Trade / Setup Validity Gate evaluates trigger readiness and setup quality; it must not block a directional report solely because a trigger has not occurred or a secondary evidence source is missing.
+- Missing secondary inputs should lower evidence coverage/quality and add a visible warning. Hard blocks are reserved for compromised core data integrity, such as invalid OHLC, impossible/future timestamps, corrupted ordering, or symbol/unit mismatch.
+- Cached stale data may show a last-known direction with its timestamp, but must be visibly stale and must not be presented as current.
+- Automatic updates must not require reopening the media picker or re-uploading a chart.
+
