@@ -32,6 +32,23 @@ object HistoricalCsvAnalysisPipeline {
         val latest = diagnostics.lastTimestampMillis
         if (latest > generatedAtMillis) return null
 
+        val cadenceIssue = diagnostics.medianIntervalMillis?.let { observed ->
+            val expected = timeframe.durationMillis
+            val deviation = kotlin.math.abs(observed.toDouble() - expected.toDouble()) / expected.toDouble()
+            if (deviation > 0.20) CandleDatasetIssue(
+                DatasetIssueType.TIMEFRAME_MISMATCH,
+                diagnostics.firstTimestampMillis,
+                diagnostics.lastTimestampMillis,
+                observed,
+                expected,
+                "فاصله میانه کندل‌ها با تایم‌فریم انتخاب‌شده بیش از ۲۰٪ اختلاف دارد؛ انتخاب تایم‌فریم یا داده را بازبینی کن."
+            ) else null
+        }
+        val auditedDiagnostics = if (cadenceIssue == null) diagnostics else diagnostics.copy(
+            warnings = diagnostics.warnings + cadenceIssue.detail,
+            issues = diagnostics.issues + cadenceIssue
+        )
+
         val indicators = IndicatorEngine.analyze(candles)
         // Anchor the quality gate to the last historical observation. This intentionally
         // disables live-freshness semantics while preserving chronology and gap checks.
@@ -52,7 +69,7 @@ object HistoricalCsvAnalysisPipeline {
             quality = quality,
             closedCandles = candles
         )
-        val controlRoom = AnalysisControlRoomEngine.review(report, diagnostics)
+        val controlRoom = AnalysisControlRoomEngine.review(report, auditedDiagnostics)
         val notes = buildList {
             add("این گزارش فقط از تاریخچه CSV محلی ساخته شده و قیمت زنده نیست.")
             add("نماد و تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند؛ از خود فایل CSV قابل اثبات نیستند.")
@@ -62,7 +79,7 @@ object HistoricalCsvAnalysisPipeline {
             }
         }
         return HistoricalDatasetAnalysis(
-            instrument, timeframe, sourceLabel, diagnostics, indicators,
+            instrument, timeframe, sourceLabel, auditedDiagnostics, indicators,
             report, controlRoom, notes
         )
     }
