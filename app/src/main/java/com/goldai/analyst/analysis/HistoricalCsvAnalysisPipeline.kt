@@ -1,0 +1,69 @@
+package com.goldai.analyst.analysis
+
+import com.goldai.analyst.market.Instrument
+import com.goldai.analyst.market.MarketDataQualityGate
+import com.goldai.analyst.market.Timeframe
+
+/**
+ * End-to-end, offline pipeline for explicitly user-labelled historical CSV candles.
+ * Instrument/timeframe are user declarations, not facts verified by the CSV parser.
+ */
+data class HistoricalDatasetAnalysis(
+    val instrument: Instrument,
+    val timeframe: Timeframe,
+    val sourceLabel: String,
+    val diagnostics: CandleDatasetDiagnostics,
+    val indicators: IndicatorSnapshot,
+    val report: AnalysisReport,
+    val controlRoom: AnalysisControlRoomResult,
+    val notes: List<String>
+)
+
+object HistoricalCsvAnalysisPipeline {
+    fun analyze(
+        candles: List<Candle>,
+        instrument: Instrument,
+        timeframe: Timeframe,
+        generatedAtMillis: Long,
+        sourceLabel: String = "CSV محلی کاربر (تاریخی)"
+    ): HistoricalDatasetAnalysis? {
+        if (candles.isEmpty() || generatedAtMillis < 0L || sourceLabel.isBlank()) return null
+        val diagnostics = CandleDatasetDiagnosticsEngine.inspect(candles) ?: return null
+        val latest = diagnostics.lastTimestampMillis
+        if (latest > generatedAtMillis) return null
+
+        val indicators = IndicatorEngine.analyze(candles)
+        // Anchor the quality gate to the last historical observation. This intentionally
+        // disables live-freshness semantics while preserving chronology and gap checks.
+        val quality = MarketDataQualityGate.evaluate(
+            candles = candles,
+            timeframe = timeframe,
+            nowMillis = latest,
+            maxLatestCandleAgeMillis = 0L
+        )
+        val report = TechnicalAnalysisEngine.buildReport(
+            reportId = "historical-csv-$latest",
+            instrument = instrument.name,
+            timeframe = timeframe,
+            source = sourceLabel,
+            generatedAtMillis = generatedAtMillis,
+            latestClose = candles.last().close,
+            indicators = indicators,
+            quality = quality,
+            closedCandles = candles
+        )
+        val controlRoom = AnalysisControlRoomEngine.review(report, diagnostics)
+        val notes = buildList {
+            add("این گزارش فقط از تاریخچه CSV محلی ساخته شده و قیمت زنده نیست.")
+            add("نماد و تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند؛ از خود فایل CSV قابل اثبات نیستند.")
+            add("بسته بودن کندل‌ها از ساختار OHLCV قابل تشخیص قطعی نیست و باید از منبع فایل تأیید شود.")
+            if (indicators.candleCount < 50) {
+                add("برای تحلیل کامل حداقل ۵۰ کندل لازم است.")
+            }
+        }
+        return HistoricalDatasetAnalysis(
+            instrument, timeframe, sourceLabel, diagnostics, indicators,
+            report, controlRoom, notes
+        )
+    }
+}
