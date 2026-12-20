@@ -1026,3 +1026,9 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Previous traceability/control-room batch (#221–228) passed CI.
 - Historical pipeline, Android integration and cadence-guard CI runs (#229 onward) were still running at last poll; poll latest Actions before claiming success.
 - Important next steps: inspect CI results, fix any compile/test failures, then improve historical metadata capture and present a clear data-source passport. Do not claim CSV data is closed/live, and do not infer instrument identity from OHLCV alone.
+
+
+### Additional integrity clarification
+- Historical CSV reports now explicitly state that OHLC price unit/currency cannot be inferred reliably from generic OHLCV columns. The user must verify unit/currency against the originating export.
+- Initial pipeline CI exposed an overstrict test assumption: an otherwise structurally valid report can legitimately carry consistency trace entries (for example mixed/overheated evidence), so a clean dataset test must assert absence of dataset-integrity issues rather than absence of every report finding or force CLEAR. Test fixture was softened to avoid a mechanically overheated trend, and the assertion now checks non-blocking status plus no dataset issue traces.
+- The corrected test is in commit `31b0176`; the unit/currency disclosure is in `7b246a5`. CI for these latest changes still needs confirmation.
