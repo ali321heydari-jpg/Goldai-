@@ -1341,3 +1341,10 @@ Keep these as the long-term portfolio, not active parallel work:
 - Then: regime classifier and Signal Replay / Evaluation Lab.
 - Later: fair-value divergence, news context, quote reconciliation and smart alerts, subject to reliable data-source access and cost review.
 - All items remain assistant-proposed ideas until user approval; do not expand MVP scope or add paid services without explicit approval.
+
+
+### Architectural insight from current code review
+- `MarketDataQualityGate` applies a latest-candle freshness limit based on the selected timeframe (default: two intervals). This is appropriate for a live-feed freshness check, but must not be blindly applied to historical CSV imports: a valid historical dataset is expected to be old.
+- Keep separate validation profiles or explicit modes: `HISTORICAL_IMPORT` validates OHLCV, ordering, duplicates, gaps, timestamp basis and dataset integrity without requiring the final candle to be recent; `LIVE_FEED` additionally checks feed freshness, future timestamps and live-candle state.
+- The Android screen currently computes and displays `CandleDatasetDiagnostics` for CSV imports; verify the historical pipeline's own blocking rules before wiring in any additional gate, to avoid duplicating checks or rejecting legitimate historical data.
+- Gap policy deserves an explicit product decision: a timestamp delta of exactly two timeframe intervals represents one missing interval for continuously traded data, but may be normal across market closures. Gap detection must therefore account for declared session/calendar context rather than a universal fixed threshold.
