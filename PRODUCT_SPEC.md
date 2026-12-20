@@ -21,6 +21,8 @@
 ## Charting and analysis workspace
 - Timeframes: 1m, 5m, 15m, 30m, 1h, 2h, and daily where data supports them.
 - Candlesticks and volume, zoom/pan, crosshair, selected-range inspection, and clear session/timezone labels.
+- Keep independent historical datasets and chart panels for Iranian melted-gold mazaneh and international XAU/USD so users can inspect both markets side by side without overwriting one instrument's data with another's.
+- HivaX may be listed as a user-declared source only when provenance is supplied. Direct HivaX integration requires an official documented data API/feed and authorized access; do not scrape private endpoints or infer undocumented chart transport.
 - Indicators: EMA20/50, RSI14, ATR14, volume, VWAP where supported, and volume/range profile.
 - Market structure: swing highs/lows, trend, support/resistance, BOS, CHoCH, liquidity areas, supply/demand, order blocks, FVG/IFVG, breakouts, retests, and pullbacks.
 - Each detected feature must include its timeframe, evidence, confidence/quality, and invalidation conditions. Avoid claiming a pattern exists when data is insufficient.
@@ -62,9 +64,9 @@
 6. Demo journal, replay/backtesting, voice, and web client.
 
 ## Current implementation status (2026-12-21)
-- Implemented: Persian RTL Compose shell, demo dashboard, OHLC candlestick rendering for the bundled Demo fixture and user-imported historical CSV candles, indicator calculations over the currently displayed candle dataset, timeframe selection, mixed image-and-video gallery selection in one case, app display name Padra Gold AI Analyst.
+- Implemented: Persian RTL Compose shell, demo dashboard, OHLC candlestick rendering for the bundled Demo fixture and user-imported historical CSV candles, independent in-memory historical datasets per selected instrument, a side-by-side historical chart panel for mazaneh and XAU/USD, indicator calculations over the currently displayed candle dataset, timeframe selection, mixed image-and-video gallery selection in one case, app display name Padra Gold AI Analyst.
 - Implemented since initial shell: provider-independent media analysis request/result contracts, per-asset timeframe metadata, up to 12 assets per case, aggregate payload/frame limits, timestamped frame provenance, and unit tests. Android gallery UI now supports mixed multi-select for images and videos in one case and prepares previews/frames. The actual AI analysis service is not connected. The launcher icon resource is currently a temporary vector approximation, not the approved original crest artwork.
-- Not yet implemented: live market-data connection/refresh, Lightweight Charts integration (the current candlestick renderer is a native Compose Canvas POC), news ingestion, production fair-value pipeline, automated structure detection, end-to-end AI media interpretation/backend connection, voice assistant integration, and web client.
+- Not yet implemented: live market-data connection/refresh, verified direct HivaX feed/API integration (no official public feed documentation was verified), Lightweight Charts integration (the current candlestick renderer is a native Compose Canvas POC), news ingestion, production fair-value pipeline, automated structure detection, end-to-end AI media interpretation/backend connection, voice assistant integration, and web client.
 - Any screen still using demo data must remain explicitly labelled Demo.
 
 
