@@ -79,4 +79,62 @@ class MarketDataQualityGateTest {
         assertEquals(MarketDataQualityStatus.WARNING, result.status)
         assertTrue(result.reasons.any { it.contains("فاصله زمانی") })
     }
+
+    @Test fun duplicateTimestampIsBlocked() {
+        val input = candles().toMutableList()
+        input[20] = input[19].copy(close = input[19].close)
+        val result = MarketDataQualityGate.evaluate(
+            input, Timeframe.M5, input.last().timestampMillis + 10_000L
+        )
+        assertEquals(MarketDataQualityStatus.BLOCKED, result.status)
+        assertTrue(result.reasons.any { it.contains("ترتیب زمانی") })
+    }
+
+    @Test fun outOfOrderTimestampIsBlocked() {
+        val input = candles().toMutableList()
+        input[20] = input[20].copy(timestampMillis = input[19].timestampMillis - 1L)
+        val result = MarketDataQualityGate.evaluate(
+            input, Timeframe.M5, input.last().timestampMillis + 10_000L
+        )
+        assertEquals(MarketDataQualityStatus.BLOCKED, result.status)
+    }
+
+    @Test fun invalidOhlcRangeIsBlocked() {
+        val input = candles().toMutableList()
+        input[15] = input[15].copy(high = input[15].open - 0.5)
+        val result = MarketDataQualityGate.evaluate(
+            input, Timeframe.M5, input.last().timestampMillis + 10_000L
+        )
+        assertEquals(MarketDataQualityStatus.BLOCKED, result.status)
+        assertTrue(result.reasons.any { it.contains("نامعتبر") })
+    }
+
+    @Test fun nonFiniteVolumeIsBlocked() {
+        val input = candles().toMutableList()
+        input[15] = input[15].copy(volume = Double.NaN)
+        val result = MarketDataQualityGate.evaluate(
+            input, Timeframe.M5, input.last().timestampMillis + 10_000L
+        )
+        assertEquals(MarketDataQualityStatus.BLOCKED, result.status)
+    }
+
+    @Test fun gapOfExactlyTwoIntervalsIsNotFlaggedByCurrentPolicy() {
+        val input = candles().toMutableList()
+        val previous = input[20]
+        input[21] = input[21].copy(timestampMillis = previous.timestampMillis + 2 * Timeframe.M5.durationMillis)
+        val result = MarketDataQualityGate.evaluate(
+            input, Timeframe.M5, input.last().timestampMillis + 10_000L
+        )
+        assertFalse(result.reasons.any { it.contains("فاصله زمانی") })
+    }
+
+    @Test fun latestCandleAgeAtConfiguredLimitIsAccepted() {
+        val input = candles()
+        val limit = 2 * Timeframe.M5.durationMillis
+        val result = MarketDataQualityGate.evaluate(
+            input, Timeframe.M5, input.last().timestampMillis + limit
+        )
+        assertNotEquals(MarketDataQualityStatus.BLOCKED, result.status)
+    }
+
 }
