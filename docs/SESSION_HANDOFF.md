@@ -1436,3 +1436,39 @@ Do not send a final installation link or call Phase 1 complete until the full re
 ### Follow-up idea register additions
 - Added item 31: TradingView-compatible chart renderer, with Lightweight Charts as a candidate and strict separation between chart display and canonical market data.
 - Added item 32: end-to-end AI vision integration and reconciliation of the Android mixed-media contract with the backend's single-image 2 MiB route.
+
+
+## 2026-12-21 — PADRA-owned AI engine architecture
+
+### Verified current AI foundation
+- Android AiProviderContracts.kt defines provider-neutral request/response and adapter/router contracts.
+- Android AiConsensusEngine.kt validates provider assessments, timestamps, evidence references and consensus. Its PADRA_LOCAL enum is a contract placeholder, not a local model implementation.
+- backend/worker.ts contains OpenAI/Gemini provider routes and validation.
+- backend/README.md explicitly says the gateway is a deployment template, not deployed. The tests mock provider calls.
+- No authenticated Android-to-gateway transport, production gateway, verified real provider end-to-end call, PADRA-trained weights or PADRA local inference were found.
+- Therefore, the current app does not yet have a connected PADRA AI model. The first-party deterministic analysis engines are valuable domain intelligence foundations, but they are not trained ML weights.
+
+### New architecture document and tracking
+- Added docs/PADRA_OWNED_AI_ENGINE.md defining the PADRA Domain Engine, PADRA Intelligence Orchestrator and staged PADRA-owned model.
+- Created Issue #5: https://github.com/ali321heydari-jpg/Goldai-/issues/5
+- The document defines exact acceptance criteria and separates external provider adapters from an actual PADRA-trained model.
+
+### Latest verified commits and CI
+- TradingView integration document commit: 4d8f5602467c97945c310e1e0c33122165dc6366.
+- CI run #287, ID 50678634174: completed successfully. Backend gateway/media validation tests, Android unit tests, debug APK assembly and artifact upload all passed. This validates the current code build; it does not mean TradingView or AI is connected.
+- PADRA AI architecture document commit: 5b09d0cce985bdeffd126f78eb3d4f4218dfa0c8.
+- CI run #288, ID 50679102629: queued at last check; result not yet known.
+
+### Next exact implementation sequence
+1. Add the normalized PADRA domain-evidence/result contract and tests.
+2. Strengthen AI consensus tests for provider absence, duplicate/conflicting opinions, stale data, invalid evidence, timeout and partial failure.
+3. Build the secure authenticated client-to-gateway transport without shipping a shared token in the APK.
+4. Implement staging deployment with secret management, user/session auth, rate limits, privacy/retention, monitoring and cost controls.
+5. Verify real provider calls end-to-end in staging before labelling AI connected.
+6. Establish a licensed historical dataset and leakage-safe evaluation protocol for a narrow PADRA-owned model; implement local inference only when a real trained artifact exists.
+7. In parallel, continue the read-only Lightweight Charts POC and official Widgets compatibility path using the same canonical fixture snapshot. Advanced Charts remains dependent on formal access/licensing.
+
+### Truth-in-status rule
+- Do not call provider abstractions a connected AI.
+- Do not call external OpenAI/Gemini calls a PADRA-trained model.
+- Do not claim a chart path is connected until its Android implementation, data contract, tests and runtime behavior are verified.
