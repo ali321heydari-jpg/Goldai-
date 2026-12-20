@@ -1100,3 +1100,39 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 2. Add source metadata declarations (provider/export name, timezone basis, price unit, volume meaning) without treating user-entered labels as independently verified facts.
 3. Keep the original file-byte hash separate from normalized dataset fingerprint if the import flow is extended to retain raw bytes.
 4. Extend parser and pipeline tests for malformed and ambiguous metadata; no automatic inference of instrument or currency.
+
+
+## 2026-12-20 continuation — semantic metadata and provenance
+
+### CI verification
+- CI runs #251–256, covering the parsed-dataset fingerprint engine, tests, pipeline integration, Android display, roadmap and previous handoff updates, have now completed successfully.
+- Earlier #248 remains a failed intermediate run from the concurrent parser integration sequence; the corrected parser integration and subsequent fingerprint batch are green.
+- New metadata commits below have triggered CI runs #257–260. At the time of this handoff refresh, #257–259 were in progress and #260 was queued. Poll latest runs; do not claim the metadata batch is green until the latest SHA succeeds.
+
+### New implementation
+- Added `HistoricalDatasetMetadata.kt`: optional semantic metadata contract for instrument, timeframe, price unit, volume meaning, timestamp basis, source label, and assertion source.
+- Added deterministic price-unit compatibility checks against canonical instrument families.
+- Added trust labels that explicitly state both user declarations and provider-documentation declarations are not independently verified.
+- Integrated optional metadata into `HistoricalCsvAnalysisPipeline`. Missing metadata remains allowed and is disclosed as unknown; supplied metadata is rejected if invalid or inconsistent with the pipeline instrument/timeframe.
+- Accepted metadata is attached to `HistoricalDatasetAnalysis` and disclosed in report notes.
+- Added tests for valid unit mapping, mismatched units across all instrument families, blank source, provenance wording, metadata propagation and pipeline mismatch rejection.
+
+### Commits
+- `0fde974` metadata contract.
+- `0bc73eb` metadata contract tests.
+- `1695b67` pipeline integration.
+- `550d3ec` pipeline integration tests.
+- `de98c26` roadmap update.
+
+### Explicit remaining limitations
+- The Android UI does not yet expose optional metadata entry; current pipeline callers can supply it programmatically.
+- No provider-documentation attachment or independent verification is implemented.
+- No original CSV byte-level hash is stored; the existing SHA-256 remains a fingerprint of parsed candle values.
+- Timestamp basis is recorded as a declaration only; timezone conversion and exchange-session validation are not implemented.
+- Volume meaning is recorded as a declaration only; no source-specific volume normalization is implemented.
+
+### Next exact actions
+1. Poll CI #257–260 and inspect failing job logs if any.
+2. Add optional metadata inputs to the CSV import UI without making them mandatory; preserve clear "unverified declaration" labels.
+3. Add tests for UI-to-pipeline metadata propagation and ensure changing metadata invalidates stale reports.
+4. Keep local/offline/no-cost and do not enable paid/live providers without explicit permission.
