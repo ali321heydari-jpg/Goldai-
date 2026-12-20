@@ -474,6 +474,55 @@ class MainActivity : ComponentActivity() {
                     Text("ورود تاریخچهٔ کندل از CSV",fontWeight=FontWeight.Bold)
                     Text("فایل محلی با ستون‌های timestamp, open, high, low, close و volume اختیاری. زمان باید میلی‌ثانیهٔ Unix یا ISO-8601 دارای منطقهٔ زمانی باشد؛ جداکننده کاما یا سمی‌کالن.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     Row(verticalAlignment=Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = csvMetadataEnabled,
+                            onCheckedChange = { enabled ->
+                                csvMetadataEnabled = enabled
+                                csvAnalysis = null
+                                csvStatus = "فراداده تغییر کرد؛ برای تولید گزارش تازه فایل را دوباره انتخاب کن."
+                            }
+                        )
+                        Text("ثبت اختیاری فرادادهٔ منبع (اعلام کاربر، تأییدنشده)",fontSize=11.sp)
+                    }
+                    if (csvMetadataEnabled) {
+                        OutlinedTextField(
+                            value = csvSourceLabel,
+                            onValueChange = { csvSourceLabel = it; csvAnalysis = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("نام منبع / پلتفرم / فایل خروجی") },
+                            placeholder = { Text("مثلاً خروجی CSV پلتفرم…") },
+                            singleLine = true
+                        )
+                        Text("واحد قیمت را انتخاب کن؛ گزینهٔ پیش‌فرض فقط با نماد انتخاب‌شده هم‌خوان است و صحت منبع را تأیید نمی‌کند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                        var priceUnitExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick={priceUnitExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("واحد قیمت: " + csvPriceUnit) }
+                            DropdownMenu(expanded=priceUnitExpanded,onDismissRequest={priceUnitExpanded=false}) {
+                                listOf("هم‌خوان با نماد انتخاب‌شده","ریال به‌ازای گرم","ریال به‌ازای مثقال","دلار به‌ازای اونس تروا","ریال به‌ازای دلار").forEach { option ->
+                                    DropdownMenuItem(text={Text(option)},onClick={csvPriceUnit=option;priceUnitExpanded=false;csvAnalysis=null})
+                                }
+                            }
+                        }
+                        var volumeMeaningExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick={volumeMeaningExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("معنای حجم: " + csvVolumeMeaning) }
+                            DropdownMenu(expanded=volumeMeaningExpanded,onDismissRequest={volumeMeaningExpanded=false}) {
+                                listOf("نامشخص","واحد معامله‌شده","قرارداد","تعداد تیک").forEach { option ->
+                                    DropdownMenuItem(text={Text(option)},onClick={csvVolumeMeaning=option;volumeMeaningExpanded=false;csvAnalysis=null})
+                                }
+                            }
+                        }
+                        var timestampBasisExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick={timestampBasisExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("مبنای زمان: " + csvTimestampBasis) }
+                            DropdownMenu(expanded=timestampBasisExpanded,onDismissRequest={timestampBasisExpanded=false}) {
+                                listOf("نامشخص","UTC","دارای آفست صریح","زمان محلی بازار").forEach { option ->
+                                    DropdownMenuItem(text={Text(option)},onClick={csvTimestampBasis=option;timestampBasisExpanded=false;csvAnalysis=null})
+                                }
+                            }
+                        }
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
                         Checkbox(checked=csvCandlesConfirmedClosed,onCheckedChange={ checked -> csvCandlesConfirmedClosed=checked; csvAnalysis=null; csvStatus=if(checked) "تأیید ثبت شد؛ برای اعمال آن فایل را دوباره انتخاب کن." else "تأیید بسته بودن کندل‌ها لغو شد؛ گزارش قبلی پاک شد." })
                         Text("تأیید می‌کنم تمام کندل‌های فایل بسته شده‌اند؛ این موضوع از OHLCV قابل تشخیص خودکار نیست.",fontSize=11.sp)
                     }
