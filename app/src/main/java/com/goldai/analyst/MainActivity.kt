@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
     var importedLatestAt by remember { mutableStateOf<Long?>(null) }
     var csvDiagnostics by remember { mutableStateOf<CandleDatasetDiagnostics?>(null) }
     var csvAnalysis by remember { mutableStateOf<HistoricalDatasetAnalysis?>(null) }
+    var csvCandlesConfirmedClosed by remember { mutableStateOf(false) }
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             csvStatus = "در حال خواندن و اعتبارسنجی CSV…"
@@ -183,15 +184,20 @@ class MainActivity : ComponentActivity() {
                         "۲ ساعت" -> MarketTimeframe.H2
                         else -> MarketTimeframe.M5
                     }
-                    csvAnalysis = withContext(Dispatchers.Default) {
+                    csvAnalysis = if (csvCandlesConfirmedClosed) withContext(Dispatchers.Default) {
                         HistoricalCsvAnalysisPipeline.analyze(
                             candles = parsed.candles,
                             instrument = selectedInstrument,
                             timeframe = selectedTimeframe,
-                            generatedAtMillis = System.currentTimeMillis()
+                            generatedAtMillis = System.currentTimeMillis(),
+                            allCandlesConfirmedClosed = true
                         )
+                    } else null
+                    csvStatus = if (csvCandlesConfirmedClosed) {
+                        "اعتبارسنجی و تحلیل تاریخی محلی انجام شد؛ داده زنده نیست و نماد/تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند."
+                    } else {
+                        "فایل بررسی شد؛ برای تحلیل، ابتدا تأیید کن که تمام کندل‌های CSV بسته‌شده‌اند و سپس فایل را دوباره انتخاب کن."
                     }
-                    csvStatus = "اعتبارسنجی و تحلیل تاریخی محلی انجام شد؛ داده زنده نیست و نماد/تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند."
                 } else {
                     importedCandleCount = 0
                     importedLatestAt = null
@@ -425,6 +431,10 @@ class MainActivity : ComponentActivity() {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("ورود تاریخچهٔ کندل از CSV",fontWeight=FontWeight.Bold)
                     Text("فایل محلی با ستون‌های timestamp, open, high, low, close و volume اختیاری. زمان باید میلی‌ثانیهٔ Unix یا ISO-8601 دارای منطقهٔ زمانی باشد؛ جداکننده کاما یا سمی‌کالن.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Checkbox(checked=csvCandlesConfirmedClosed,onCheckedChange={csvCandlesConfirmedClosed=it})
+                        Text("تأیید می‌کنم تمام کندل‌های فایل بسته شده‌اند؛ این موضوع از OHLCV قابل تشخیص خودکار نیست.",fontSize=11.sp)
+                    }
                     OutlinedButton(onClick={csvPicker.launch(arrayOf("text/*","application/*"))},modifier=Modifier.fillMaxWidth()) { Text("انتخاب فایل CSV") }
                     Text(csvStatus,fontSize=12.sp,color=MaterialTheme.colorScheme.primary)
                     if(importedCandleCount>0) {
