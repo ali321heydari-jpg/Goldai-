@@ -82,6 +82,35 @@ class HistoricalCsvAnalysisPipelineTest {
         assertNull(HistoricalCsvAnalysisPipeline.analyze(candles(), Instrument.XAU_USD, Timeframe.M1, 10_000_000L))
     }
 
+
+    @Test fun carriesDeclaredMetadataWithExplicitUnverifiedTrustLabel() {
+        val metadata = HistoricalDatasetMetadata(
+            Instrument.XAU_USD, Timeframe.M1, com.goldai.analyst.market.PriceUnit.USD_PER_TROY_OUNCE,
+            DatasetVolumeMeaning.TICK_COUNT, DatasetTimestampBasis.UTC,
+            "Test provider export"
+        )
+        val result = HistoricalCsvAnalysisPipeline.analyze(
+            candles(), Instrument.XAU_USD, Timeframe.M1, 10_000_000L,
+            allCandlesConfirmedClosed = true, metadata = metadata
+        )!!
+        assertEquals(metadata, result.metadata)
+        assertTrue(result.notes.any { it.contains("اعلام‌شده توسط کاربر؛ مستقلاً تأیید نشده") })
+    }
+
+    @Test fun rejectsMetadataThatConflictsWithPipelineInstrumentOrTimeframe() {
+        val metadata = HistoricalDatasetMetadata(
+            Instrument.GOLD_18K_IRAN, Timeframe.M5,
+            com.goldai.analyst.market.PriceUnit.IRR_PER_GRAM,
+            sourceLabel = "User declaration"
+        )
+        assertNull(
+            HistoricalCsvAnalysisPipeline.analyze(
+                candles(), Instrument.XAU_USD, Timeframe.M1, 10_000_000L,
+                allCandlesConfirmedClosed = true, metadata = metadata
+            )
+        )
+    }
+
     @Test fun rejectsFutureTimestampAndInvalidDataset() {
         assertNull(HistoricalCsvAnalysisPipeline.analyze(candles(), Instrument.XAU_USD, Timeframe.M1, 1L, allCandlesConfirmedClosed = true))
         assertNull(HistoricalCsvAnalysisPipeline.analyze(emptyList(), Instrument.XAU_USD, Timeframe.M1, 1L, allCandlesConfirmedClosed = true))
