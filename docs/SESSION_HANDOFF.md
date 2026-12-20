@@ -1072,3 +1072,31 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - The missed fixture was corrected in `86d0c22`. The parser-to-pipeline integration test was added and its newline literal was checked in the fetched source.
 - Latest observed CI runs #245–249 were still in progress at the last poll. Poll the newest run after the latest code commit and inspect full job logs if it fails. Do not mark the batch verified until the latest source SHA has a successful CI result.
 - UI compilation in #242 and #243 succeeded; those runs reached unit tests. Earlier #241 compilation error was due to the concurrent commit ordering described above.
+
+
+## 2026-12-20 continuation — parsed dataset fingerprint
+
+### Verified prior batch
+- CI #249 (parser-to-report integration test) and #250 (handoff update) completed successfully. CI #245–247 also completed successfully; #248 failed on an earlier out-of-order concurrent commit. The final integration-test commit #249 is green.
+
+### New implementation
+- Added `DatasetFingerprintEngine.kt`: versioned SHA-256 over validated, ordered parsed candle data using exact IEEE-754 bit patterns for OHLC and explicit NULL marker for absent volume.
+- Added `DatasetFingerprintEngineTest.kt`: deterministic hash, 64-character output, changed-value sensitivity, row-order sensitivity, missing-volume distinction, and invalid/unordered rejection.
+- `HistoricalDatasetAnalysis` now carries `datasetFingerprintSha256`; the Android CSV report displays it.
+- The UI now explicitly shows price/currency and volume units as unverified. Generic OHLCV CSV does not provide sufficient semantic metadata to infer these safely.
+- Explicit limitation: this is a fingerprint of the parsed candle sequence, not original file bytes. CSV whitespace, quoting, delimiter and header representation are not included.
+
+### Commits
+- `d0f39e1` fingerprint engine.
+- `b0a6635` fingerprint tests.
+- `7a644f7` pipeline fingerprint integration.
+- `1af54ee` UI fingerprint and unit disclosure.
+
+### Verification
+- CI runs #251–254 were queued at the last poll. Check newest run and logs before claiming the fingerprint batch passes.
+
+### Next work
+1. Verify all fingerprint batch CI runs; fix any compile/test defects.
+2. Add source metadata declarations (provider/export name, timezone basis, price unit, volume meaning) without treating user-entered labels as independently verified facts.
+3. Keep the original file-byte hash separate from normalized dataset fingerprint if the import flow is extended to retain raw bytes.
+4. Extend parser and pipeline tests for malformed and ambiguous metadata; no automatic inference of instrument or currency.
