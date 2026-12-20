@@ -1267,3 +1267,9 @@ Keep these as the long-term portfolio, not active parallel work:
 - Follow-up commit `6e35d7d335437bac4865deb78b00147ab2acb622` adjusts the exact-two-interval gap test fixture so all subsequent timestamps remain strictly increasing. This ensures the test isolates the gap threshold rather than accidentally creating a duplicate timestamp.
 - CI #274, run ID `50675938498`, was queued for the corrected commit.
 - CI #272, run ID `50675879589`, was still running when this note was written; it targets the earlier test fixture. Treat #274 as the authoritative verification run for the corrected final test code.
+
+
+### CI status refresh (2026-12-20)
+- CI #272 (`50675879589`) has completed setup and is still running Android unit tests for the first test-fixture commit.
+- CI #274 (`50675938498`) has completed checkout, backend/media tests, Java setup and Gradle setup; Android unit tests are currently running for the corrected final test commit.
+- No final conclusion or APK artifact is available yet for #274. Recheck before treating the test batch as green.
