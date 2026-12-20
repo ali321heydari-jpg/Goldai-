@@ -15,7 +15,7 @@ class HistoricalCsvAnalysisPipelineTest {
 
     @Test fun buildsHistoricalReportAndTraceableControlRoom() {
         val result = HistoricalCsvAnalysisPipeline.analyze(
-            candles(), Instrument.XAU_USD, Timeframe.M1, generatedAtMillis = 10_000_000L
+            candles(), Instrument.XAU_USD, Timeframe.M1, generatedAtMillis = 10_000_000L, allCandlesConfirmedClosed = true
         )!!
         assertEquals("XAU_USD", result.report.instrument)
         assertEquals(Timeframe.M1.displayName, result.report.supportingEvidence.first().timeframe)
@@ -38,7 +38,7 @@ class HistoricalCsvAnalysisPipelineTest {
 
     @Test fun gapsRequireReviewAndAreLinkedToExactInterval() {
         val result = HistoricalCsvAnalysisPipeline.analyze(
-            candles(80, gapAt = 40), Instrument.MELTED_GOLD_IRAN, Timeframe.M1, 10_000_000L
+            candles(80, gapAt = 40), Instrument.MELTED_GOLD_IRAN, Timeframe.M1, 10_000_000L, allCandlesConfirmedClosed = true
         )!!
         assertEquals(ControlRoomStatus.REVIEW_REQUIRED, result.controlRoom.status)
         val trace = result.controlRoom.traceability.single { it.findingCode.startsWith("dataset-time_gap") }
@@ -49,7 +49,7 @@ class HistoricalCsvAnalysisPipelineTest {
 
     @Test fun declaredTimeframeMismatchIsVisibleAndTraceable() {
         val result = HistoricalCsvAnalysisPipeline.analyze(
-            candles(), Instrument.XAU_USD, Timeframe.M5, 10_000_000L
+            candles(), Instrument.XAU_USD, Timeframe.M5, 10_000_000L, allCandlesConfirmedClosed = true
         )!!
         val issue = result.diagnostics.issues.single { it.type == DatasetIssueType.TIMEFRAME_MISMATCH }
         assertEquals(60_000L, issue.observedIntervalMillis)
@@ -58,8 +58,12 @@ class HistoricalCsvAnalysisPipelineTest {
         assertEquals(ControlRoomStatus.REVIEW_REQUIRED, result.controlRoom.status)
     }
 
+    @Test fun refusesToAnalyzeUntilClosedCandleStatusIsExplicitlyConfirmed() {
+        assertNull(HistoricalCsvAnalysisPipeline.analyze(candles(), Instrument.XAU_USD, Timeframe.M1, 10_000_000L))
+    }
+
     @Test fun rejectsFutureTimestampAndInvalidDataset() {
-        assertNull(HistoricalCsvAnalysisPipeline.analyze(candles(), Instrument.XAU_USD, Timeframe.M1, 1L))
-        assertNull(HistoricalCsvAnalysisPipeline.analyze(emptyList(), Instrument.XAU_USD, Timeframe.M1, 1L))
+        assertNull(HistoricalCsvAnalysisPipeline.analyze(candles(), Instrument.XAU_USD, Timeframe.M1, 1L, allCandlesConfirmedClosed = true))
+        assertNull(HistoricalCsvAnalysisPipeline.analyze(emptyList(), Instrument.XAU_USD, Timeframe.M1, 1L, allCandlesConfirmedClosed = true))
     }
 }
