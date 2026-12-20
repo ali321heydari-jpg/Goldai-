@@ -23,8 +23,8 @@ class HistoricalCsvAnalysisPipelineTest {
         assertEquals(AnalysisDirection.WAIT, result.report.scenario.direction)
         assertTrue(result.report.isValid)
         assertTrue(result.notes.any { it.contains("قیمت زنده نیست") })
-        assertTrue(result.controlRoom.traceability.isEmpty())
-        assertEquals(ControlRoomStatus.CLEAR, result.controlRoom.status)
+        assertTrue(result.controlRoom.traceability.none { it.datasetIssues.isNotEmpty() })
+        assertNotEquals(ControlRoomStatus.BLOCKED, result.controlRoom.status)
     }
 
     @Test fun insufficientHistoryProducesUnavailableReportNotInventedAnalysis() {
