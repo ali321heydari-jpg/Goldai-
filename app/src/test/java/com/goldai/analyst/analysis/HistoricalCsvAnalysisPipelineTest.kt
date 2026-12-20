@@ -29,7 +29,7 @@ class HistoricalCsvAnalysisPipelineTest {
 
     @Test fun insufficientHistoryProducesUnavailableReportNotInventedAnalysis() {
         val result = HistoricalCsvAnalysisPipeline.analyze(
-            candles(20), Instrument.GOLD_18K_IRAN, Timeframe.M5, 5_000_000L
+            candles(20), Instrument.GOLD_18K_IRAN, Timeframe.M5, 5_000_000L, allCandlesConfirmedClosed = true
         )!!
         assertEquals(AnalysisDirection.UNAVAILABLE, result.report.scenario.direction)
         assertTrue(result.report.abstentionReasons.isNotEmpty())
