@@ -318,3 +318,19 @@ Implemented in `analysis/EvidenceTraceabilityEngine.kt` and connected to `Analys
 - Dataset diagnostics now retain exact timestamp boundaries for detected time gaps and exact candle timestamps for missing-volume rows. The trace layer exposes the interval, expected median interval and issue detail.
 - Traceability is navigational and explanatory only; it does not repair input, infer missing data, change the analysis, or create a market direction.
 - The current CSV UI still imports and diagnoses a file without silently attaching it to a live chart or report. A later UI task must present trace entries in a dedicated detail view once a real historical-analysis workflow is wired end-to-end.
+
+
+## 60. Historical CSV analysis pipeline and cadence verification
+
+Implemented `HistoricalCsvAnalysisPipeline` as an offline end-to-end path:
+- Validated CSV candles are passed to the existing indicator engine and report contract.
+- The selected instrument and timeframe are stored as explicit user declarations. CSV parsing does not prove that the file belongs to that instrument or timeframe.
+- The quality gate is anchored to the last historical observation, not the current wall-clock time. This avoids treating old historical files as live quotes while preserving order, OHLCV validation and gap checks.
+- The report remains educational and WAIT-only; insufficient indicator history yields UNAVAILABLE rather than fabricated values.
+- The resulting report and dataset passport are reviewed by the PADRA Control Room and exposed through evidence traceability.
+
+A further integrity guard compares the observed median candle interval with the user-declared timeframe. Deviations greater than 20% create a traceable warning, not an automatic correction or silent timeframe rewrite. Session gaps and irregular samples still require human review.
+
+The Android CSV import now invokes this pipeline and displays report status, declared instrument/timeframe, market-structure context, evidence count, notices and trace references. This is a local historical workflow; it does not connect imported candles to the synthetic demo chart or claim live-market freshness.
+
+Tests cover successful historical report creation, insufficient history abstention, exact gap trace references, invalid/future datasets and declared-timeframe mismatch.
