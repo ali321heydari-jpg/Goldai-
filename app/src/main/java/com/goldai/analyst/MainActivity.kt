@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
     var csvDiagnostics by remember { mutableStateOf<CandleDatasetDiagnostics?>(null) }
     var csvAnalysis by remember { mutableStateOf<HistoricalDatasetAnalysis?>(null) }
     var csvImportedCandles by remember { mutableStateOf<List<Candle>?>(null) }
+    var csvDatasetsByMarket by remember { mutableStateOf<Map<String, List<Candle>>>(emptyMap()) }
     var csvCandlesConfirmedClosed by remember { mutableStateOf(false) }
     var csvMetadataEnabled by remember { mutableStateOf(false) }
     var csvSourceLabel by remember { mutableStateOf("") }
@@ -176,12 +177,14 @@ class MainActivity : ComponentActivity() {
                     csvDiagnostics = null
                     csvAnalysis = null
                     csvImportedCandles = null
+                    csvDatasetsByMarket = csvDatasetsByMarket - market
                     csvStatus = "خواندن فایل ناموفق بود یا حجم آن بیش از حد مجاز است."
                 } else if (parsed.isSuccess) {
                     importedCandleCount = parsed.candles.size
                     importedLatestAt = parsed.candles.last().timestampMillis
                     csvDiagnostics = CandleDatasetDiagnosticsEngine.inspect(parsed.candles)
                     csvImportedCandles = parsed.candles
+                    csvDatasetsByMarket = csvDatasetsByMarket + (market to parsed.candles)
                     csvStatus = if (csvCandlesConfirmedClosed) "فایل بارگذاری شد؛ گزارش با تنظیمات فعلی بازسازی می‌شود…" else "فایل بررسی شد؛ برای تحلیل، تأیید کن که تمام کندل‌های CSV بسته‌شده‌اند."
 
                 } else {
@@ -190,6 +193,7 @@ class MainActivity : ComponentActivity() {
                     csvDiagnostics = null
                     csvAnalysis = null
                     csvImportedCandles = null
+                    csvDatasetsByMarket = csvDatasetsByMarket - market
                     csvStatus = "فایل رد شد: " + parsed.errors.take(3).joinToString(" ")
                 }
             }
@@ -478,7 +482,7 @@ class MainActivity : ComponentActivity() {
             } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
-                listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it; csvAnalysis=null; csvStatus="بازار تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it)}) }
+                listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { selectedMarket -> FilterChip(selected=market==selectedMarket,onClick={market=selectedMarket; csvImportedCandles=csvDatasetsByMarket[selectedMarket]; importedCandleCount=csvDatasetsByMarket[selectedMarket]?.size ?: 0; importedLatestAt=csvDatasetsByMarket[selectedMarket]?.lastOrNull()?.timestampMillis; csvDiagnostics=csvDatasetsByMarket[selectedMarket]?.let { CandleDatasetDiagnosticsEngine.inspect(it) }; csvAnalysis=null; csvStatus=if(csvDatasetsByMarket[selectedMarket]==null) "برای این نماد هنوز فایل تاریخی جداگانه وارد نشده است." else "دادهٔ تاریخی ذخیره‌شدهٔ همین نماد بارگذاری شد."},label={Text(selectedMarket)}) }
                 Text((if (csvImportedCandles == null) "قیمت نمونهٔ Demo: " else "آخرین قیمت فایل: ") + "%.2f".format(last),fontSize=25.sp,fontWeight=FontWeight.Bold)
                 Text("وضعیت منبع: Demo • بدون اتصال زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
             } } }
@@ -596,6 +600,17 @@ class MainActivity : ComponentActivity() {
                         }
                         Text("فایل تاریخی به‌صورت مستقل تحلیل می‌شود؛ هیچ داده‌ای به‌عنوان قیمت زنده یا کندل بسته‌شدهٔ قطعی فرض نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     }
+                } } }
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text("نمای هم‌زمان مظنه و اونس",fontWeight=FontWeight.Bold)
+                    Text("برای هر نماد فایل تاریخی مستقل وارد کن؛ دادهٔ یک نماد با نماد دیگر جایگزین نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("مظنه آب‌شده",fontWeight=FontWeight.SemiBold)
+                    val mazanehCandles = csvDatasetsByMarket["مظنه آب‌شده"]
+                    if (mazanehCandles.isNullOrEmpty()) Text("دادهٔ تاریخی مظنه هنوز وارد نشده است.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(mazanehCandles)
+                    Text("اونس جهانی XAU/USD",fontWeight=FontWeight.SemiBold)
+                    val ounceCandles = csvDatasetsByMarket["اونس جهانی XAU/USD"]
+                    if (ounceCandles.isNullOrEmpty()) Text("دادهٔ تاریخی اونس هنوز وارد نشده است.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(ounceCandles)
+                    Text("این پنل از داده‌های تاریخی واردشده استفاده می‌کند. اتصال مستقیم و تأییدشدهٔ HivaX هنوز در دسترس نیست.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
