@@ -197,3 +197,14 @@ The detailed product specification is in `PADRA_SOCIAL_VENTURES_AGENT_SEARCH.md`
 - **Further concepts:** Workflow Studio, Business OS for small businesses, private Knowledge Vault, Decision Lab, vetted API/agent marketplace, and a public Trust Centre.
 - **Platform architecture:** unified account with separate service permissions and data boundaries; tenant isolation, consent, audit, retention/export/deletion, and explicit controls for external AI processing of private data.
 - **Sequencing:** core market/data/account foundations → low-risk personal agent → cited Search → security-awareness centre → moderated Social pilot → non-transactional Ventures introductions → broader workflow/business tools. Each stage requires measurable user validation, reliability, privacy/security, accessibility, and legal gates.
+
+
+## 63. Historical dataset semantic metadata and provenance (2026-12-20)
+
+- Added an optional, explicit metadata contract for historical CSV datasets: instrument, timeframe, price unit, volume meaning, timestamp basis, source label, and assertion provenance.
+- Price-unit compatibility is validated against the canonical instrument (18k gold / IRR per gram, melted gold / IRR per mithqal, XAU/USD / USD per troy ounce, USD/IRR / IRR per USD).
+- Metadata remains optional. Missing semantic metadata is not inferred from generic OHLCV columns.
+- User declarations and provider-documentation declarations are both explicitly labelled as not independently verified. Provider documentation is not presented as live verification.
+- The historical pipeline rejects supplied metadata that is invalid or conflicts with the pipeline's instrument/timeframe; accepted metadata is attached to the report result and its trust boundary is disclosed in notes.
+- Tests cover unit compatibility, blank source, provenance wording, propagation, and mismatch rejection.
+- Not yet complete: Android UI entry for these optional declarations, source-document attachment, raw CSV byte hash, provider verification, and timezone conversion/session validation.
