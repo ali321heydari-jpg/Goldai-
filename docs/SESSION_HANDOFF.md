@@ -1136,3 +1136,34 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 2. Add optional metadata inputs to the CSV import UI without making them mandatory; preserve clear "unverified declaration" labels.
 3. Add tests for UI-to-pipeline metadata propagation and ensure changing metadata invalidates stale reports.
 4. Keep local/offline/no-cost and do not enable paid/live providers without explicit permission.
+
+
+## 2026-12-20 continuation — Android CSV metadata UI
+
+### Implemented
+- Added optional metadata controls to the historical CSV import card:
+  - user-entered source/platform/export label;
+  - price unit declaration, including an instrument-compatible default and explicit alternatives;
+  - volume meaning: unknown, traded units, contracts, or tick count;
+  - timestamp basis: unknown, UTC, explicit offset, or exchange-local.
+- Metadata remains optional. It is only attached when the user enables the section and enters a nonblank source label.
+- Metadata is passed into `HistoricalCsvAnalysisPipeline`, where incompatible instrument/unit or instrument/timeframe combinations are rejected.
+- Report display now shows the actual declared unit, source label, volume meaning, timestamp basis and explicit trust label. Missing metadata stays visibly unknown.
+- Editing metadata clears the prior report so the UI does not display a report based on stale declarations. User must reselect the CSV to regenerate it.
+- Added a warning that user/provider declarations are not independent verification.
+
+### Commits
+- `148c9fa` UI state and pipeline metadata propagation.
+- `4259b5d` optional metadata controls.
+- `faaf878` report display and stale-report invalidation.
+
+### Verification
+- CI #257–262 (metadata model, tests, pipeline integration, roadmap and handoff) completed successfully.
+- CI #263–265 cover the Android metadata UI changes; #263 and #264 were in progress and #265 queued at last poll. Do not mark the UI batch verified until the latest source SHA passes.
+- Manual Android device verification has not yet been performed.
+
+### Known limitations / follow-up
+- The price-unit selector intentionally allows a user to declare a conflicting unit; the pipeline then refuses to produce a report. A future UI improvement can filter choices to the selected instrument and explain the mismatch inline.
+- Volume meaning and timestamp basis are declarations only. No conversion, timezone normalization or exchange-session verification is performed.
+- Metadata edits invalidate the report, and the CSV must be selected again. This is safe but not yet an ideal interaction; a future in-memory parsed-dataset state can rebuild without rereading the file.
+- No raw file-byte hash or source-document attachment yet.
