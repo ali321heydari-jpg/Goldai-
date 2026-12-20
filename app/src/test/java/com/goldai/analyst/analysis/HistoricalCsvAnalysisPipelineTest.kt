@@ -8,7 +8,7 @@ import org.junit.Test
 class HistoricalCsvAnalysisPipelineTest {
     private fun candles(count: Int = 80, gapAt: Int? = null): List<Candle> =
         (0 until count).map { index ->
-            val close = 2_300.0 + index * 0.7
+            val close = 2_300.0 + index * 0.2 + if (index % 2 == 0) 0.4 else -0.4
             val timestamp = index * 60_000L + if (gapAt != null && index >= gapAt) 600_000L else 0L
             Candle(timestamp, close - 0.2, close + 0.8, close - 0.8, close, 12.0)
         }
