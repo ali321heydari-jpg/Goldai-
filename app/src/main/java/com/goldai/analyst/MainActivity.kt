@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
     var importedLatestAt by remember { mutableStateOf<Long?>(null) }
     var csvDiagnostics by remember { mutableStateOf<CandleDatasetDiagnostics?>(null) }
     var csvAnalysis by remember { mutableStateOf<HistoricalDatasetAnalysis?>(null) }
+    var csvImportedCandles by remember { mutableStateOf<List<Candle>?>(null) }
     var csvCandlesConfirmedClosed by remember { mutableStateOf(false) }
     var csvMetadataEnabled by remember { mutableStateOf(false) }
     var csvSourceLabel by remember { mutableStateOf("") }
@@ -173,83 +174,92 @@ class MainActivity : ComponentActivity() {
                     importedLatestAt = null
                     csvDiagnostics = null
                     csvAnalysis = null
+                    csvImportedCandles = null
                     csvStatus = "خواندن فایل ناموفق بود یا حجم آن بیش از حد مجاز است."
                 } else if (parsed.isSuccess) {
                     importedCandleCount = parsed.candles.size
                     importedLatestAt = parsed.candles.last().timestampMillis
                     csvDiagnostics = CandleDatasetDiagnosticsEngine.inspect(parsed.candles)
-                    val selectedInstrument = when (market) {
-                        "طلای ۱۸ عیار" -> Instrument.GOLD_18K_IRAN
-                        "مظنه آب‌شده" -> Instrument.MELTED_GOLD_IRAN
-                        else -> Instrument.XAU_USD
-                    }
-                    val selectedTimeframe = when (timeframe) {
-                        "۱ دقیقه" -> MarketTimeframe.M1
-                        "۵ دقیقه" -> MarketTimeframe.M5
-                        "۱۰ دقیقه" -> MarketTimeframe.M10
-                        "۱۵ دقیقه" -> MarketTimeframe.M15
-                        "۳۰ دقیقه" -> MarketTimeframe.M30
-                        "۱ ساعت" -> MarketTimeframe.H1
-                        "۲ ساعت" -> MarketTimeframe.H2
-                        else -> MarketTimeframe.M5
-                    }
-                    val declaredMetadata = if (csvMetadataEnabled && csvSourceLabel.isNotBlank()) {
-                        val unit = when (csvPriceUnit) {
-                            "ریال به‌ازای گرم" -> PriceUnit.IRR_PER_GRAM
-                            "ریال به‌ازای مثقال" -> PriceUnit.IRR_PER_MITHQAL
-                            "دلار به‌ازای اونس تروا" -> PriceUnit.USD_PER_TROY_OUNCE
-                            "ریال به‌ازای دلار" -> PriceUnit.IRR_PER_USD
-                            else -> when (selectedInstrument) {
-                                Instrument.GOLD_18K_IRAN -> PriceUnit.IRR_PER_GRAM
-                                Instrument.MELTED_GOLD_IRAN -> PriceUnit.IRR_PER_MITHQAL
-                                Instrument.XAU_USD -> PriceUnit.USD_PER_TROY_OUNCE
-                                Instrument.USD_IRR -> PriceUnit.IRR_PER_USD
-                            }
-                        }
-                        HistoricalDatasetMetadata(
-                            instrument = selectedInstrument,
-                            timeframe = selectedTimeframe,
-                            priceUnit = unit,
-                            volumeMeaning = when (csvVolumeMeaning) {
-                                "واحد معامله‌شده" -> DatasetVolumeMeaning.TRADED_UNITS
-                                "قرارداد" -> DatasetVolumeMeaning.CONTRACTS
-                                "تعداد تیک" -> DatasetVolumeMeaning.TICK_COUNT
-                                else -> DatasetVolumeMeaning.UNKNOWN
-                            },
-                            timestampBasis = when (csvTimestampBasis) {
-                                "UTC" -> DatasetTimestampBasis.UTC
-                                "دارای آفست صریح" -> DatasetTimestampBasis.EXPLICIT_OFFSET
-                                "زمان محلی بازار" -> DatasetTimestampBasis.EXCHANGE_LOCAL
-                                else -> DatasetTimestampBasis.UNKNOWN
-                            },
-                            sourceLabel = csvSourceLabel.trim()
-                        )
-                    } else null
-                    csvAnalysis = if (csvCandlesConfirmedClosed) withContext(Dispatchers.Default) {
-                        HistoricalCsvAnalysisPipeline.analyze(
-                            candles = parsed.candles,
-                            instrument = selectedInstrument,
-                            timeframe = selectedTimeframe,
-                            generatedAtMillis = System.currentTimeMillis(),
-                            allCandlesConfirmedClosed = true,
-                            metadata = declaredMetadata
-                        )
-                    } else null
-                    csvStatus = if (csvCandlesConfirmedClosed) {
-                        "اعتبارسنجی و تحلیل تاریخی محلی انجام شد؛ داده زنده نیست و نماد/تایم‌فریم بر اساس انتخاب کاربر ثبت شده‌اند."
-                    } else {
-                        "فایل بررسی شد؛ برای تحلیل، ابتدا تأیید کن که تمام کندل‌های CSV بسته‌شده‌اند و سپس فایل را دوباره انتخاب کن."
-                    }
+                    csvImportedCandles = parsed.candles
+                    csvStatus = if (csvCandlesConfirmedClosed) "فایل بارگذاری شد؛ گزارش با تنظیمات فعلی بازسازی می‌شود…" else "فایل بررسی شد؛ برای تحلیل، تأیید کن که تمام کندل‌های CSV بسته‌شده‌اند."
+
                 } else {
                     importedCandleCount = 0
                     importedLatestAt = null
                     csvDiagnostics = null
                     csvAnalysis = null
+                    csvImportedCandles = null
                     csvStatus = "فایل رد شد: " + parsed.errors.take(3).joinToString(" ")
                 }
             }
         }
     }
+    LaunchedEffect(csvImportedCandles, market, timeframe, csvCandlesConfirmedClosed, csvMetadataEnabled, csvSourceLabel, csvPriceUnit, csvVolumeMeaning, csvTimestampBasis) {
+        val candles = csvImportedCandles ?: return@LaunchedEffect
+        if (!csvCandlesConfirmedClosed) {
+            csvAnalysis = null
+            csvStatus = "فایل آماده است؛ برای ساخت گزارش، بسته بودن تمام کندل‌ها را تأیید کن."
+            return@LaunchedEffect
+        }
+        val selectedInstrument = when (market) {
+            "طلای ۱۸ عیار" -> Instrument.GOLD_18K_IRAN
+            "مظنه آب‌شده" -> Instrument.MELTED_GOLD_IRAN
+            else -> Instrument.XAU_USD
+        }
+        val selectedTimeframe = when (timeframe) {
+            "۱ دقیقه" -> MarketTimeframe.M1
+            "۵ دقیقه" -> MarketTimeframe.M5
+            "۱۰ دقیقه" -> MarketTimeframe.M10
+            "۱۵ دقیقه" -> MarketTimeframe.M15
+            "۳۰ دقیقه" -> MarketTimeframe.M30
+            "۱ ساعت" -> MarketTimeframe.H1
+            "۲ ساعت" -> MarketTimeframe.H2
+            else -> MarketTimeframe.M5
+        }
+        val declaredUnit = when (selectedInstrument) {
+            Instrument.GOLD_18K_IRAN -> PriceUnit.IRR_PER_GRAM
+            Instrument.MELTED_GOLD_IRAN -> PriceUnit.IRR_PER_MITHQAL
+            Instrument.XAU_USD -> PriceUnit.USD_PER_TROY_OUNCE
+            Instrument.USD_IRR -> PriceUnit.IRR_PER_USD
+        }
+        val declaredMetadata = if (csvMetadataEnabled && csvSourceLabel.isNotBlank()) {
+            HistoricalDatasetMetadata(
+                instrument = selectedInstrument,
+                timeframe = selectedTimeframe,
+                priceUnit = declaredUnit,
+                volumeMeaning = when (csvVolumeMeaning) {
+                    "واحد معامله‌شده" -> DatasetVolumeMeaning.TRADED_UNITS
+                    "قرارداد" -> DatasetVolumeMeaning.CONTRACTS
+                    "تعداد تیک" -> DatasetVolumeMeaning.TICK_COUNT
+                    else -> DatasetVolumeMeaning.UNKNOWN
+                },
+                timestampBasis = when (csvTimestampBasis) {
+                    "UTC" -> DatasetTimestampBasis.UTC
+                    "دارای آفست صریح" -> DatasetTimestampBasis.EXPLICIT_OFFSET
+                    "زمان محلی بازار" -> DatasetTimestampBasis.EXCHANGE_LOCAL
+                    else -> DatasetTimestampBasis.UNKNOWN
+                },
+                sourceLabel = csvSourceLabel.trim()
+            )
+        } else null
+        csvStatus = "در حال بازسازی گزارش با نماد، تایم‌فریم و فرادادهٔ فعلی…"
+        csvAnalysis = withContext(Dispatchers.Default) {
+            HistoricalCsvAnalysisPipeline.analyze(
+                candles = candles,
+                instrument = selectedInstrument,
+                timeframe = selectedTimeframe,
+                generatedAtMillis = System.currentTimeMillis(),
+                allCandlesConfirmedClosed = true,
+                metadata = declaredMetadata
+            )
+        }
+        csvStatus = if (csvAnalysis != null) {
+            "گزارش تاریخی محلی با تنظیمات فعلی بازسازی شد؛ داده زنده نیست و فراداده فقط اعلام کاربر است."
+        } else {
+            "گزارش ساخته نشد؛ سازگاری نماد، تایم‌فریم، واحد قیمت و کیفیت داده را بررسی کن."
+        }
+    }
+
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             val chosen = uris.take(12)
@@ -488,7 +498,7 @@ class MainActivity : ComponentActivity() {
                         if (csvSourceLabel.isBlank()) Text("برای ثبت فراداده، نام منبع را وارد کن؛ تا آن زمان این بخش به گزارش متصل نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
                         OutlinedTextField(
                             value = csvSourceLabel,
-                            onValueChange = { csvSourceLabel = it; csvAnalysis = null; csvStatus = "فراداده تغییر کرد؛ برای تولید گزارش تازه فایل را دوباره انتخاب کن." },
+                            onValueChange = { csvSourceLabel = it; csvStatus = "فراداده تغییر کرد؛ گزارش با همان فایل بازسازی می‌شود." },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("نام منبع / پلتفرم / فایل خروجی") },
                             placeholder = { Text("مثلاً خروجی CSV پلتفرم…") },
@@ -499,8 +509,8 @@ class MainActivity : ComponentActivity() {
                         Box {
                             OutlinedButton(onClick={priceUnitExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("واحد قیمت: " + csvPriceUnit) }
                             DropdownMenu(expanded=priceUnitExpanded,onDismissRequest={priceUnitExpanded=false}) {
-                                listOf("هم‌خوان با نماد انتخاب‌شده","ریال به‌ازای گرم","ریال به‌ازای مثقال","دلار به‌ازای اونس تروا","ریال به‌ازای دلار").forEach { option ->
-                                    DropdownMenuItem(text={Text(option)},onClick={csvPriceUnit=option;priceUnitExpanded=false;csvAnalysis=null})
+                                listOf("هم‌خوان با نماد انتخاب‌شده").forEach { option ->
+                                    DropdownMenuItem(text={Text(option)},onClick={csvPriceUnit=option;priceUnitExpanded=false})
                                 }
                             }
                         }
@@ -509,7 +519,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedButton(onClick={volumeMeaningExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("معنای حجم: " + csvVolumeMeaning) }
                             DropdownMenu(expanded=volumeMeaningExpanded,onDismissRequest={volumeMeaningExpanded=false}) {
                                 listOf("نامشخص","واحد معامله‌شده","قرارداد","تعداد تیک").forEach { option ->
-                                    DropdownMenuItem(text={Text(option)},onClick={csvVolumeMeaning=option;volumeMeaningExpanded=false;csvAnalysis=null})
+                                    DropdownMenuItem(text={Text(option)},onClick={csvVolumeMeaning=option;volumeMeaningExpanded=false})
                                 }
                             }
                         }
@@ -518,13 +528,13 @@ class MainActivity : ComponentActivity() {
                             OutlinedButton(onClick={timestampBasisExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("مبنای زمان: " + csvTimestampBasis) }
                             DropdownMenu(expanded=timestampBasisExpanded,onDismissRequest={timestampBasisExpanded=false}) {
                                 listOf("نامشخص","UTC","دارای آفست صریح","زمان محلی بازار").forEach { option ->
-                                    DropdownMenuItem(text={Text(option)},onClick={csvTimestampBasis=option;timestampBasisExpanded=false;csvAnalysis=null})
+                                    DropdownMenuItem(text={Text(option)},onClick={csvTimestampBasis=option;timestampBasisExpanded=false})
                                 }
                             }
                         }
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Checkbox(checked=csvCandlesConfirmedClosed,onCheckedChange={ checked -> csvCandlesConfirmedClosed=checked; csvAnalysis=null; csvStatus=if(checked) "تأیید ثبت شد؛ برای اعمال آن فایل را دوباره انتخاب کن." else "تأیید بسته بودن کندل‌ها لغو شد؛ گزارش قبلی پاک شد." })
+                        Checkbox(checked=csvCandlesConfirmedClosed,onCheckedChange={ checked -> csvCandlesConfirmedClosed=checked; csvStatus=if(checked) "تأیید ثبت شد؛ گزارش با فایل بارگذاری‌شده ساخته می‌شود." else "تأیید بسته بودن کندل‌ها لغو شد؛ گزارش قبلی پاک شد." })
                         Text("تأیید می‌کنم تمام کندل‌های فایل بسته شده‌اند؛ این موضوع از OHLCV قابل تشخیص خودکار نیست.",fontSize=11.sp)
                     }
                     OutlinedButton(onClick={csvPicker.launch(arrayOf("text/*","application/*"))},modifier=Modifier.fillMaxWidth()) { Text("انتخاب فایل CSV") }
