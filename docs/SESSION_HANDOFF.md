@@ -1167,3 +1167,27 @@ F. Validate with chronological walk-forward/out-of-sample datasets before making
 - Volume meaning and timestamp basis are declarations only. No conversion, timezone normalization or exchange-session verification is performed.
 - Metadata edits invalidate the report, and the CSV must be selected again. This is safe but not yet an ideal interaction; a future in-memory parsed-dataset state can rebuild without rereading the file.
 - No raw file-byte hash or source-document attachment yet.
+
+
+## 2026-12-20 continuation — CSV report rebuild without re-import
+
+### Implemented
+- The Android CSV flow now retains the successfully parsed candle list in Compose state after import.
+- Toggling the closed-candle confirmation or editing source/volume/timestamp metadata rebuilds the historical report from the retained parsed candles; the user no longer needs to select the same CSV again.
+- Changing selected market or timeframe also triggers a rebuild against the new declaration, rather than leaving a report calculated under the previous selection.
+- The price-unit metadata is now derived from the selected instrument's canonical unit in the UI. This removes the prior path where a mismatched unit could be selected and only rejected later by the pipeline.
+- The UI still labels all metadata as user declarations, not independently verified source facts.
+
+### Commit
+- `264b3af` retain parsed CSV candles and rebuild report when inputs change.
+
+### Verification
+- Previous Android metadata UI CI runs #263–266 all completed successfully.
+- CI #267 was queued at the last poll for commit `264b3af`; poll and inspect the run before claiming this change is green.
+- No manual Android device verification has been performed.
+
+### Limitations / next steps
+- The in-memory parsed candles are retained only for the current screen/process lifetime; process-death persistence is not implemented.
+- The CSV timestamp basis is still declarative only; timezone normalization and market-session checks are not implemented.
+- Volume meaning is still declarative only; no provider-specific volume normalization is implemented.
+- Add a dedicated state-transition test or extract the rebuild decision into a testable coordinator if the UI flow grows further.
