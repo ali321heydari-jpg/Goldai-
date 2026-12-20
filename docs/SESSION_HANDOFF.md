@@ -1431,3 +1431,8 @@ Do not send a final installation link or call Phase 1 complete until the full re
 6. Build AI result UI and authorized end-to-end tests.
 7. Continue core app integration and release checklist; no final APK until all advertised Phase 1 functions work and are tested.
 
+
+
+### Follow-up idea register additions
+- Added item 31: TradingView-compatible chart renderer, with Lightweight Charts as a candidate and strict separation between chart display and canonical market data.
+- Added item 32: end-to-end AI vision integration and reconciliation of the Android mixed-media contract with the backend's single-image 2 MiB route.
