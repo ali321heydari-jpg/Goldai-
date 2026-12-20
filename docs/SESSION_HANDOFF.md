@@ -1273,3 +1273,71 @@ Keep these as the long-term portfolio, not active parallel work:
 - CI #272 (`50675879589`) has completed setup and is still running Android unit tests for the first test-fixture commit.
 - CI #274 (`50675938498`) has completed checkout, backend/media tests, Java setup and Gradle setup; Android unit tests are currently running for the corrected final test commit.
 - No final conclusion or APK artifact is available yet for #274. Recheck before treating the test batch as green.
+
+
+## 2026-12-20 idea log — analysis intelligence and signal reliability
+
+### CI verification update
+- CI #272 (`50675879589`) completed successfully: backend/media validation, Android unit tests, debug APK assembly and artifact upload all passed.
+- CI #274 (`50675938498`) completed successfully for the corrected final test fixture: backend/media validation, Android unit tests, debug APK assembly and artifact upload all passed.
+- Treat #274 as the authoritative green run for commit `6e35d7d335437bac4865deb78b00147ab2acb622`.
+
+### Assistant-proposed product ideas (brainstorm; not yet approved requirements)
+
+1. **No-Trade / Setup Validity Gate**
+   - Problem: many signal tools force a direction even when evidence is weak.
+   - Behavior: explicitly return WAIT / NO TRADE when data quality, candle-close confirmation, market structure or risk/reward constraints are insufficient.
+   - Value: fewer low-quality alerts and transparent reasons for withholding a setup.
+   - Dependencies: market-data quality gate, candle lifecycle state, scenario engine and risk model.
+   - Validation: replay historical periods and measure avoided low-quality setups as well as missed valid opportunities.
+   - Risk: thresholds can be overfit; report false positives and false negatives separately.
+
+2. **Explainable Signal Quality Score**
+   - Score independent evidence groups: multi-timeframe alignment, EMA/RSI/ATR, structure, volume/profile, fair-value context and data integrity.
+   - Show factor contributions, conflicts and missing evidence; do not label an uncalibrated score as a win probability.
+   - Validate calibration out-of-sample and by market regime before presenting any probability-like interpretation.
+
+3. **Market Regime Classifier**
+   - Classify trending, ranging, high-volatility and transition/uncertain regimes.
+   - Adapt which analysis rules are relevant without silently changing thresholds; show the detected regime and evidence.
+   - Validate across multiple historical periods and instruments; guard against regime-label hindsight leakage.
+
+4. **Signal Replay and Evaluation Lab**
+   - Persist timestamped analysis snapshots, assumptions, candle-close state, proposed invalidation and hypothetical outcome.
+   - Replay later candles to evaluate whether a setup triggered, invalidated, reached hypothetical levels or remained unresolved.
+   - Track expectancy, drawdown, false-alert rate, missed setups and performance by regime; separate development data from holdout data.
+   - Educational/simulation only in the first release; no automatic order execution.
+
+5. **Iran Gold Fair-Value and Divergence Monitor**
+   - Compare domestic gold quotes with a transparent implied-value calculation from global ounce and FX inputs.
+   - Display premium/discount, input timestamps, source provenance, formula version and uncertainty range.
+   - Never treat stale, mismatched-unit or unverified inputs as a reliable valuation.
+
+6. **News and Event Context Filter**
+   - Attach relevant macro/news context to an analysis and distinguish confirmed facts, scheduled events and unverified headlines.
+   - Track publication time versus event time and source quality; avoid claiming causality from simple price/news coincidence.
+   - Start as context and risk-warning, not as an autonomous news-based signal generator.
+
+7. **Candle Integrity and Session Awareness**
+   - Explicitly label open versus closed candles, stale feeds, missing intervals, timezone basis, session boundaries and provider outages.
+   - Block or downgrade analysis when timestamp/session assumptions are unknown or contradictory.
+
+8. **Signal Audit Card and Analyst Memory**
+   - For each analysis save: input snapshot, selected market/timeframe, assumptions, evidence for/against, invalidation conditions, data quality and engine version.
+   - Compare the new analysis with prior analyses of the same instrument without allowing past conclusions to override current data.
+
+9. **Smart Alert Scheduler**
+   - Notify only when a pre-defined condition becomes true after candle close; deduplicate alerts and apply cooldowns.
+   - Include why the alert fired, what would invalidate it and whether the data feed is fresh.
+   - User-configurable notifications; no trade placement.
+
+10. **Multi-Source Quote Reconciliation**
+    - Compare quote timestamps and values from multiple permitted sources; surface spread, delay and disagreement.
+    - If source disagreement exceeds a tested threshold, mark the analysis degraded or unavailable rather than averaging blindly.
+
+### Proposed execution order
+- Near-term: candle integrity/session awareness, No-Trade gate, and explicit data-quality reasons in the report.
+- Next: Signal Audit Card and reproducible analysis snapshots.
+- Then: regime classifier and Signal Replay / Evaluation Lab.
+- Later: fair-value divergence, news context, quote reconciliation and smart alerts, subject to reliable data-source access and cost review.
+- All items remain assistant-proposed ideas until user approval; do not expand MVP scope or add paid services without explicit approval.
