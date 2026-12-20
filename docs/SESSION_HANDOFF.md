@@ -1261,3 +1261,9 @@ Keep these as the long-term portfolio, not active parallel work:
 2. If green, extend CSV import quality checks with explicit timezone/session and incomplete-candle declarations; never infer these facts from OHLCV alone.
 3. Review the parser/pipeline to determine whether quality diagnostics are consistently surfaced in the UI and whether any blocking condition can still produce a report.
 4. Update this file after the next meaningful code/test change.
+
+
+### Test-fixture correction
+- Follow-up commit `6e35d7d335437bac4865deb78b00147ab2acb622` adjusts the exact-two-interval gap test fixture so all subsequent timestamps remain strictly increasing. This ensures the test isolates the gap threshold rather than accidentally creating a duplicate timestamp.
+- CI #274, run ID `50675938498`, was queued for the corrected commit.
+- CI #272, run ID `50675879589`, was still running when this note was written; it targets the earlier test fixture. Treat #274 as the authoritative verification run for the corrected final test code.
