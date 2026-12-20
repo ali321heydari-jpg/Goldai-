@@ -423,7 +423,7 @@ class MainActivity : ComponentActivity() {
             } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
-                listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it},label={Text(it)}) }
+                listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it; csvAnalysis=null; csvStatus="بازار تغییر کرد؛ برای جلوگیری از برچسب‌گذاری اشتباه، CSV را دوباره وارد کن."},label={Text(it)}) }
                 Text("قیمت نمونه: ${"%.2f".format(last)}",fontSize=25.sp,fontWeight=FontWeight.Bold)
                 Text("وضعیت منبع: Demo • بدون اتصال زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
             } } }
@@ -432,7 +432,7 @@ class MainActivity : ComponentActivity() {
                     Text("ورود تاریخچهٔ کندل از CSV",fontWeight=FontWeight.Bold)
                     Text("فایل محلی با ستون‌های timestamp, open, high, low, close و volume اختیاری. زمان باید میلی‌ثانیهٔ Unix یا ISO-8601 دارای منطقهٔ زمانی باشد؛ جداکننده کاما یا سمی‌کالن.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Checkbox(checked=csvCandlesConfirmedClosed,onCheckedChange={csvCandlesConfirmedClosed=it})
+                        Checkbox(checked=csvCandlesConfirmedClosed,onCheckedChange={ checked -> csvCandlesConfirmedClosed=checked; csvAnalysis=null; csvStatus=if(checked) "تأیید ثبت شد؛ برای اعمال آن فایل را دوباره انتخاب کن." else "تأیید بسته بودن کندل‌ها لغو شد؛ گزارش قبلی پاک شد." })
                         Text("تأیید می‌کنم تمام کندل‌های فایل بسته شده‌اند؛ این موضوع از OHLCV قابل تشخیص خودکار نیست.",fontSize=11.sp)
                     }
                     OutlinedButton(onClick={csvPicker.launch(arrayOf("text/*","application/*"))},modifier=Modifier.fillMaxWidth()) { Text("انتخاب فایل CSV") }
@@ -492,7 +492,7 @@ class MainActivity : ComponentActivity() {
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it},label={Text(it,fontSize=10.sp)}) } }
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ برای اجرای دوباره کنترل تناوب، CSV را دوباره وارد کن."},label={Text(it,fontSize=10.sp)}) } }
                     PriceChart(demoCloses)
                     Text("تایم‌فریم انتخابی برای درخواست: $timeframe • نمودار فعلی دادهٔ ساختگی با فاصلهٔ ثابت ۱ دقیقه است و با تغییر انتخاب، بازنمونه‌گیری نمی‌شود",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
