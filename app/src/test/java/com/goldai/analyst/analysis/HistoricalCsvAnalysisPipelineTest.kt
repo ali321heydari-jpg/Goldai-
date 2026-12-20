@@ -47,6 +47,17 @@ class HistoricalCsvAnalysisPipelineTest {
         assertEquals(40 * 60_000L + 600_000L, issue.toTimestampMillis)
     }
 
+    @Test fun declaredTimeframeMismatchIsVisibleAndTraceable() {
+        val result = HistoricalCsvAnalysisPipeline.analyze(
+            candles(), Instrument.XAU_USD, Timeframe.M5, 10_000_000L
+        )!!
+        val issue = result.diagnostics.issues.single { it.type == DatasetIssueType.TIMEFRAME_MISMATCH }
+        assertEquals(60_000L, issue.observedIntervalMillis)
+        assertEquals(Timeframe.M5.durationMillis, issue.expectedIntervalMillis)
+        assertTrue(result.controlRoom.traceability.any { it.datasetIssues.contains(issue) })
+        assertEquals(ControlRoomStatus.REVIEW_REQUIRED, result.controlRoom.status)
+    }
+
     @Test fun rejectsFutureTimestampAndInvalidDataset() {
         assertNull(HistoricalCsvAnalysisPipeline.analyze(candles(), Instrument.XAU_USD, Timeframe.M1, 1L))
         assertNull(HistoricalCsvAnalysisPipeline.analyze(emptyList(), Instrument.XAU_USD, Timeframe.M1, 1L))
