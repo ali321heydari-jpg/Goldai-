@@ -133,7 +133,6 @@ class MainActivity : ComponentActivity() {
     var csvCandlesConfirmedClosed by remember { mutableStateOf(false) }
     var csvMetadataEnabled by remember { mutableStateOf(false) }
     var csvSourceLabel by remember { mutableStateOf("") }
-    var csvPriceUnit by remember { mutableStateOf("هم‌خوان با نماد انتخاب‌شده") }
     var csvVolumeMeaning by remember { mutableStateOf("نامشخص") }
     var csvTimestampBasis by remember { mutableStateOf("نامشخص") }
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -194,7 +193,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    LaunchedEffect(csvImportedCandles, market, timeframe, csvCandlesConfirmedClosed, csvMetadataEnabled, csvSourceLabel, csvPriceUnit, csvVolumeMeaning, csvTimestampBasis) {
+    LaunchedEffect(csvImportedCandles, market, timeframe, csvCandlesConfirmedClosed, csvMetadataEnabled, csvSourceLabel, csvVolumeMeaning, csvTimestampBasis) {
         val candles = csvImportedCandles ?: return@LaunchedEffect
         if (!csvCandlesConfirmedClosed) {
             csvAnalysis = null
@@ -475,7 +474,7 @@ class MainActivity : ComponentActivity() {
             } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
-                listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it; csvAnalysis=null; csvStatus="بازار تغییر کرد؛ برای جلوگیری از برچسب‌گذاری اشتباه، CSV را دوباره وارد کن."},label={Text(it)}) }
+                listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { FilterChip(selected=market==it,onClick={market=it; csvAnalysis=null; csvStatus="بازار تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it)}) }
                 Text("قیمت نمونه: ${"%.2f".format(last)}",fontSize=25.sp,fontWeight=FontWeight.Bold)
                 Text("وضعیت منبع: Demo • بدون اتصال زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
             } } }
@@ -489,7 +488,7 @@ class MainActivity : ComponentActivity() {
                             onCheckedChange = { enabled ->
                                 csvMetadataEnabled = enabled
                                 csvAnalysis = null
-                                csvStatus = "فراداده تغییر کرد؛ برای تولید گزارش تازه فایل را دوباره انتخاب کن."
+                                csvStatus = "تنظیمات فراداده تغییر کرد؛ گزارش از دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."
                             }
                         )
                         Text("ثبت اختیاری فرادادهٔ منبع (اعلام کاربر، تأییدنشده)",fontSize=11.sp)
@@ -504,16 +503,13 @@ class MainActivity : ComponentActivity() {
                             placeholder = { Text("مثلاً خروجی CSV پلتفرم…") },
                             singleLine = true
                         )
-                        Text("واحد قیمت را انتخاب کن؛ گزینهٔ پیش‌فرض فقط با نماد انتخاب‌شده هم‌خوان است و صحت منبع را تأیید نمی‌کند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
-                        var priceUnitExpanded by remember { mutableStateOf(false) }
-                        Box {
-                            OutlinedButton(onClick={priceUnitExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("واحد قیمت: " + csvPriceUnit) }
-                            DropdownMenu(expanded=priceUnitExpanded,onDismissRequest={priceUnitExpanded=false}) {
-                                listOf("هم‌خوان با نماد انتخاب‌شده").forEach { option ->
-                                    DropdownMenuItem(text={Text(option)},onClick={csvPriceUnit=option;priceUnitExpanded=false})
-                                }
-                            }
+                        val selectedPriceUnitLabel = when (market) {
+                            "طلای ۱۸ عیار" -> "ریال به‌ازای گرم"
+                            "مظنه آب‌شده" -> "ریال به‌ازای مثقال"
+                            else -> "دلار به‌ازای اونس تروا"
                         }
+                        Text("واحد قیمت متناسب با نماد انتخاب‌شده: $selectedPriceUnitLabel",fontSize=12.sp,fontWeight=FontWeight.Medium)
+                        Text("واحد به‌صورت خودکار از نماد تعیین می‌شود؛ این برچسب، صحت واحد واقعی داده‌های فایل را مستقلاً تأیید نمی‌کند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                         var volumeMeaningExpanded by remember { mutableStateOf(false) }
                         Box {
                             OutlinedButton(onClick={volumeMeaningExpanded=true},modifier=Modifier.fillMaxWidth()) { Text("معنای حجم: " + csvVolumeMeaning) }
@@ -599,7 +595,7 @@ class MainActivity : ComponentActivity() {
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ برای اجرای دوباره کنترل تناوب، CSV را دوباره وارد کن."},label={Text(it,fontSize=10.sp)}) } }
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it,fontSize=10.sp)}) } }
                     PriceChart(demoCloses)
                     Text("تایم‌فریم انتخابی برای درخواست: $timeframe • نمودار فعلی دادهٔ ساختگی با فاصلهٔ ثابت ۱ دقیقه است و با تغییر انتخاب، بازنمونه‌گیری نمی‌شود",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
