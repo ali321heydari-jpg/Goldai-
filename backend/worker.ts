@@ -199,11 +199,14 @@ function buildResearchConsensus(results: PromiseSettledResult<ProviderResult>[],
       limitations: [...assessment.contradictions, ...assessment.invalidations, ...assessment.missingData],
       generatedAtMillis, dataAsOfMillis: input.asOfMillis, confidence: assessment.confidence, evidence: assessment.evidence };
   });
-  const eligible = providers.filter((p: any) => p.provider !== "FAILED" && ["BULLISH", "BEARISH"].includes(p.bias));
+  // Match Android AiConsensusEngine: neutral assessments count toward coverage
+  // and agreement, but can never create a directional consensus.
+  const eligible = providers.filter((p: any) => p.provider !== "FAILED" && ["BULLISH", "BEARISH", "NEUTRAL"].includes(p.bias));
   const bullish = eligible.filter((p: any) => p.bias === "BULLISH").length;
   const bearish = eligible.filter((p: any) => p.bias === "BEARISH").length;
+  const neutral = eligible.filter((p: any) => p.bias === "NEUTRAL").length;
   const total = eligible.length;
-  const agreementRatio = total === 0 ? 0 : Math.max(bullish, bearish) / total;
+  const agreementRatio = total === 0 ? 0 : Math.max(bullish, bearish, neutral) / total;
   const bias = total >= 2 && bullish > total / 2 ? "BULLISH" : total >= 2 && bearish > total / 2 ? "BEARISH" : "ABSTAIN";
   return { contractVersion: 1, requestId: input.requestId, generatedAtMillis, dataAsOfMillis: input.asOfMillis, providers,
     consensus: { bias, acceptedProviders: eligible.map((p: any) => p.provider), agreementRatio,
