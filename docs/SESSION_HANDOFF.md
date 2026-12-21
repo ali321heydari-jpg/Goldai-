@@ -1558,3 +1558,13 @@ Current branch: `feature/market-dataset-registry`.
 2. Add UI state handling for image request IDs, provider-specific success/failure, schema validation and privacy/size limits.
 3. Re-run backend and Android tests plus APK assembly.
 4. Keep external deployment, provider secrets, trusted identity issuer and HivaEx authorization as explicit blockers requiring user-controlled account/approval steps.
+
+
+## 2026-12-21 continuation — Android image gateway transport
+
+- Added `app/src/main/java/com/goldai/analyst/media/PadraImageAnalysisGatewayClient.kt` in commit `c0efafa9defa4b0a21ecce9ce646a13f4bf39e9d`.
+- The adapter implements HTTPS-only Bearer-authenticated transport to `/v1/analyze-image`, with no embedded provider keys or static token.
+- It matches the current backend contract: one JPEG/PNG/WebP image, maximum 2 MiB, MIME signature verification, instrument/timeframe/request ID/note validation, bounded request/response, no redirects, and per-provider response parsing.
+- It deliberately exposes each provider result separately; screenshot interpretation is not live market data, verified candle-finality, or an actionable instruction.
+- Not yet wired to MainActivity: selected Android content URIs are not converted/uploaded through this adapter, and no production gateway URL or trusted JWT issuer exists. Video and multi-image upload are not supported by this backend route.
+- CI must verify this new file before claiming build success. Do not raise phase completion based on source addition alone.
