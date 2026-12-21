@@ -66,4 +66,12 @@ class InMemoryResearchMemoryTest {
         assertTrue(memory.append(unrelated) is ResearchMemoryAppendResult.Rejected)
         assertEquals(listOf("r1"), memory.all().map { it.recordId })
     }
+
+    @Test fun rejectsCorrectionAcrossDifferentRecordKinds() {
+        val memory = InMemoryResearchMemory()
+        memory.append(record("r1"))
+        val unrelatedKind = record("r2", supersedes = "r1").copy(kind = ResearchRecordKind.OUTCOME)
+        assertTrue(memory.append(unrelatedKind) is ResearchMemoryAppendResult.Rejected)
+        assertEquals(listOf("r1"), memory.all().map { it.recordId })
+    }
 }
