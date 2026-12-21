@@ -232,3 +232,27 @@ CI check for commit `14596cb51cec42d9eba9eb0b17d27f80b1be4969`:
 - Android unit tests: passed.
 - Debug APK assembly was still in progress at the last status check; final workflow result not yet verified.
 - Provider calls remain mocked; no live OpenAI/Gemini calls or deployment were performed.
+
+
+## 13. Consensus parity correction — 2026-12-21
+
+A code review comparing backend and Android consensus found a semantic mismatch: Android counts NEUTRAL assessments in the eligible-provider denominator, while the backend previously excluded them. The backend has now been aligned with Android:
+- NEUTRAL counts as a valid provider assessment and affects the strict-majority denominator.
+- NEUTRAL cannot create a directional consensus.
+- Only a strict majority of all eligible BULLISH/BEARISH/NEUTRAL assessments can produce a directional research bias.
+- Confidence remains unweighted.
+
+Files changed:
+- `backend/worker.ts`
+- `backend/worker.test.mjs`
+
+Added mocked tests for unanimous bullish agreement, bullish/bearish conflict, and bullish/neutral split. These tests are committed but have not yet been observed running in CI.
+
+Commits:
+- Backend parity fix: `cbc4996d2d2e8b67397e2e28de296e8f3711afd1`
+- Consensus tests / current branch HEAD: `bf841b800026d6d08700fe05205c0f620a8b2ebc`
+
+CI:
+- The earlier run `50706345220` for commit `14596cb51cec42d9eba9eb0b17d27f80b1be4969` completed successfully, including backend tests, Android unit tests and debug APK assembly.
+- No workflow run was returned for the latest consensus-parity commit at the time of this update. Do not assume the new tests passed until a new CI run or local test result is available.
+- Provider calls remain mocked; no production provider connection or deployment exists.
