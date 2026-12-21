@@ -14,24 +14,24 @@ class MarketRegimeClassifierTest {
 
     @Test fun rollingBaselineRequiresExactlyItsActualHistoricalFootprint() {
         val config = MarketRegimeConfig(windowSize = 20, volatilityBaselineWindows = 20)
-        val oneShort = MarketRegimeClassifier.classify(candles(58) { 100.0 + it * 0.1 }, config)
+        val oneShort = MarketRegimeClassifier.classify(candles(58, closeAt = { 100.0 + it * 0.1 }), config)
         assertEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED), oneShort.labels)
         assertTrue(oneShort.warnings.single().contains("59"))
 
-        val exact = MarketRegimeClassifier.classify(candles(59) { 100.0 + it * 0.1 }, config)
+        val exact = MarketRegimeClassifier.classify(candles(59, closeAt = { 100.0 + it * 0.1 }), config)
         assertNotEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED), exact.labels)
         assertEquals(59, exact.sampleCount)
     }
 
     @Test fun insufficientHistoryAbstains() {
-        val result = MarketRegimeClassifier.classify(candles(10) { 100.0 + it })
+        val result = MarketRegimeClassifier.classify(candles(10, closeAt = { 100.0 + it }))
         assertEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED), result.labels)
         assertTrue(result.warnings.isNotEmpty())
         assertNull(result.volatilityRatio)
     }
 
     @Test fun monotonicWindowIsTrendingAndMultiLabelIsSupported() {
-        val result = MarketRegimeClassifier.classify(candles(421) { 100.0 + it })
+        val result = MarketRegimeClassifier.classify(candles(421, closeAt = { 100.0 + it }))
         assertTrue(result.labels.contains(RegimeFeatureLabel.TRENDING))
         assertNotNull(result.directionalEfficiency)
     }
@@ -52,7 +52,7 @@ class MarketRegimeClassifierTest {
     }
 
     @Test fun rejectsInvalidConfigAndUnorderedCandles() {
-        val valid = candles(421) { 100.0 + it * 0.1 }
+        val valid = candles(421, closeAt = { 100.0 + it * 0.1 })
         assertEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED),
             MarketRegimeClassifier.classify(valid, MarketRegimeConfig(windowSize = 2)).labels)
         assertTrue(MarketRegimeClassifier.classify(valid.reversed()).warnings.isNotEmpty())
