@@ -1,3 +1,15 @@
+## Current checkpoint — 2026-12-21 (verified after latest CI)
+
+- Code commit under verification: `d80762b9f94b95a62e66bd8bd82fdfd8ff587c60`; CI run `50727959266` completed successfully: backend gateway/media tests, Android unit tests, debug APK assembly, and artifact upload all passed.
+- Artifact `17407332526` (`Padra-Gold-AI-Analyst-debug`) is present and not expired. The extracted APK previously verified at 16,623,340 bytes, SHA-256 `c96046a02fafa94feaf313b10f7ecdccd9dffe0a28393c0ea625cee4de6f8b42`.
+- Documentation-only CI runs `50729130294` and `50729124505` also completed successfully.
+- Android Gradle config still uses applicationId `com.goldai.analyst.test`, versionName `0.1.1-test`; this is intentionally a test/debug identity, not a release package identity. No release signing config is present in the inspected app Gradle file.
+- Media UI currently prepares previews and validates request metadata locally. The one-image gateway client exists, but MainActivity does not call it; no image is uploaded or AI-analyzed. Video/multi-image support is not connected.
+- Remaining production gates: select final Android application ID, provision release signing securely, deploy gateway, connect a real user-session/JWT issuer, configure provider credentials server-side, verify end-to-end AI response, and obtain an authorized/verified market data feed. Live market prices are not connected.
+- Keep PR #6 open and draft; do not merge until release gates and product review are complete. Product remains read-only educational research; no trading execution or movement of funds.
+
+---
+
 # PADRA — Canonical Project Status & Handoff
 
 ## Current checkpoint — 2026-12-21 07:55 +03:30
