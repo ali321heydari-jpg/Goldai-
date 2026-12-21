@@ -59,7 +59,7 @@ class InMemoryResearchMemoryTest {
         assertFalse(memory.all().isNotEmpty())
     }
 
-    @Test fun rejectsCorrectionAcrossDifferentSubjectsOrRecordKinds() {
+    @Test fun rejectsCorrectionAcrossDifferentSubjects() {
         val memory = InMemoryResearchMemory()
         memory.append(record("r1", subject = "snapshot:A"))
         val unrelated = record("r2", subject = "snapshot:B", supersedes = "r1")
