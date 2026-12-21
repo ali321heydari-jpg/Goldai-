@@ -71,10 +71,8 @@ object BackendAiResponseMapper {
                 "OPENAI" -> AiProviderMode.OPENAI
                 "GEMINI" -> AiProviderMode.GEMINI
                 "PADRA_LOCAL" -> AiProviderMode.PADRA_LOCAL
-                "FAILED" -> null
                 else -> return invalid("ارائه‌دهنده ناشناخته در پاسخ بک‌اند.")
             }
-            if (provider == null) return@forEach
             if (!seen.add(provider)) {
                 failures[provider] = "پاسخ تکراری از یک ارائه‌دهنده دریافت شد."
                 responses.removeAll { it.provider == provider }
