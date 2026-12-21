@@ -1,13 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import worker from "./worker.ts";
 
 const env = {
   OPENAI_API_KEY: "openai-test-secret",
   GEMINI_API_KEY: "gemini-test-secret",
-  PADRA_GATEWAY_TOKEN: "gateway-test-token",
+  PADRA_JWT_SECRET: "padra-test-jwt-secret-at-least-32-bytes-long",
+  PADRA_JWT_ISSUER: "https://identity.padra.test",
+  PADRA_JWT_AUDIENCE: "padra-ai-gateway",
   ALLOWED_ORIGIN: "https://padra.example",
 };
+
+
+function makeToken(overrides = {}) {
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const now = Math.floor(Date.now() / 1_000);
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const payload = encode({
+    iss: env.PADRA_JWT_ISSUER,
+    aud: env.PADRA_JWT_AUDIENCE,
+    sub: "user-fixture-1",
+    iat: now,
+    nbf: now - 1,
+    exp: now + 300,
+    scope: "analysis:write",
+    ...overrides,
+  });
+  const signature = createHmac("sha256", env.PADRA_JWT_SECRET)
+    .update(header + "." + payload).digest("base64url");
+  return "Bearer " + header + "." + payload + "." + signature;
+}
 
 function makeInput() {
   return {
@@ -36,9 +59,34 @@ test("rejects analysis without gateway bearer token", async () => {
   assert.deepEqual(await response.json(), { error: "unauthorized" });
 });
 
+
+test("rejects expired JWT sessions", async () => {
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: makeToken({ exp: Math.floor(Date.now() / 1_000) - 1 }) }),
+    env,
+  );
+  assert.equal(response.status, 401);
+});
+
+test("rejects JWT sessions without the analysis scope", async () => {
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: makeToken({ scope: "profile:read" }) }),
+    env,
+  );
+  assert.equal(response.status, 401);
+});
+
+test("rejects JWT sessions with the wrong audience", async () => {
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: makeToken({ aud: "other-service" }) }),
+    env,
+  );
+  assert.equal(response.status, 401);
+});
+
 test("rejects unapproved browser origin before provider calls", async () => {
   const response = await worker.fetch(
-    request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token", origin: "https://evil.example" }),
+    request(JSON.stringify(makeInput()), { authorization: makeToken(), origin: "https://evil.example" }),
     env,
   );
   assert.equal(response.status, 403);
@@ -48,7 +96,7 @@ test("rejects malformed or undersized candle input", async () => {
   const input = makeInput();
   input.candles.pop();
   const response = await worker.fetch(
-    request(JSON.stringify(input), { authorization: "Bearer gateway-test-token" }),
+    request(JSON.stringify(input), { authorization: makeToken() }),
     env,
   );
   assert.equal(response.status, 422);
@@ -56,7 +104,7 @@ test("rejects malformed or undersized candle input", async () => {
 
 test("enforces body limit even without content-length header", async () => {
   const response = await worker.fetch(
-    request(JSON.stringify({ note: "x".repeat(260_000) }), { authorization: "Bearer gateway-test-token" }),
+    request(JSON.stringify({ note: "x".repeat(260_000) }), { authorization: makeToken() }),
     env,
   );
   assert.equal(response.status, 413);
@@ -81,7 +129,7 @@ test("queries both providers and keeps Gemini key out of URL", async (t) => {
   t.after(() => { globalThis.fetch = originalFetch; });
 
   const response = await worker.fetch(
-    request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }),
+    request(JSON.stringify(makeInput()), { authorization: makeToken() }),
     env,
   );
   assert.equal(response.status, 200);
@@ -102,7 +150,7 @@ test("rejects impossible RSI input before provider calls", async () => {
   const input = makeInput();
   input.indicators = { rsi14: 140 };
   const response = await worker.fetch(
-    request(JSON.stringify(input), { authorization: "Bearer gateway-test-token" }),
+    request(JSON.stringify(input), { authorization: makeToken() }),
     env,
   );
   assert.equal(response.status, 422);
@@ -123,7 +171,7 @@ test("rejects provider evidence that cites a candle absent from the request", as
   };
   t.after(() => { globalThis.fetch = originalFetch; });
   const response = await worker.fetch(
-    request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }),
+    request(JSON.stringify(makeInput()), { authorization: makeToken() }),
     env,
   );
   assert.equal(response.status, 200);
@@ -140,7 +188,7 @@ test("returns abstention when only one provider succeeds", async (t) => {
     return new Response("provider unavailable", { status: 503 });
   };
   t.after(() => { globalThis.fetch = originalFetch; });
-  const response = await worker.fetch(request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }), env);
+  const response = await worker.fetch(request(JSON.stringify(makeInput()), { authorization: makeToken() }), env);
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.consensus.bias, "ABSTAIN");
@@ -151,7 +199,7 @@ test("returns abstention when only one provider succeeds", async (t) => {
 
 test("rejects missing request id before provider calls", async () => {
   const input = makeInput(); delete input.requestId;
-  const response = await worker.fetch(request(JSON.stringify(input), { authorization: "Bearer gateway-test-token" }), env);
+  const response = await worker.fetch(request(JSON.stringify(input), { authorization: makeToken() }), env);
   assert.equal(response.status, 422);
 });
 
@@ -178,7 +226,7 @@ test("backend consensus matches Android neutral-vote and strict-majority rules",
       return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(assessment) }] } }] });
     };
     const response = await worker.fetch(
-      request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }),
+      request(JSON.stringify(makeInput()), { authorization: makeToken() }),
       env,
     );
     const payload = await response.json();
