@@ -660,3 +660,14 @@ CI:
 - The push run uploaded the non-expired artifact `Padra-Gold-AI-Analyst-debug` (16,109,762 bytes). This confirms the debug APK build artifact was produced; it does not establish a signed production release or device installation/upgrade verification.
 - This resolves the specific image request identity CI failure. It does not complete Android image-route decoding/UI integration, live provider connectivity, gateway session issuance/deployment, or market-data feed verification.
 - Phase 1 remains **49%**; no progress increase is justified by this isolated CI correction.
+
+
+## 13. Android AI research orchestration seam — 2026-12-21
+
+- Added `AiResearchCoordinator` as an application-level orchestration layer around the existing HTTPS gateway client, response mapper and consensus engine.
+- The coordinator validates request identity, data timestamp, closed-candle status and freshness policy before invoking the gateway; it maps validated provider responses into the conservative consensus engine and preserves provider failures.
+- Gateway, envelope and credential failures remain explicit; missing session credentials fail closed. No static token or vendor API key was added.
+- Added regression tests for request mismatch before credential lookup, missing session, unconfirmed candles, and invalid freshness policy.
+- Commits: coordinator `d782b92bce690c4ab7467aae5d0cd602f19622de`; tests `f5c74072257990b297d3a423c07fd9041a4409b4`.
+- This is an orchestration seam with mocked/fail-closed coverage, not a production Android UI hookup. No production identity issuer, deployed gateway URL, live provider request, or user-session integration exists yet.
+- CI verification pending for these commits; do not increase Phase 1 progress until the full workflow passes.
