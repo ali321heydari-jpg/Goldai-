@@ -902,3 +902,14 @@ CI:
 - Consolidated package `PADRA-Delivery-Bundle-2026-12-21.zip` contains the APK and Persian installation/capability note; archive SHA-256 `b959be5a7c5ee6d07210087c075d9178aa6bbe38133500345c32016903c8d181`.
 - The new «مکالمه» screen is local-only and rule-based. Speech input is device dictation into the composer; this is not live voice conversation. No OpenAI/Gemini/PADRA-hosted chat, live market feed, or connected image/video analysis is active.
 - CI verification does not replace physical-device acceptance. APK is debug-only, not release-signed. Production gateway/JWT issuer, provider credentials, trusted market data, PADRA offline model/runtime and media UI integration remain open.
+
+
+## 2026-12-21 — AI gateway integration checkpoint (verified)
+
+- Current branch: `feature/market-dataset-registry`; current HEAD: `b7559152168152d1d14e57837d23d0ba4eb8a41a` (`fix(android): explain historical CSV reports in chat`). PR #6 remains open/draft and must not be merged automatically.
+- CI run `50738795983` completed successfully. Confirmed steps: backend gateway/media validation tests, Android unit tests, debug APK assembly, and artifact upload all passed.
+- Android already contains the HTTPS-only `PadraAiGatewayClient`, `AiResearchCoordinator`, response mapper, and conservative provider consensus. MainActivity still presents the local assistant and historical CSV report; it does not instantiate the online gateway or claim online AI is active.
+- Backend `/v1/analyze` calls OpenAI, Gemini and an optional PADRA-owned endpoint; `/v1/analyze-image` calls OpenAI/Gemini vision. Both routes require a short-lived HS256 JWT with configured issuer/audience and `analysis:write` scope. The worker verifies tokens but does not issue them.
+- `/health/ready` reports boolean configuration checks only. It is not proof of provider connectivity, authentication issuance, or model correctness.
+- Production blockers remain: no deployed gateway URL, no trusted session/JWT issuer, no production provider credentials configured server-side, no end-to-end live AI verification, no connected Android image-analysis UI, and no verified live market-data feed. Never embed API keys or JWT signing secrets in Android or source control.
+- Next implementation gate: select and provision a production identity provider/token-exchange design, then implement issuer verification and Android sign-in/session renewal with tests. Until that exists, retain fail-closed behavior and the honest local-only UI. Product scope remains read-only educational research; no order execution or money movement.
