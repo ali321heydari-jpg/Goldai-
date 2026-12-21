@@ -390,3 +390,12 @@ Verification:
 Progress:
 - Phase 1 remains 46% pending successful CI for the new tests and movement of the secure gateway, verified feed, end-to-end integration and release gates.
 - Research Memory is now a tested-in-design/code local in-memory foundation only; do not count it as a production service or as completion of Phase 2.
+
+
+### Research Memory lineage hardening — 2026-12-21
+- Corrections now must reference an existing record with the same subject reference and record kind; unrelated records cannot be linked as supersessions.
+- Added tests for duplicate IDs, missing correction targets, unsupported schema, empty payload, preserved original history, and subject/kind lineage boundaries.
+- Files: app/src/main/java/com/goldai/analyst/analysis/ResearchMemory.kt; app/src/test/java/com/goldai/analyst/analysis/InMemoryResearchMemoryTest.kt.
+- Commits: implementation 0f668dc8c6ee5014312d86e62b8e2b5b656cce88; tests/refinement 6e57b4d95b96829ca78ecf18cac395d8ae6cb821 and 1566d98a753b58a35431ae841e8305bd8a2457ba.
+- CI run 50707230091 for the earlier Research Memory test commit had completed the backend gateway/media validation step successfully; Android unit tests and APK assembly were still pending at last inspection.
+- Newer CI runs were queued for the subsequent Research Memory lineage changes. No full CI success is claimed for the latest branch head.
