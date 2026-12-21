@@ -40,7 +40,7 @@ object AdvancedIndicatorEngine {
                 listOf("کندل نامعتبر یا ترتیب زمانی نادرست است؛ اندیکاتورهای تکمیلی محاسبه نشدند."))
         }
         if (candles.isEmpty()) {
-            return AdvancedIndicatorSnapshot(null, null, null, null, vwapAnchorMillis,
+            return AdvancedIndicatorSnapshot(null, null, null, null, null, null, null, null, null, null, null, vwapAnchorMillis,
                 listOf("داده‌ای برای محاسبه اندیکاتورهای تکمیلی وجود ندارد."))
         }
 
