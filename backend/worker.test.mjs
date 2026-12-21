@@ -89,7 +89,10 @@ test("rejects excessively long-lived JWT sessions", async () => {
 
 test("rejects a JWT with an invalid signature", async () => {
   const valid = makeToken();
-  const tampered = valid.slice(0, -1) + (valid.endsWith("a") ? "b" : "a");
+  const parts = valid.split(".");
+  const signature = parts[2];
+  parts[2] = (signature.startsWith("a") ? "b" : "a") + signature.slice(1);
+  const tampered = parts.join(".");
   const response = await worker.fetch(
     request(JSON.stringify(makeInput()), { authorization: tampered }),
     env,
