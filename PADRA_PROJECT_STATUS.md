@@ -615,3 +615,12 @@ This is a reusable evaluation foundation only. No labeled historical dataset, me
 CI:
 - Run `50709637255` was in progress for the earlier classifier correction at the last check; it predates the evaluation utility.
 - New CI for the evaluator commits must be checked before marking these additions verified.
+
+
+### Follow-up CI correction — regime classifier test helper — 2026-12-21
+- CI run `50709716000` failed during Kotlin unit-test compilation after backend validation passed 24/24.
+- Exact cause: five test calls used a trailing lambda for the helper's final parameter `spread`, leaving the required `closeAt` parameter unset. This was a Kotlin call-site binding issue, not a production classifier failure.
+- Corrected the five call sites to name `closeAt` explicitly in `MarketRegimeClassifierTest.kt`.
+- Commit: `0691315377c05e0d70722431661e72430f9f765f`.
+- CI for this correction is pending; do not mark the classifier/evaluator verified until Android unit tests and APK assembly pass.
+- The evaluation harness remains a chronological splitting/metrics utility; no labeled dataset, measured model performance, or trained PADRA model exists.
