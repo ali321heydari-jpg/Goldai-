@@ -769,11 +769,24 @@ class MainActivity : ComponentActivity() {
                             val question=chatDraft.trim()
                             if(question.isNotEmpty()) {
                                 val result=offlineAnalysis
+                                val historicalReport=csvAnalysis?.report
                                 val answer = when {
                                     question.contains("تحلیل") || question.contains("گزارش") || question.contains("وضعیت") -> when {
+                                        historicalReport != null -> {
+                                            val regimeText = when(historicalReport.regime) {
+                                                com.goldai.analyst.analysis.MarketRegime.BULLISH -> "ساختار توصیفی متمایل به صعود"
+                                                com.goldai.analyst.analysis.MarketRegime.BEARISH -> "ساختار توصیفی متمایل به نزول"
+                                                com.goldai.analyst.analysis.MarketRegime.RANGE -> "دامنه‌ای یا بدون روند روشن"
+                                                com.goldai.analyst.analysis.MarketRegime.UNKNOWN -> "نامشخص"
+                                            }
+                                            val supporting = historicalReport.supportingEvidence.take(4).joinToString(" ") { it.summary }
+                                            val contradicting = historicalReport.contradictingEvidence.take(3).joinToString(" ") { it.summary }
+                                            val limitations = (historicalReport.abstentionReasons + csvAnalysis!!.notes + csvAnalysis!!.controlRoom.notices).distinct().take(5).joinToString(" ")
+                                            "خلاصهٔ گزارش تاریخی CSV: $regimeText. وضعیت سناریوی آموزشی: ${historicalReport.scenario.direction}. ${historicalReport.scenario.rationale} شواهد: $supporting ${if(contradicting.isNotBlank()) "شواهد مخالف: $contradicting" else ""} محدودیت‌ها: $limitations زمان آخرین داده: ${historicalReport.dataAsOfMillis ?: "نامشخص"}. این گزارش از فایل تاریخی است؛ قیمت زنده یا توصیهٔ مالی نیست."
+                                        }
                                         result==null -> "هنوز گزارش CSV تأییدشده‌ای آماده نیست. از بخش نمودار فایل کندل تاریخی وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن. دادهٔ نمایشی Demo مبنای تحلیل نیست."
                                         !result.isAvailable -> "گزارش در دسترس نیست: ${result.status}. ${result.warnings.joinToString(" ")}"
-                                        else -> "خلاصهٔ گزارش محلی: ${when(result.bias){OfflineDirectionalBias.BULLISH->"تمایل توصیفی صعودی";OfflineDirectionalBias.BEARISH->"تمایل توصیفی نزولی";OfflineDirectionalBias.NEUTRAL->"خنثی"}}. آخرین قیمت فایل: ${result.latestClose}. EMA20: ${result.ema20}; EMA50: ${result.ema50}; RSI14: ${result.rsi14}; ATR14: ${result.atr14}. این گزارش تاریخی و قانون‌محور است؛ دادهٔ زنده، خبر یا توصیهٔ معامله ندارد."
+                                        else -> "خلاصهٔ محاسبهٔ محلی: ${when(result.bias){OfflineDirectionalBias.BULLISH->"تمایل توصیفی صعودی";OfflineDirectionalBias.BEARISH->"تمایل توصیفی نزولی";OfflineDirectionalBias.NEUTRAL->"خنثی"}}. آخرین قیمت فایل: ${result.latestClose}. EMA20: ${result.ema20}; EMA50: ${result.ema50}; RSI14: ${result.rsi14}; ATR14: ${result.atr14}. این خروجی قانون‌محور است و دادهٔ زنده، خبر یا توصیهٔ مالی ندارد."
                                     }
                                     question.contains("داده") || question.contains("csv",ignoreCase=true) || question.contains("فایل") -> "در بخش نمودار، CSV با ستون‌های timestamp, open, high, low, close وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن."
                                     question.contains("صدا") || question.contains("میکروفون") -> "دکمهٔ میکروفون را بزن. متن تشخیص‌داده‌شده در کادر پیام قرار می‌گیرد و پیش از ارسال قابل ویرایش است."
