@@ -78,4 +78,32 @@ class BackendAiResponseMapperTest {
         assertTrue(result.responses.isEmpty())
         assertEquals("provider unavailable", result.failedProviders[AiProviderMode.GEMINI])
     }
+
+    @Test fun mapsOneProviderFailureWithoutLosingTheOtherProvider() {
+        val failed = BackendAiProviderResult(
+            requestId = "req-1", provider = "GEMINI", modelVersion = null, bias = null,
+            summary = null, evidenceIds = null, limitations = null,
+            generatedAtMillis = null, dataAsOfMillis = null, confidence = null,
+            error = "provider unavailable"
+        )
+        val result = BackendAiResponseMapper.map(
+            envelope(provider("OPENAI", "BULLISH"), failed), request(), 20_000L
+        )
+        assertNull(result.envelopeError)
+        assertEquals(1, result.responses.size)
+        assertEquals(AiProviderMode.OPENAI, result.responses.single().provider)
+        assertEquals("provider unavailable", result.failedProviders[AiProviderMode.GEMINI])
+    }
+
+    @Test fun rejectsAnonymousFailedProviderIdentity() {
+        val anonymous = BackendAiProviderResult(
+            requestId = null, provider = "FAILED", modelVersion = null, bias = null,
+            summary = null, evidenceIds = null, limitations = null,
+            generatedAtMillis = null, dataAsOfMillis = null, confidence = null,
+            error = "provider unavailable"
+        )
+        val result = BackendAiResponseMapper.map(envelope(anonymous), request(), 20_000L)
+        assertTrue(result.responses.isEmpty())
+        assertEquals("ارائه‌دهنده ناشناخته در پاسخ بک‌اند.", result.envelopeError)
+    }
 }
