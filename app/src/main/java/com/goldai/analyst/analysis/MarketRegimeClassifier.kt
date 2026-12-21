@@ -1,7 +1,6 @@
 package com.goldai.analyst.analysis
 
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Deterministic, past-only descriptive regime baseline.
