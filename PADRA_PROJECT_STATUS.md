@@ -550,3 +550,17 @@ Next:
 - Verify CI for the new regime classifier and tests; fix any failures before adding dependent work.
 - Add a leakage-safe chronological evaluation harness and baseline metrics before any training.
 - Keep HivaEx live integration deferred until explicitly resumed and a documented/authorized feed contract is established.
+
+
+### Classifier CI failure analysis and correction — 2026-12-21
+- CI run `50708682500` completed with failure. Backend validation passed (24/24 tests); Android compilation failed.
+- Root causes identified from compiler output:
+  1. The repository already defined a domain-level `MarketRegime` enum (`BULLISH/BEARISH/RANGE/UNKNOWN`) in `AnalysisReportContracts.kt`; the new classifier introduced a conflicting enum with the same name.
+  2. The volatility-baseline helper produced nullable ATR values, but the median helper incorrectly accepted a non-null list.
+- Corrected by renaming the classifier's multi-label feature enum to `RegimeFeatureLabel`, preserving the existing report-domain `MarketRegime` contract, and making the median helper explicitly reject null baseline windows before sorting.
+- Added/retained a regression test asserting the volatility baseline is derived from the prior windows.
+- Files corrected:
+  - `app/src/main/java/com/goldai/analyst/analysis/MarketRegimeClassifier.kt`
+  - `app/src/test/java/com/goldai/analyst/analysis/MarketRegimeClassifierTest.kt`
+- Fix commits: `2637f9b7628b86ea8eae227b243f630f5604c30b` and `85727f0244cfccc975f393edf072822dd63eb6b8`.
+- PR #6 workflow run `50709093328` was queued for the corrected head when this note was written. Do not claim Android tests or APK assembly pass until it completes.
