@@ -577,3 +577,16 @@ This is an explicit continuation commitment, not a claim that the connection alr
 
 The previous deferral applied only to the earlier AI-engine work session; it is now the next-session priority.
 
+## 22. Regime classifier CI failure and corrective patch — 2026-12-21
+
+- CI run `50709401111` failed at Android Kotlin compilation. Backend validation passed; unit tests stopped before APK assembly.
+- Exact compiler error: `MarketRegimeClassifier.kt:121` referenced `MarketRegime.UNCLASSIFIED`, but the classifier's intended enum is `RegimeFeatureLabel.UNCLASSIFIED`. This was a remaining stale reference after the earlier enum rename.
+- Corrected the unavailable/abstention result to use `RegimeFeatureLabel.UNCLASSIFIED`.
+- Code review also found the minimum-history calculation overstated the required history for overlapping rolling baseline windows. Corrected the exact footprint to `2 * windowSize + volatilityBaselineWindows - 1`.
+- Added a boundary regression test: 58 candles abstain and exactly 59 candles are sufficient for the default 20/20 configuration. The reported sample count is the actual minimum historical footprint used.
+- Files changed:
+  - `app/src/main/java/com/goldai/analyst/analysis/MarketRegimeClassifier.kt`
+  - `app/src/test/java/com/goldai/analyst/analysis/MarketRegimeClassifierTest.kt`
+- Fix commits: `e9d5fccaf7b14d8a5c11beabc5fb2555bfb53a47`; boundary test: `6421a2f7d76b9d839ddebdb08f6239edf471d326`.
+- CI for the correction has not yet been verified. Do not mark the classifier complete or increase the Phase 1 percentage until CI passes.
+- Next: verify backend tests, Android unit tests and APK assembly for the corrected head; then add a chronological evaluation harness for the regime baseline before connecting its output to reports.
