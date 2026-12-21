@@ -202,3 +202,33 @@ Next parallel tracks:
 1. Add contract-mapping tests between this normalized envelope and Android `AiAnalysisResponse` / `AiConsensusEngine`.
 2. Build the first PADRA-owned intelligence dataset specification: task definition, label guide, temporal split, baseline and evaluation report.
 3. Keep HivaEx live chart work deferred to the next session as agreed.
+
+
+## 12. PADRA research intelligence roadmap — 2026-12-21
+
+User approved three connected product capabilities:
+- **PADRA Research Memory:** append-only, provenance-aware records of canonical market snapshots, deterministic feature snapshots, regime assessments, provider assessments, adjudication records and later outcomes. Historical assessments are never silently overwritten.
+- **AI Adjudication Lab:** side-by-side review of PADRA deterministic evidence, OpenAI and Gemini; validates schema, timestamps and evidence references; exposes disagreements, abstentions, limitations, latency and cost. Agreement is not treated as proof of correctness.
+- **Market Regime Classifier:** first narrow PADRA-owned model candidate for descriptive historical states (trending, ranging, high volatility, low volatility, unclassified). Taxonomy overlap must be resolved or modeled as multilabel; features must be past-only; evaluation must use chronological splits, embargo, walk-forward tests and an untouched temporal holdout.
+
+Specification added:
+- `docs/PADRA_RESEARCH_INTELLIGENCE.md`
+
+Architecture roadmap updated:
+- `docs/PADRA_OWNED_AI_ENGINE.md`
+
+Status: design approved and documented only. No durable research-memory service, adjudication UI, trained regime classifier, PADRA model weights or local inference adapter has been implemented.
+
+Next sequence:
+1. Version the evidence bundle and normalized provider schemas.
+2. Build a local/replay append-only research ledger with tests.
+3. Add adjudication fixtures and scoring tests.
+4. Implement deterministic regime labels and a baseline evaluator.
+5. Establish lawful historical dataset provenance and label review before any model training.
+6. Continue Android/backend normalized-contract mapping and tests.
+
+CI check for commit `14596cb51cec42d9eba9eb0b17d27f80b1be4969`:
+- Backend gateway/media validation tests: passed.
+- Android unit tests: passed.
+- Debug APK assembly was still in progress at the last status check; final workflow result not yet verified.
+- Provider calls remain mocked; no live OpenAI/Gemini calls or deployment were performed.
