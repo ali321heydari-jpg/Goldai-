@@ -825,3 +825,12 @@ CI:
 - ورودی نامعتبر، حجم مفقود، تاریخچه ناکافی یا baseline صفر باعث null می‌شود؛ مقدار مصنوعی ساخته نمی‌شود.
 - این نسخه یک شاخص ترکیبی آزمایشی/توصیفی است، نه سیگنال خرید/فروش و نه معیار اثبات‌شده پیش‌بینی. وزن‌ها هنوز با داده مستقل بهینه/اعتبارسنجی نشده‌اند.
 - تست واحد محدوده خروجی و رد ورودی نامعتبر افزوده شد؛ CI این commit باید سبز شود و بعد روی دستگاه واقعی تأیید شود.
+
+
+## 2026-12-21 — MIX Volume Pressure v1 verified build
+
+- MIX Volume Pressure v1 code, report evidence and chart/CSV UI are included in source commit `f3f290f3c817cc078f0439d59fcf3e176f0b60ba` on `feature/market-dataset-registry`.
+- GitHub Actions run `50722096662` completed successfully: backend gateway/media tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact `Padra-Gold-AI-Analyst-debug`, artifact ID `17404199222`, archive size 16,139,228 bytes. Extracted `app-debug.apk` size 16,623,340 bytes; SHA-256 `00224650b65f68a1f14bb7ea76f64022d7eb9441eb2e74d276d86e42dee096ac`.
+- Branch documentation head `417e4a009ca5758a081f2d62ffb9afc57691ebba` also passed CI in run `50722118577` (push) and `50722124541` (pull request).
+- This confirms CI build/test and artifact generation only. No physical-device install/acceptance test, production gateway, real OpenAI/Gemini/PADRA model call, or live market feed has been verified. MIX Volume weights remain experimental and unvalidated on independent data.
