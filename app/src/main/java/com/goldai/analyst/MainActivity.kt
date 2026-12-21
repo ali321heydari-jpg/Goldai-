@@ -353,6 +353,7 @@ class MainActivity : ComponentActivity() {
 
     val chartCandles = csvImportedCandles ?: demoCandles
     val chartIndicators = IndicatorEngine.analyze(chartCandles)
+    val chartAdvancedIndicators = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(chartCandles)
     val last = chartCandles.lastOrNull()?.close ?: demoCloses.last()
     val offlineAnalysis = if (csvCandlesConfirmedClosed && !csvImportedCandles.isNullOrEmpty() && importedLatestAt != null) {
         val selectedTimeframe = when (timeframe) {
@@ -644,6 +645,15 @@ class MainActivity : ComponentActivity() {
                     MetricRow("EMA 50", chartIndicators.ema50?.let { "%.2f".format(it) } ?: "داده کافی نیست")
                     MetricRow("RSI 14", chartIndicators.rsi14?.let { "%.1f".format(it) } ?: "داده کافی نیست")
                     MetricRow("ATR 14", chartIndicators.atr14?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("ADX 14", chartAdvancedIndicators.adx14?.let { "%.2f".format(it) } ?: "داده/تاریخچه کافی نیست")
+                    MetricRow("MACD 12/26/9", chartAdvancedIndicators.macdLine?.let { "%.4f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("MACD Signal / Histogram", if (chartAdvancedIndicators.macdSignal != null && chartAdvancedIndicators.macdHistogram != null) "%.4f / %.4f".format(chartAdvancedIndicators.macdSignal, chartAdvancedIndicators.macdHistogram) else "داده کافی نیست")
+                    MetricRow("Stochastic RSI K / D", if (chartAdvancedIndicators.stochasticRsiK != null && chartAdvancedIndicators.stochasticRsiD != null) "%.1f / %.1f".format(chartAdvancedIndicators.stochasticRsiK, chartAdvancedIndicators.stochasticRsiD) else "داده کافی نیست")
+                    MetricRow("MFI 14", chartAdvancedIndicators.mfi14?.let { "%.1f".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("OBV", chartAdvancedIndicators.obv?.let { "%.2f".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("Anchored VWAP", chartAdvancedIndicators.anchoredVwap?.let { "%.4f".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("Bollinger Bandwidth", chartAdvancedIndicators.bollingerBandwidthPercent?.let { "%.3f%%".format(it) } ?: "داده کافی نیست")
+                    MetricRow("Relative Volume / 14", chartAdvancedIndicators.relativeVolumeRatio?.let { "%.2fx".format(it) } ?: "حجم معتبر لازم است")
                     Text(if (csvImportedCandles == null) "محاسبات با موتور اندیکاتور انجام شده‌اند؛ ورودی دادهٔ ساختگی Demo است." else "اندیکاتورها مستقیماً از کندل‌های CSV واردشده محاسبه شده‌اند؛ اعتبار منبع فایل جداگانه باید بررسی شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="تحلیل") {
@@ -665,6 +675,12 @@ class MainActivity : ComponentActivity() {
                             MetricRow("وضعیت موتور",result?.status?.name ?: "UNAVAILABLE")
                             result?.warnings?.forEach { Text("• $it",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) }
                         } else {
+                            val advanced = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(csvImportedCandles!!)
+                            val profile = com.goldai.analyst.analysis.FixedRangeVolumeProfileCalculator.calculate(
+                                candles = csvImportedCandles!!,
+                                rangeStartMillis = csvImportedCandles!!.first().timestampMillis,
+                                rangeEndMillis = csvImportedCandles!!.last().timestampMillis
+                            )
                             val biasLabel = when (result.bias) {
                                 OfflineDirectionalBias.BULLISH -> "تمایل توصیفی صعودی"
                                 OfflineDirectionalBias.BEARISH -> "تمایل توصیفی نزولی"
@@ -676,6 +692,19 @@ class MainActivity : ComponentActivity() {
                             MetricRow("EMA 20 / EMA 50","${"%.4f".format(result.ema20)} / ${"%.4f".format(result.ema50)}")
                             MetricRow("RSI 14",result.rsi14?.let { "%.2f".format(it) } ?: "—")
                             MetricRow("ATR 14",result.atr14?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("ADX 14",advanced.adx14?.let { "%.2f".format(it) } ?: "—")
+                            MetricRow("MACD 12/26/9",advanced.macdLine?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("MACD Signal / Histogram",if (advanced.macdSignal != null && advanced.macdHistogram != null) "%.4f / %.4f".format(advanced.macdSignal, advanced.macdHistogram) else "—")
+                            MetricRow("Stochastic RSI K / D",if (advanced.stochasticRsiK != null && advanced.stochasticRsiD != null) "%.1f / %.1f".format(advanced.stochasticRsiK, advanced.stochasticRsiD) else "—")
+                            MetricRow("MFI 14",advanced.mfi14?.let { "%.1f".format(it) } ?: "حجم نامعتبر/ناکافی")
+                            MetricRow("OBV",advanced.obv?.let { "%.2f".format(it) } ?: "حجم نامعتبر/ناکافی")
+                            MetricRow("Anchored VWAP",advanced.anchoredVwap?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("Bollinger Bandwidth",advanced.bollingerBandwidthPercent?.let { "%.3f%%".format(it) } ?: "—")
+                            MetricRow("Relative Volume / 14",advanced.relativeVolumeRatio?.let { "%.2fx".format(it) } ?: "—")
+                            profile?.let {
+                                MetricRow("Volume Profile POC", "%.4f".format(it.pointOfControl))
+                                MetricRow("Volume Profile VAL / VAH", "%.4f / %.4f".format(it.valueAreaLow, it.valueAreaHigh))
+                            }
                             MetricRow("ساختار آخر",result.latestBreak.name)
                             MetricRow("حمایت تقریبی",result.nearestSupport?.let { "%.4f".format(it) } ?: "شناسایی نشد")
                             MetricRow("مقاومت تقریبی",result.nearestResistance?.let { "%.4f".format(it) } ?: "شناسایی نشد")
