@@ -304,3 +304,24 @@ test("backend consensus matches Android neutral-vote and strict-majority rules",
     assert.equal(payload.consensus.acceptedProviders.length, scenario.accepted, scenario.name);
   }
 });
+
+
+test("readiness endpoint reports missing integrations without leaking credentials", async () => {
+  const response = await worker.fetch(new Request("https://gateway.example/health/ready"), env);
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.ready, true);
+  assert.equal(payload.status, "ready");
+  assert.equal(payload.checks.padraModelConfigured, false);
+  assert.equal(JSON.stringify(payload).includes("test-secret"), false);
+});
+
+test("readiness endpoint fails closed when identity or provider configuration is missing", async () => {
+  const incomplete = { ...env, PADRA_JWT_SECRET: "short", GEMINI_API_KEY: "" };
+  const response = await worker.fetch(new Request("https://gateway.example/health/ready"), incomplete);
+  const payload = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(payload.ready, false);
+  assert.equal(payload.checks.jwtVerifierConfigured, false);
+  assert.equal(payload.checks.geminiConfigured, false);
+});
