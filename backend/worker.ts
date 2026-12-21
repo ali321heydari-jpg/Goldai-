@@ -190,8 +190,13 @@ async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
 type ProviderResult = { provider: "OPENAI" | "GEMINI"; modelVersion: string; assessment: ReturnType<typeof validateAssessment> };
 
 function buildResearchConsensus(results: PromiseSettledResult<ProviderResult>[], input: AnalysisInput, generatedAtMillis: number) {
-  const providers = results.map((result) => {
-    if (result.status === "rejected") return { provider: "FAILED", error: result.reason instanceof Error ? result.reason.message : "provider_error" };
+  const providerNames = ["OPENAI", "GEMINI"] as const;
+  const providers = results.map((result, index) => {
+    if (result.status === "rejected") return {
+      requestId: input.requestId,
+      provider: providerNames[index] ?? "UNKNOWN",
+      error: result.reason instanceof Error ? result.reason.message : "provider_error"
+    };
     const { provider, modelVersion, assessment } = result.value;
     return { requestId: input.requestId, provider, modelVersion, bias: assessment.bias,
       summary: assessment.evidence.map((item: any) => item.summary).join(" ") || "ارزیابی بدون شواهد جهت‌دار.",
@@ -201,7 +206,7 @@ function buildResearchConsensus(results: PromiseSettledResult<ProviderResult>[],
   });
   // Match Android AiConsensusEngine: neutral assessments count toward coverage
   // and agreement, but can never create a directional consensus.
-  const eligible = providers.filter((p: any) => p.provider !== "FAILED" && ["BULLISH", "BEARISH", "NEUTRAL"].includes(p.bias));
+  const eligible = providers.filter((p: any) => ["BULLISH", "BEARISH", "NEUTRAL"].includes(p.bias));
   const bullish = eligible.filter((p: any) => p.bias === "BULLISH").length;
   const bearish = eligible.filter((p: any) => p.bias === "BEARISH").length;
   const neutral = eligible.filter((p: any) => p.bias === "NEUTRAL").length;
@@ -251,8 +256,9 @@ export default {
         askOpenAIImage(env, validated.input),
         askGeminiImage(env, validated.input, validated.bytes),
       ]);
-      const providers = results.map((r) => r.status === "fulfilled" ? r.value :
-        { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
+      const providerNames = ["OPENAI", "GEMINI"] as const;
+      const providers = results.map((r, index) => r.status === "fulfilled" ? r.value :
+        { provider: providerNames[index] ?? "UNKNOWN", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
       return json({ providers, note: "Screenshot interpretation only; not a verified live market feed or trading signal. Provider output is untrusted until reviewed." }, 200, headers);
     }
     if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
