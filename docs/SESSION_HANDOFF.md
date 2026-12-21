@@ -1,5 +1,7 @@
 # PADRA / Gold AI Analyst — Session Handoff
 
+> **Current checkpoint (2026-12-21 07:55 +03:30):** Branch `feature/market-dataset-registry`. Latest code commits: media contract image cap aligned to gateway (2 MiB) and boundary test added. CI run `50727149809` passed backend tests, Android unit tests and APK build; artifact `17407420235` extracted and verified (APK SHA-256 `098e9f29245e5fbb19a70700dfff65245f1191e616d546e5c649ca95b69f78c7`). That APK predates the just-committed cap adjustment; wait for fresh CI. The image endpoint is one-image-only; multi-media selection/frame extraction remains local preparation only. Production blockers: gateway deployment, JWT issuer/session, provider secrets and verified live data source. No trade execution or money movement.
+
 > **Purpose:** This is the durable handoff record for continuing work if the ChatGPT conversation is lost or a new chat is opened. Read this file first, then inspect the live GitHub repository and latest CI before changing code. Update this file at the end of every meaningful work session.
 >
 > Last verified: 2026-12-19 20:24 UTC
