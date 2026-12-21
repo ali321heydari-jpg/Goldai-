@@ -138,4 +138,17 @@ class AdvancedIndicatorEngineTest {
         assertNull(AdvancedIndicatorEngine.relativeVolumeRatio(input.map { it.copy(volume = null) }))
     }
 
+
+    @Test fun mixVolumePressureIsBoundedAndRequiresValidVolume() {
+        val rising = (0 until 40).map { i ->
+            val close = 100.0 + i * 0.4
+            Candle(i * 60_000L, close - 0.2, close + 0.5, close - 0.5, close, 100.0 + i)
+        }
+        val value = AdvancedIndicatorEngine.mixVolumePressure(rising)
+        assertNotNull(value)
+        assertTrue(value!! in -100.0..100.0)
+        assertNull(AdvancedIndicatorEngine.mixVolumePressure(rising.map { it.copy(volume = null) }))
+        assertNull(AdvancedIndicatorEngine.mixVolumePressure(rising.take(10)))
+    }
+
 }
