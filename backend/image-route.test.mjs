@@ -41,7 +41,7 @@ function request(body, headers = {}) {
 }
 
 test("rejects image route without bearer authentication", async () => {
-  const response = await worker.fetch(request(JSON.stringify({ imageBase64: png, mimeType: "image/png" })), env);
+  const response = await worker.fetch(request(JSON.stringify({ requestId: "image-test-1", imageBase64: png, mimeType: "image/png" })), env);
   assert.equal(response.status, 401);
 });
 
@@ -50,7 +50,7 @@ test("rejects mismatched image MIME before calling either provider", async (t) =
   let calls = 0;
   globalThis.fetch = async () => { calls++; return Response.json({}); };
   t.after(() => { globalThis.fetch = originalFetch; });
-  const response = await worker.fetch(request(JSON.stringify({ imageBase64: png, mimeType: "image/jpeg" }), {
+  const response = await worker.fetch(request(JSON.stringify({ requestId: "image-test-2", imageBase64: png, mimeType: "image/jpeg" }), {
     authorization: makeToken(),
   }), env);
   assert.equal(response.status, 422);
@@ -69,7 +69,7 @@ test("sends a validated screenshot to both vision providers and validates their 
   };
   t.after(() => { globalThis.fetch = originalFetch; });
   const response = await worker.fetch(request(JSON.stringify({
-    imageBase64: png, mimeType: "image/png", instrument: "XAUUSD", timeframe: "M5", note: "test",
+    requestId: "image-test-3", imageBase64: png, mimeType: "image/png", instrument: "XAUUSD", timeframe: "M5", note: "test",
   }), { authorization: makeToken() }), env);
   assert.equal(response.status, 200);
   assert.equal(calls.length, 2);
@@ -78,6 +78,10 @@ test("sends a validated screenshot to both vision providers and validates their 
   assert.equal(calls.some((c) => JSON.stringify(c.body).includes("data:image/png;base64,")), true);
   assert.equal(calls.some((c) => JSON.stringify(c.body).includes("inlineData")), true);
   const payload = await response.json();
+  assert.equal(payload.contractVersion, 1);
+  assert.equal(payload.requestId, "image-test-3");
+  assert.equal(Number.isSafeInteger(payload.generatedAtMillis), true);
   assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"]);
-  assert.equal(payload.providers.every((p) => p.assessment.trend === "UNCLEAR"), true);
+  assert.equal(payload.providers.every((p) => p.requestId === "image-test-3" &&
+    p.modelVersion && Number.isSafeInteger(p.generatedAtMillis) && p.assessment.trend === "UNCLEAR"), true);
 });
