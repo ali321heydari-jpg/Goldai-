@@ -3,7 +3,9 @@ import { validateImageAnalysisInput } from "./image-input.ts";
 export interface Env {
   OPENAI_API_KEY: string;
   GEMINI_API_KEY: string;
-  PADRA_GATEWAY_TOKEN: string;
+  PADRA_JWT_SECRET: string;
+  PADRA_JWT_ISSUER: string;
+  PADRA_JWT_AUDIENCE: string;
   ALLOWED_ORIGIN?: string;
   OPENAI_MODEL?: string;
   GEMINI_MODEL?: string;
@@ -78,6 +80,55 @@ function validateAssessment(raw: any, input: AnalysisInput) {
   }
   return { bias: raw.bias, confidence: raw.confidence, evidence: raw.evidence,
     contradictions: raw.contradictions, invalidations: raw.invalidations, missingData: raw.missingData };
+}
+
+
+function decodeBase64Url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+}
+
+async function verifySessionAuthorization(request: Request, env: Env): Promise<boolean> {
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token || token.length > 8_192 || !env.PADRA_JWT_SECRET ||
+      new TextEncoder().encode(env.PADRA_JWT_SECRET).byteLength < 32 ||
+      !env.PADRA_JWT_ISSUER || !env.PADRA_JWT_AUDIENCE) return false;
+
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
+    if (header.alg !== "HS256" || header.typ !== "JWT") return false;
+    const key = await crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(env.PADRA_JWT_SECRET),
+      { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
+    );
+    const signed = new TextEncoder().encode(parts[0] + "." + parts[1]);
+    const validSignature = await crypto.subtle.verify(
+      "HMAC", key, decodeBase64Url(parts[2]), signed
+    );
+    if (!validSignature) return false;
+
+    const nowSeconds = Math.floor(Date.now() / 1_000);
+    const audience = claims.aud;
+    const audienceMatches = audience === env.PADRA_JWT_AUDIENCE ||
+      (Array.isArray(audience) && audience.includes(env.PADRA_JWT_AUDIENCE));
+    const scopes = typeof claims.scope === "string" ? claims.scope.split(/\\s+/) :
+      Array.isArray(claims.scopes) ? claims.scopes : [];
+    return validSignature &&
+      claims.iss === env.PADRA_JWT_ISSUER &&
+      audienceMatches &&
+      typeof claims.sub === "string" && claims.sub.trim().length > 0 &&
+      Number.isSafeInteger(claims.exp) && claims.exp > nowSeconds &&
+      (claims.nbf === undefined || (Number.isSafeInteger(claims.nbf) && claims.nbf <= nowSeconds)) &&
+      (claims.iat === undefined || (Number.isSafeInteger(claims.iat) && claims.iat <= nowSeconds + 60)) &&
+      scopes.includes("analysis:write");
+  } catch {
+    return false;
+  }
 }
 
 const systemPrompt = `You are a cautious market-research assistant, not an execution agent.
@@ -238,7 +289,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok" }, 200, headers);
     if (!["/v1/analyze", "/v1/analyze-image"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
     if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
-    if (!env.PADRA_GATEWAY_TOKEN || request.headers.get("authorization") !== `Bearer ${env.PADRA_GATEWAY_TOKEN}`) return json({ error: "unauthorized" }, 401, headers);
+    if (!(await verifySessionAuthorization(request, env))) return json({ error: "unauthorized" }, 401, headers);
     if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503, headers);
     const isImage = url.pathname === "/v1/analyze-image";
     const maxBody = isImage ? 2_900_000 : 256_000;
