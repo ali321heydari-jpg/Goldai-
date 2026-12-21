@@ -13,22 +13,22 @@ class MarketRegimeClassifierTest {
 
     @Test fun insufficientHistoryAbstains() {
         val result = MarketRegimeClassifier.classify(candles(10) { 100.0 + it })
-        assertEquals(setOf(MarketRegime.UNCLASSIFIED), result.labels)
+        assertEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED), result.labels)
         assertTrue(result.warnings.isNotEmpty())
         assertNull(result.volatilityRatio)
     }
 
     @Test fun monotonicWindowIsTrendingAndMultiLabelIsSupported() {
         val result = MarketRegimeClassifier.classify(candles(421) { 100.0 + it })
-        assertTrue(result.labels.contains(MarketRegime.TRENDING))
+        assertTrue(result.labels.contains(RegimeFeatureLabel.TRENDING))
         assertNotNull(result.directionalEfficiency)
     }
 
     @Test fun flatWindowIsRangingAndLowVolatilityWhenBaselineWasActive() {
         val data = candles(421, { i -> if (i < 400) 100.0 + (i % 2) * 2.0 else 100.0 }, { i -> if (i < 400) 2.0 else 0.2 })
         val result = MarketRegimeClassifier.classify(data)
-        assertTrue(result.labels.contains(MarketRegime.RANGING))
-        assertTrue(result.labels.contains(MarketRegime.LOW_VOLATILITY))
+        assertTrue(result.labels.contains(RegimeFeatureLabel.RANGING))
+        assertTrue(result.labels.contains(RegimeFeatureLabel.LOW_VOLATILITY))
     }
 
     @Test fun volatilityBaselineUsesOnlyWindowsBeforeTheClassifiedWindow() {
@@ -41,7 +41,7 @@ class MarketRegimeClassifierTest {
 
     @Test fun rejectsInvalidConfigAndUnorderedCandles() {
         val valid = candles(421) { 100.0 + it * 0.1 }
-        assertEquals(setOf(MarketRegime.UNCLASSIFIED),
+        assertEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED),
             MarketRegimeClassifier.classify(valid, MarketRegimeConfig(windowSize = 2)).labels)
         assertTrue(MarketRegimeClassifier.classify(valid.reversed()).warnings.isNotEmpty())
     }
@@ -49,6 +49,6 @@ class MarketRegimeClassifierTest {
     @Test fun volatilityExpansionIsMarkedHigh() {
         val data = candles(421, { 100.0 + it * 0.01 }, { i -> if (i < 400) 0.2 else 4.0 })
         val result = MarketRegimeClassifier.classify(data)
-        assertTrue(result.labels.contains(MarketRegime.HIGH_VOLATILITY))
+        assertTrue(result.labels.contains(RegimeFeatureLabel.HIGH_VOLATILITY))
     }
 }
