@@ -154,6 +154,42 @@ object TechnicalAnalysisEngine {
                 )
             }
 
+            advanced.macdLine?.let { line ->
+                val signal = advanced.macdSignal
+                val histogram = advanced.macdHistogram
+                if (signal != null && histogram != null) supporting += EvidenceItem(
+                    "momentum-macd-12-26-9", EvidencePolarity.NEUTRAL,
+                    "MACD(12,26,9): خط %.6f، سیگنال %.6f، هیستوگرام %.6f؛ این مقادیر مومنتوم را توصیف می‌کنند."
+                        .format(java.util.Locale.US, line, signal, histogram),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.45
+                )
+            }
+            advanced.stochasticRsiK?.let { k ->
+                val d = advanced.stochasticRsiD
+                if (d != null) supporting += EvidenceItem(
+                    "momentum-stochastic-rsi", EvidencePolarity.NEUTRAL,
+                    "Stochastic RSI: K=%.2f و D=%.2f؛ نواحی افراطی به‌تنهایی برگشت قطعی نیستند."
+                        .format(java.util.Locale.US, k, d),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.40
+                )
+            }
+            advanced.mfi14?.let { mfi ->
+                supporting += EvidenceItem(
+                    "volume-money-flow-index", EvidencePolarity.NEUTRAL,
+                    "MFI14 برابر %.2f است؛ اعتبار آن به کیفیت حجم ورودی وابسته است."
+                        .format(java.util.Locale.US, mfi),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.40
+                )
+            }
+            advanced.relativeVolumeRatio?.let { ratio ->
+                supporting += EvidenceItem(
+                    "volume-relative-20", EvidencePolarity.NEUTRAL,
+                    "حجم کندل آخر %.2f برابر میانگین ۱۴ کندل قبلی است؛ حجم به‌تنهایی جهت را مشخص نمی‌کند."
+                        .format(java.util.Locale.US, ratio),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.40
+                )
+            }
+
             // One validated, chronological, closed-candle prefix is shared by structure
             // and lifecycle calculations. This prevents provisional/future candles leaking in.
             val usableClosedCandles = usableClosedCandlesForAdvanced(
