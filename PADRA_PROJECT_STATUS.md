@@ -496,3 +496,11 @@ JWT verification is now implemented, but no trusted identity provider/session is
 Progress:
 - Phase 1 remains at its documented 46% baseline until the Android transport CI passes and an actual trusted session issuer is integrated.
 - The secure gateway gate now includes a JWT verifier and an Android transport seam, but is not production-ready or end-to-end connected.
+
+
+### Follow-up CI corrections — 2026-12-21
+- The JWT migration initially exposed two stale image-route test fixtures still using the retired static token; those fixtures were migrated to signed JWTs.
+- A subsequent signature-tampering test changed only the final base64url character, which can alter unused padding bits without changing decoded signature bytes. The test now mutates the first signature character so the cryptographic signature is definitely different.
+- The first Android compile of PadraAiGatewayClient exposed use of a nonexistent java.net.URL.fragment property; corrected to URL.ref.
+- Commits: significant signature mutation a3d827b594305b7f62b6c988bcd252ed2123c21f; URL property fix / current branch head b6a3e0c5739fb93ed955de2a04c2e22914221392.
+- CI for commit 615070ca... reached Android compilation but failed on the URL property; the backend tests passed. CI for the corrected current head is queued/running and must be checked before claiming success.
