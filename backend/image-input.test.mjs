@@ -35,3 +35,10 @@ test("rejects payloads above the 2 MiB decoded limit", () => {
   const encoded = btoa(binary);
   assert.deepEqual(validateImageAnalysisInput({ requestId: "image-test-1", imageBase64: encoded, mimeType: "image/png" }), { ok: false, reason: "invalid_base64" });
 });
+
+
+test("rejects missing, blank, and oversized image request IDs", () => {
+  assert.deepEqual(validateImageAnalysisInput({ imageBase64: png, mimeType: "image/png" }), { ok: false, reason: "invalid_schema" });
+  assert.deepEqual(validateImageAnalysisInput({ requestId: "   ", imageBase64: png, mimeType: "image/png" }), { ok: false, reason: "invalid_schema" });
+  assert.deepEqual(validateImageAnalysisInput({ requestId: "x".repeat(129), imageBase64: png, mimeType: "image/png" }), { ok: false, reason: "invalid_schema" });
+});
