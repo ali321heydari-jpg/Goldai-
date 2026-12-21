@@ -1523,3 +1523,38 @@ Do not send a final installation link or call Phase 1 complete until the full re
 - Check for state consistency when switching among the three instruments, importing separate files, rejecting a file, and returning to a previously imported instrument.
 - Extract a pure dataset registry/state reducer and unit-test per-instrument isolation before adding network transport.
 - Continue the Lightweight Charts POC separately; do not conflate native Compose Canvas with TradingView Lightweight Charts.
+
+
+## 13. Android local-analysis UI integration and verified build — 2026-12-21
+
+Current branch: `feature/market-dataset-registry`.
+
+### Implemented
+- Wired `OfflineTechnicalAnalysisEngine` into the Android «تحلیل» screen.
+- The local engine runs only when a historical CSV dataset is loaded and the user explicitly confirms all candles are closed.
+- The UI displays engine availability, descriptive rule-based bias, last imported close, EMA20/EMA50, RSI14, ATR14, latest market-structure break, approximate support/resistance, evidence and warnings.
+- No CSV or no closed-candle confirmation means no analysis. Demo candles are never sent to the directional local-analysis path.
+- The screen explicitly identifies live data and OpenAI/Gemini UI connectivity as unavailable; no trade execution or actionable order instructions are provided.
+
+### Code and verification
+- MainActivity code commit: `45dfa977fd79b463a0473af38df26e438a0f04dd`.
+- Status-document commit: `76ff7ebba6f821594137fb64e374ee18c89f1e8d`.
+- CI push run `50715620909`: completed success.
+- CI PR run `50715625772`: completed success.
+- Backend tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact: `Padra-Gold-AI-Analyst-debug`, 16,114,475 bytes, SHA-256 `bd48b9170f0471ede88b62e7e2c1ee5aaa81fd01dc6a0bd5779ec2754e00024f`, expires 2027-03-21.
+- This is CI build evidence only; no physical-device installation/acceptance test has been completed.
+
+### Remaining release blockers
+- No production gateway deployment or trusted JWT issuer/session provider.
+- No authorized provider credentials or cost/deployment approval; real OpenAI/Gemini calls are not verified.
+- No verified live market feed; HivaEx API/feed contract remains unverified.
+- Android image-analysis route is not yet wired to the normalized backend image endpoint.
+- No device-level regression, release signing, security/privacy review or production release.
+- PR #6 remains open and draft; do not imply merged.
+
+### Next exact work
+1. Inspect and implement a testable Android image-analysis gateway path using the existing secure session boundary, without inventing token issuance or embedding credentials.
+2. Add UI state handling for image request IDs, provider-specific success/failure, schema validation and privacy/size limits.
+3. Re-run backend and Android tests plus APK assembly.
+4. Keep external deployment, provider secrets, trusted identity issuer and HivaEx authorization as explicit blockers requiring user-controlled account/approval steps.
