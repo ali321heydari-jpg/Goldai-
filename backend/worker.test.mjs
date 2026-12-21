@@ -76,6 +76,16 @@ test("rejects JWT sessions without the analysis scope", async () => {
   assert.equal(response.status, 401);
 });
 
+
+test("rejects excessively long-lived JWT sessions", async () => {
+  const now = Math.floor(Date.now() / 1_000);
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: makeToken({ iat: now, exp: now + 3_600 }) }),
+    env,
+  );
+  assert.equal(response.status, 401);
+});
+
 test("rejects JWT sessions with the wrong audience", async () => {
   const response = await worker.fetch(
     request(JSON.stringify(makeInput()), { authorization: makeToken({ aud: "other-service" }) }),
