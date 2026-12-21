@@ -66,8 +66,12 @@ class InMemoryResearchMemory : ResearchMemory {
             return@synchronized ResearchMemoryAppendResult.Rejected("شناسه رکورد قبلاً ثبت شده است.")
         }
         val superseded = record.supersedesRecordId
-        if (superseded != null && superseded !in ids) {
-            return@synchronized ResearchMemoryAppendResult.Rejected("رکورد مرجع برای اصلاح پیدا نشد.")
+        if (superseded != null) {
+            val original = records.firstOrNull { it.recordId == superseded }
+                ?: return@synchronized ResearchMemoryAppendResult.Rejected("رکورد مرجع برای اصلاح پیدا نشد.")
+            if (original.subjectRef != record.subjectRef || original.kind != record.kind) {
+                return@synchronized ResearchMemoryAppendResult.Rejected("رکورد اصلاحی باید به همان موضوع و نوع رکورد تعلق داشته باشد.")
+            }
         }
         records += record.copy()
         ids += record.recordId
