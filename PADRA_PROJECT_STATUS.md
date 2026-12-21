@@ -313,3 +313,41 @@ CI run 50706802259 for mapper/tests:
 - Android unit tests: not yet concluded.
 - APK assembly: not yet concluded.
 Do not infer success from queued/in-progress state.
+
+
+## 16. Provider failure identity and mapper hardening — 2026-12-21
+
+### Changes implemented
+- Backend /v1/analyze now preserves the identity of the provider that failed. A rejected OpenAI call remains provider: OPENAI; a rejected Gemini call remains provider: GEMINI. The request ID is retained on failure records.
+- Backend image-analysis failure records also preserve provider identity instead of emitting the anonymous FAILED provider.
+- Research consensus excludes failed provider records by accepting only valid BULLISH, BEARISH or NEUTRAL assessments.
+- Android mapper no longer silently ignores anonymous FAILED records. Unknown/anonymous provider identities invalidate the envelope; identified provider errors are recorded under the correct provider.
+- Backend tests now assert provider identity and request ID on a provider failure.
+- Android tests cover one successful provider alongside one identified failure, and reject anonymous failure identity.
+
+Files changed:
+- backend/worker.ts
+- backend/worker.test.mjs
+- app/src/main/java/com/goldai/analyst/analysis/BackendAiResponseMapper.kt
+- app/src/test/java/com/goldai/analyst/analysis/BackendAiResponseMapperTest.kt
+
+Commits:
+- Backend identity preservation: f154ba3b3ddba89433e270add5f248cd3625d22b
+- Backend test update: 680ad6fcd14323602d28d672fceaf77e9b605d57
+- Android mapper hardening: 3bdf07ff23d0e2a9bfd32357989adb68b5cf7489
+- Android tests / branch HEAD at this update: f125fe1170a80adb03f7c8a0a4f6f31b21f78d4f
+
+Verification:
+- Previous branch-head CI run 50706869909 completed successfully for commit 49c65ff8392ced3ae32be04c2de3f9468e20d258; this predates the provider-failure identity changes and does not verify them.
+- CI run 50707124194 was queued for the new head when checked. No success is claimed for the latest changes until that run completes.
+- All provider calls in automated tests remain mocked. No live OpenAI/Gemini provider call, gateway deployment, or authenticated Android network transport has been verified.
+
+Remaining integration gaps:
+1. JSON serialization/deserialization and authenticated Android network transport are still absent.
+2. Android consensus recomputation needs direct parity tests for unanimous, conflicting, neutral, and single-provider cases.
+3. Secure gateway deployment, credential provisioning, and real provider smoke tests require explicit deployment credentials/authorization and are not represented as complete.
+
+Progress:
+- Phase 1 remains 46% until this change set passes CI and additional release gates move.
+- AI contracts/mapping gate remains 55% because this is still transport-neutral mapping, not a connected Android client.
+- Wider ecosystem work remains architecture-only; no Phase 2 service is deployed.
