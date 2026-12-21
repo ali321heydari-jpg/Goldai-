@@ -117,6 +117,8 @@ class MainActivity : ComponentActivity() {
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
+    var chatDraft by remember { mutableStateOf("") }
+    var chatMessages by remember { mutableStateOf(listOf("PADRA" to "سلام. من دستیار محلی PADRA هستم. می‌توانم راهنمای برنامه و خلاصهٔ گزارش CSV را ارائه کنم. اتصال گفت‌وگوی هوش مصنوعی آنلاین هنوز فعال نیست.")) }
     var selectedMediaUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var selectedMediaTypes by remember { mutableStateOf<Map<Uri, String>>(emptyMap()) }
     var selectedAudio by remember { mutableStateOf<Uri?>(null) }
@@ -283,8 +285,8 @@ class MainActivity : ComponentActivity() {
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (spoken.isNotBlank()) {
                 voiceTranscript = spoken
-                analysisNote = listOf(analysisNote, spoken).filter { it.isNotBlank() }.joinToString("\n")
-                voiceStatus = "گفتار به متن تبدیل شد؛ متن به توضیحات درخواست افزوده شد."
+                if (tab == "مکالمه") chatDraft = listOf(chatDraft, spoken).filter { it.isNotBlank() }.joinToString(" ") else analysisNote = listOf(analysisNote, spoken).filter { it.isNotBlank() }.joinToString("\n")
+                voiceStatus = if (tab == "مکالمه") "گفتار به متن تبدیل شد؛ متن را بررسی و ارسال کن." else "گفتار به متن تبدیل شد؛ متن به توضیحات درخواست افزوده شد."
             } else voiceStatus = "متنی از گفتار دریافت نشد."
         } else voiceStatus = "ورودی صوتی لغو شد یا سرویس تشخیص گفتار در دسترس نبود."
     }
@@ -375,8 +377,8 @@ class MainActivity : ComponentActivity() {
     } else null
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
-        bottomBar={NavigationBar { listOf("نمودار","تحلیل","درباره").forEach { item ->
-            NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Text(when(item){"نمودار"->"⌁";"تحلیل"->"◎";else->"ⓘ"})},label={Text(item)})
+        bottomBar={NavigationBar { listOf("نمودار","تحلیل","مکالمه","درباره").forEach { item ->
+            NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Text(when(item){"نمودار"->"⌁";"تحلیل"->"◎";"مکالمه"->"◉";else->"ⓘ"})},label={Text(item)})
         } }}
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=20.dp)) {
@@ -721,6 +723,43 @@ class MainActivity : ComponentActivity() {
                     MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
                     MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
                     Text("ورودی: $market • تایم‌فریم: $timeframe • فقط CSV تاریخی و کندل‌های تأییدشده. این گزارش آموزشی است و سیگنال یا دستور معامله تولید نمی‌کند.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                } } }
+            } else if(tab=="مکالمه") {
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("مکالمه با PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    Text("نسخهٔ محلی: پاسخ‌ها از راهنمای برنامه و گزارش CSV همین دستگاه ساخته می‌شوند؛ این بخش هنوز به مدل هوش مصنوعی آنلاین متصل نیست.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary)
+                    chatMessages.forEach { (speaker,message) ->
+                        Surface(color=if(speaker=="شما") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text(speaker,fontWeight=FontWeight.Bold,fontSize=11.sp)
+                                Text(message,fontSize=13.sp)
+                            }
+                        }
+                    }
+                    OutlinedTextField(value=chatDraft,onValueChange={chatDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("پیامت را بنویس")},placeholder={Text("مثلاً گزارش فعلی چه محدودیت‌هایی دارد؟")},minLines=2)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Button(onClick={
+                            val question=chatDraft.trim()
+                            if(question.isNotEmpty()) {
+                                val result=offlineAnalysis
+                                val answer = when {
+                                    question.contains("تحلیل") || question.contains("گزارش") || question.contains("وضعیت") -> when {
+                                        result==null -> "هنوز گزارش CSV تأییدشده‌ای آماده نیست. از بخش نمودار فایل کندل تاریخی وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن. دادهٔ نمایشی Demo مبنای تحلیل نیست."
+                                        !result.isAvailable -> "گزارش در دسترس نیست: ${result.status}. ${result.warnings.joinToString(" ")}"
+                                        else -> "خلاصهٔ گزارش محلی: ${when(result.bias){OfflineDirectionalBias.BULLISH->"تمایل توصیفی صعودی";OfflineDirectionalBias.BEARISH->"تمایل توصیفی نزولی";OfflineDirectionalBias.NEUTRAL->"خنثی"}}. آخرین قیمت فایل: ${result.latestClose}. EMA20: ${result.ema20}; EMA50: ${result.ema50}; RSI14: ${result.rsi14}; ATR14: ${result.atr14}. این گزارش تاریخی و قانون‌محور است؛ دادهٔ زنده، خبر یا توصیهٔ معامله ندارد."
+                                    }
+                                    question.contains("داده") || question.contains("csv",ignoreCase=true) || question.contains("فایل") -> "در بخش نمودار، CSV با ستون‌های timestamp, open, high, low, close وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن."
+                                    question.contains("صدا") || question.contains("میکروفون") -> "دکمهٔ میکروفون را بزن. متن تشخیص‌داده‌شده در کادر پیام قرار می‌گیرد و پیش از ارسال قابل ویرایش است."
+                                    question.contains("آنلاین") || question.contains("هوش مصنوعی") || question.contains("چرا") -> "اتصال مدل آنلاین هنوز فعال نشده است؛ سرویس امن HTTPS و نشست احراز هویت معتبر لازم است. این دستیار وانمود نمی‌کند به مدل آنلاین وصل است."
+                                    else -> "در نسخهٔ فعلی می‌توانم راهنمای ورود CSV، محدودیت‌های تحلیل محلی و خلاصهٔ گزارش موجود را پاسخ بدهم. برای خلاصهٔ گزارش بنویس «گزارش را توضیح بده»."
+                                }
+                                chatMessages = chatMessages + ("شما" to question) + ("PADRA" to answer)
+                                chatDraft = ""
+                            }
+                        },modifier=Modifier.weight(1f),enabled=chatDraft.isNotBlank()) { Text("ارسال پیام") }
+                        OutlinedButton(onClick={microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)}) { Text("🎙️") }
+                    }
+                    Text(voiceStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
