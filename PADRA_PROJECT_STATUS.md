@@ -294,3 +294,22 @@ Wider ecosystem Phase 2 groundwork is tracked separately. Existing product/idea 
 - Resolve provider failure identity in the backend envelope (currently failed calls are represented as generic FAILED, losing which provider failed).
 - Add Android-side consensus recomputation tests against backend parity cases.
 - Continue ecosystem architecture groundwork in a separate phase plan without diverting the MVP's critical path.
+
+
+## 15. Wider ecosystem phase plan — 2026-12-21
+
+Added `docs/PADRA_ECOSYSTEM_PHASE_PLAN.md` defining:
+- Phase 1: Gold AI Analyst MVP and its release gates.
+- Phase 2: shared identity/session, entitlements, Knowledge Vault/Research Memory, AI gateway/agent runtime and API platform.
+- Phase 3: Academy, Research Room, Search, companion indicator and creator tools.
+- Phase 4: Workflow Studio, Business OS, Personal AI Agent and Decision Lab.
+- Phase 5: marketplace, community and multiregion expansion.
+
+This is architecture groundwork only. Phase 1 remains the active implementation priority; Phase 2 services are not deployed. The plan includes readiness gates to prevent premature shared-platform implementation and sets explicit security, privacy, authorization and regulated-finance boundaries.
+
+CI run 50706802259 for mapper/tests:
+- Current job state at update: in_progress.
+- Backend validation step: success.
+- Android unit tests: not yet concluded.
+- APK assembly: not yet concluded.
+Do not infer success from queued/in-progress state.
