@@ -504,3 +504,49 @@ Progress:
 - The first Android compile of PadraAiGatewayClient exposed use of a nonexistent java.net.URL.fragment property; corrected to URL.ref.
 - Commits: significant signature mutation a3d827b594305b7f62b6c988bcd252ed2123c21f; URL property fix / current branch head b6a3e0c5739fb93ed955de2a04c2e22914221392.
 - CI for commit 615070ca... reached Android compilation but failed on the URL property; the backend tests passed. CI for the corrected current head is queued/running and must be checked before claiming success.
+
+
+## 20. CI verification and deterministic regime baseline — 2026-12-21
+
+### Gateway transport/JWT verification
+The Android gateway transport and backend JWT code at commit `b6a3e0c5739fb93ed955de2a04c2e22914221392` passed the complete GitHub Actions build:
+- Push run `50708313995`: success.
+- Pull-request run `50708336266`: success.
+- Both runs passed backend gateway/media validation, Android unit tests, debug APK assembly and artifact upload.
+
+This closes the CI verification gap for the transport/JWT code at that commit. It does not establish a deployed gateway, a trusted session issuer, real provider connectivity, or a production Android sign-in flow.
+
+### Deterministic Market Regime Classifier baseline added
+Added:
+- `app/src/main/java/com/goldai/analyst/analysis/MarketRegimeClassifier.kt`
+- `app/src/test/java/com/goldai/analyst/analysis/MarketRegimeClassifierTest.kt`
+
+The baseline:
+- Uses multi-label descriptive states: TRENDING, RANGING, HIGH_VOLATILITY, LOW_VOLATILITY, and UNCLASSIFIED.
+- Measures directional efficiency over a completed trailing window.
+- Compares current-window mean true range against a median baseline made only from windows strictly preceding the classified window.
+- Rejects invalid/out-of-order inputs, invalid thresholds and insufficient history into UNCLASSIFIED.
+- Carries classifier version, as-of timestamp, feature values, sample count and explicit limitations.
+- Is a deterministic threshold baseline, not a trained ML model and not a directional forecast.
+
+The initial tests cover insufficient history, trending/ranging labels, low/high volatility, invalid configuration and ordering, and the historical-only volatility baseline. The test and source commits are newer than the last verified CI runs; their CI status is not yet verified.
+
+### Progress update
+The gateway transport/JWT code foundation is now CI-verified. Gate 5 (secure gateway and authenticated Android transport) is estimated at 25% because trusted identity/session issuance, deployment, secret provisioning/rotation, rate limiting and real end-to-end provider verification remain absent. Other gate values remain unchanged.
+
+Phase 1 gate estimates:
+1. Android shell/demo workspace: 100%.
+2. Historical CSV/offline analysis: 100%.
+3. Deterministic analysis/evidence/data-quality foundation: 75%.
+4. AI provider contracts/normalized mapping: 55%.
+5. Secure gateway/authenticated transport: 25%.
+6. Verified live market data source/adapter: 0%.
+7. End-to-end integration/UI states/regression QA: 40%.
+8. Release signing/security/install-upgrade verification: 0%.
+
+Estimated Phase 1 completion: **49%** (rounded mean). This is not a quality score or release-readiness claim.
+
+Next:
+- Verify CI for the new regime classifier and tests; fix any failures before adding dependent work.
+- Add a leakage-safe chronological evaluation harness and baseline metrics before any training.
+- Keep HivaEx live integration deferred until explicitly resumed and a documented/authorized feed contract is established.
