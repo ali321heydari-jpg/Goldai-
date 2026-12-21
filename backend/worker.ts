@@ -317,6 +317,16 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok" }, 200, headers);
+    if (url.pathname === "/health/ready" && request.method === "GET") {
+      const checks = {
+        jwtVerifierConfigured: Boolean(env.PADRA_JWT_SECRET && new TextEncoder().encode(env.PADRA_JWT_SECRET).byteLength >= 32 && env.PADRA_JWT_ISSUER && env.PADRA_JWT_AUDIENCE),
+        openAiConfigured: Boolean(env.OPENAI_API_KEY),
+        geminiConfigured: Boolean(env.GEMINI_API_KEY),
+        padraModelConfigured: Boolean(env.PADRA_AI_ENDPOINT && env.PADRA_AI_API_KEY),
+      };
+      const ready = checks.jwtVerifierConfigured && checks.openAiConfigured && checks.geminiConfigured;
+      return json({ status: ready ? "ready" : "not_ready", ready, checks }, ready ? 200 : 503, headers);
+    }
     if (!["/v1/analyze", "/v1/analyze-image"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
     if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
     if (!(await verifySessionAuthorization(request, env))) return json({ error: "unauthorized" }, 401, headers);
