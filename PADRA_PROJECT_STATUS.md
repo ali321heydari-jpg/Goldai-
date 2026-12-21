@@ -172,3 +172,33 @@ Verification at start of this work session:
 - Branch HEAD: `058cfc8995e7b35e265277890fa29072f2439ea6`
 - GitHub Actions run 50705516875 for this HEAD completed successfully.
 - This session's repository audit changed no application source code. No real provider call or deployment was performed.
+
+
+## 11. Dual-provider consensus implementation — 2026-12-21
+
+Implemented in this work session:
+- Backend market-analysis requests now require a non-empty `requestId` (maximum 128 characters), establishing request/response correlation.
+- OpenAI and Gemini provider results now include configured model identity (`modelVersion`).
+- The market-analysis route now returns a versioned normalized envelope with `contractVersion`, `requestId`, generation/data timestamps, normalized per-provider result fields, and a deterministic research-consensus object.
+- Consensus is fail-closed: it requires at least two valid directional provider assessments and a strict majority. Neutral-only, conflicting, missing, or single-provider outcomes abstain.
+- Model confidence is retained as metadata and is not used to weight votes.
+- Added backend tests for normalized response metadata, neutral abstention, single-provider failure abstention, and missing request ID rejection.
+
+Files changed:
+- `backend/worker.ts`
+- `backend/worker.test.mjs`
+
+Commit sequence:
+- Worker implementation commit: `f8b07d51c9b852d5030698cd8c464afa4c826dd5`
+- Backend test commit / current branch HEAD at audit: `14596cb51cec42d9eba9eb0b17d27f80b1be4969`
+
+Verification:
+- GitHub Actions push run `50706345220` (run 303) was observed queued, then its build job was in progress.
+- No successful CI conclusion has yet been verified for this commit; do not treat tests as passed until the run completes.
+- Provider calls remain mocked in CI. No real OpenAI/Gemini credentials, deployment, or live provider calls were used.
+- This is a backend response-contract improvement, not yet the full Android-to-gateway integration. Android transport/authentication and contract mapping remain outstanding.
+
+Next parallel tracks:
+1. Add contract-mapping tests between this normalized envelope and Android `AiAnalysisResponse` / `AiConsensusEngine`.
+2. Build the first PADRA-owned intelligence dataset specification: task definition, label guide, temporal split, baseline and evaluation report.
+3. Keep HivaEx live chart work deferred to the next session as agreed.
