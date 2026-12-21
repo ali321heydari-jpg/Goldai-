@@ -564,3 +564,16 @@ Next:
   - `app/src/test/java/com/goldai/analyst/analysis/MarketRegimeClassifierTest.kt`
 - Fix commits: `2637f9b7628b86ea8eae227b243f630f5604c30b` and `85727f0244cfccc975f393edf072822dd63eb6b8`.
 - PR #6 workflow run `50709093328` was queued for the corrected head when this note was written. Do not claim Android tests or APK assembly pass until it completes.
+
+## 21. Explicit next-session commitment: HivaEx live chart data — 2026-12-21
+
+**User-confirmed scope and handoff:** The next working session must resume the HivaEx chart/data integration investigation directly, without reopening the product-scope discussion. The agreed target is to investigate and, if a verifiable and authorized feed is available, connect both:
+1. Iranian melted-gold **mazaneh** chart/data.
+2. International gold **ounce (XAU/USD)** chart/data.
+
+This is an explicit continuation commitment, not a claim that the connection already exists. Start by inspecting the actual HivaEx public chart/site behavior and any officially documented or otherwise authorized data/export interface for both instruments. Establish the real payload, units, timestamps, update cadence, candle intervals, and open/closed-candle semantics before writing an adapter. Then implement and test the read-only provider adapter and connect it to PADRA's chart/data repository.
+
+**Do not ask the user to re-explain or re-approve this scope.** The agreed scope is both mazaneh and ounce from HivaEx. Keep the integration read-only: no login credentials unless genuinely required and explicitly authorized, no order placement, no trade execution, and no money movement. Do not invent endpoints, scrape private authenticated interfaces, or label data as live until real received data and freshness are validated. If HivaEx exposes no authorized usable feed, document the exact blocker and the closest supported alternative rather than pretending the integration is complete.
+
+The previous deferral applied only to the earlier AI-engine work session; it is now the next-session priority.
+
