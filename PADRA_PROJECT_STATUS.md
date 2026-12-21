@@ -632,3 +632,11 @@ CI:
 - Corrected `RegimeEvaluationMetricsCalculator` to average only labels observed in ground truth or predictions, in stable enum order. This follows the conventional observed-label macro-F1 interpretation; per-label metrics remain available for those observed classes.
 - Fix commit: `51f3ee83a551949031d9af77992b6d84a3e90bca`.
 - CI for the correction is pending. No classifier performance claim or phase-progress increase is made.
+
+
+### Image-analysis response contract normalization — 2026-12-21
+- `/v1/analyze-image` now requires a bounded non-empty `requestId`, echoes it at envelope and provider level, and returns `contractVersion`, `generatedAtMillis`, provider identity, model version, provider generation time, and the validated visual assessment (or explicit provider error).
+- This keeps screenshot interpretation distinct from candle-based directional research consensus; image observations are not silently coerced into market bias or trading instructions.
+- Added/updated backend validation and route fixtures to assert request identity and normalized response metadata.
+- Commits: worker envelope `b36c451235206d05a71b4e88d29ba0552665e1c1`; input fixtures `1af91ba7cf1c0d05936d18b0470114d86703b731`; route fixtures `5d46f7bc165a29e6a7d3c8217763fa795761c246`.
+- Android image-route decoding/UI integration is still outstanding; no claim that uploaded screenshots are currently connected end-to-end in the Android app.
