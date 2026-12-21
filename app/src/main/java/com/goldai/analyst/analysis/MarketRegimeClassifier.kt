@@ -54,7 +54,9 @@ object MarketRegimeClassifier {
         ) return unavailable(candles.lastOrNull()?.timestampMillis ?: 0L, candles.size,
             "کندل‌ها نامعتبر یا از نظر زمانی نامرتب‌اند.")
 
-        val required = config.windowSize + config.volatilityBaselineWindows + 1
+        // Baseline windows are rolling and overlap. Include the target window plus
+        // enough prior candles to construct the requested number of prior windows.
+        val required = 2 * config.windowSize + config.volatilityBaselineWindows - 1
         if (candles.size < required) return unavailable(candles.lastOrNull()?.timestampMillis ?: 0L,
             candles.size, "برای طبقه‌بندی به حداقل $required کندل بسته‌شده نیاز است.")
 
@@ -118,7 +120,7 @@ object MarketRegimeClassifier {
 
     private fun unavailable(timestamp: Long, count: Int, reason: String) = MarketRegimeAssessment(
         asOfMillis = timestamp,
-        labels = setOf(MarketRegime.UNCLASSIFIED),
+        labels = setOf(RegimeFeatureLabel.UNCLASSIFIED),
         directionalEfficiency = null,
         windowAtr = null,
         baselineAtr = null,
