@@ -11,6 +11,7 @@ const env = {
 
 function makeInput() {
   return {
+    requestId: "fixture-request-1",
     instrument: "XAUUSD",
     timeframe: "M5",
     asOfMillis: 50,
@@ -91,6 +92,10 @@ test("queries both providers and keeps Gemini key out of URL", async (t) => {
   assert.equal(gemini.headers.get("x-goog-api-key"), "gemini-test-secret");
   const payload = await response.json();
   assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"], JSON.stringify(payload.providers));
+  assert.equal(payload.contractVersion, 1);
+  assert.equal(payload.requestId, "fixture-request-1");
+  assert.equal(payload.consensus.bias, "ABSTAIN");
+  assert.equal(payload.providers.every((p) => p.requestId === "fixture-request-1"), true);
 });
 
 test("rejects impossible RSI input before provider calls", async () => {
@@ -125,4 +130,26 @@ test("rejects provider evidence that cites a candle absent from the request", as
   const payload = await response.json();
   assert.equal(payload.providers.filter((p) => p.provider === "FAILED").length, 2);
   assert.equal(payload.providers.every((p) => p.error.includes("evidence")), true);
+});
+
+
+test("returns abstention when only one provider succeeds", async (t) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("api.openai.com")) return Response.json({ choices: [{ message: { content: JSON.stringify({ bias: "BULLISH", confidence: 0.8, evidence: [{ id: "last-close", summary: "Fixture evidence", candleTimeMillis: 50 }], contradictions: [], invalidations: [], missingData: [] }) } }] });
+    return new Response("provider unavailable", { status: 503 });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const response = await worker.fetch(request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }), env);
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.consensus.bias, "ABSTAIN");
+  assert.equal(payload.consensus.acceptedProviders.length, 1);
+  assert.equal(payload.providers.filter((p) => p.provider === "FAILED").length, 1);
+});
+
+test("rejects missing request id before provider calls", async () => {
+  const input = makeInput(); delete input.requestId;
+  const response = await worker.fetch(request(JSON.stringify(input), { authorization: "Bearer gateway-test-token" }), env);
+  assert.equal(response.status, 422);
 });
