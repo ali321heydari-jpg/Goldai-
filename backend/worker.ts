@@ -9,6 +9,9 @@ export interface Env {
   ALLOWED_ORIGIN?: string;
   OPENAI_MODEL?: string;
   GEMINI_MODEL?: string;
+  PADRA_AI_ENDPOINT?: string;
+  PADRA_AI_API_KEY?: string;
+  PADRA_AI_MODEL?: string;
 }
 
 type AnalysisInput = {
@@ -239,10 +242,36 @@ async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
   return { provider: "GEMINI", modelVersion: model, assessment: validateImageAssessment(JSON.parse(content)) };
 }
 
-type ProviderResult = { provider: "OPENAI" | "GEMINI"; modelVersion: string; assessment: ReturnType<typeof validateAssessment> };
+
+/**
+ * PADRA-owned model gateway adapter. The endpoint must be operated by PADRA and
+ * host a separately versioned/tuned model; this is not an alias for either vendor.
+ * Missing endpoint/credential is reported as an unavailable third provider.
+ */
+async function askPadraAI(env: Env, input: AnalysisInput) {
+  const endpoint = env.PADRA_AI_ENDPOINT || "";
+  const key = env.PADRA_AI_API_KEY || "";
+  if (!endpoint || !key) throw new Error("PADRA local AI service is not configured.");
+  const url = new URL(endpoint);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("PADRA AI endpoint must be a clean HTTPS URL.");
+  }
+  const model = env.PADRA_AI_MODEL || "padra-gold-research-v1";
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ model, task: "GOLD_MARKET_EVIDENCE_REVIEW", input, responseFormat: "padra-assessment-v1" }),
+  });
+  if (!response.ok) throw new Error(`PADRA AI service HTTP ${response.status}`);
+  const body: any = await response.json();
+  const assessment = validateAssessment(body.assessment ?? body, input);
+  return { provider: "PADRA_LOCAL" as const, modelVersion: String(body.modelVersion || model), assessment };
+}
+
+type ProviderResult = { provider: "OPENAI" | "GEMINI" | "PADRA_LOCAL"; modelVersion: string; assessment: ReturnType<typeof validateAssessment> };
 
 function buildResearchConsensus(results: PromiseSettledResult<ProviderResult>[], input: AnalysisInput, generatedAtMillis: number) {
-  const providerNames = ["OPENAI", "GEMINI"] as const;
+  const providerNames = ["OPENAI", "GEMINI", "PADRA_LOCAL"] as const;
   const providers = results.map((result, index) => {
     if (result.status === "rejected") return {
       requestId: input.requestId,
@@ -330,7 +359,7 @@ export default {
       }, 200, headers);
     }
     if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
-    const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
+    const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input), askPadraAI(env, input)]);
     return json(buildResearchConsensus(results, input, Date.now()), 200, headers);
   },
 };
