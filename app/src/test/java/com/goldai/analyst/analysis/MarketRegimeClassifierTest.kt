@@ -11,6 +11,18 @@ class MarketRegimeClassifierTest {
             Candle(i * 60_000L, close, close + half, close - half, close)
         }
 
+
+    @Test fun rollingBaselineRequiresExactlyItsActualHistoricalFootprint() {
+        val config = MarketRegimeConfig(windowSize = 20, volatilityBaselineWindows = 20)
+        val oneShort = MarketRegimeClassifier.classify(candles(58) { 100.0 + it * 0.1 }, config)
+        assertEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED), oneShort.labels)
+        assertTrue(oneShort.warnings.single().contains("59"))
+
+        val exact = MarketRegimeClassifier.classify(candles(59) { 100.0 + it * 0.1 }, config)
+        assertNotEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED), exact.labels)
+        assertEquals(59, exact.sampleCount)
+    }
+
     @Test fun insufficientHistoryAbstains() {
         val result = MarketRegimeClassifier.classify(candles(10) { 100.0 + it })
         assertEquals(setOf(RegimeFeatureLabel.UNCLASSIFIED), result.labels)
