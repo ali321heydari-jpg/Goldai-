@@ -671,3 +671,14 @@ CI:
 - Commits: coordinator `d782b92bce690c4ab7467aae5d0cd602f19622de`; tests `f5c74072257990b297d3a423c07fd9041a4409b4`.
 - This is an orchestration seam with mocked/fail-closed coverage, not a production Android UI hookup. No production identity issuer, deployed gateway URL, live provider request, or user-session integration exists yet.
 - CI verification pending for these commits; do not increase Phase 1 progress until the full workflow passes.
+
+
+## 14. اتصال موتور تحلیل محلی به رابط اندروید — 2026-12-21
+
+- صفحه «تحلیل» اکنون در صورت ورود CSV تاریخی و تأیید صریح بسته‌بودن همه کندل‌ها، `OfflineTechnicalAnalysisEngine` را اجرا و نتیجه را در UI نمایش می‌دهد.
+- خروجی UI شامل وضعیت تازگی/کفایت داده، برداشت قانون‌محور توصیفی، EMA20/50، RSI14، ATR14، آخرین BOS، حمایت/مقاومت تقریبی، شواهد و هشدارها است.
+- داده Demo هرگز به موتور تحلیل جهت‌دار داده نمی‌شود؛ بدون CSV یا بدون تأیید کندل‌های بسته، تحلیل متوقف می‌ماند.
+- خروجی فقط آموزشی و تاریخی است؛ هیچ سفارش، سیگنال اجرایی یا نقطه ورود/خروج ساخته نمی‌شود.
+- همچنان OpenAI/Gemini در UI متصل نیستند؛ نشست امن/issuer و پیکربندی Gateway لازم است. داده زنده و اتصال HivaEx نیز هنوز تأیید نشده است.
+- تغییر کد در commit: `45dfa977fd79b463a0473af38df26e438a0f04dd`.
+- CI این commit هنوز باید اجرا و نتیجه تست Android و APK بررسی شود؛ تا آن زمان این اتصال «پیاده‌سازی‌شده، تأیید CI در انتظار» محسوب می‌شود.
