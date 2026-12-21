@@ -12,7 +12,7 @@ class MarketRegimeEvaluationTest {
     @Test fun chronologicalSplitPreservesOrderAndAppliesEmbargo() {
         val result = ChronologicalRegimeSplitter.split(samples(100), 0.6, 0.2, 3)!!
         assertEquals(60, result.training.size)
-        assertEquals(14, result.validation.size)
+        assertEquals(17, result.validation.size)
         assertEquals(17, result.test.size)
         assertEquals(6, result.embargoedCount)
         assertTrue(result.isDisjoint)
