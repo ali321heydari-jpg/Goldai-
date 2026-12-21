@@ -10,6 +10,7 @@ export interface Env {
 }
 
 type AnalysisInput = {
+  requestId: string;
   instrument: "XAUUSD" | "GOLD18_IR" | "MELTED_GOLD_IR";
   timeframe: "M1" | "M5" | "M10" | "M15" | "M30" | "H1" | "H2";
   asOfMillis: number;
@@ -27,7 +28,7 @@ const json = (body: unknown, status = 200, extraHeaders?: Headers) => {
 };
 
 function validInput(x: any): x is AnalysisInput {
-  if (!x || !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR"].includes(x.instrument)) return false;
+  if (!x || typeof x.requestId !== "string" || !x.requestId.trim() || x.requestId.length > 128 || !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR"].includes(x.instrument)) return false;
   if (!["M1", "M5", "M10", "M15", "M30", "H1", "H2"].includes(x.timeframe)) return false;
   if (!Number.isSafeInteger(x.asOfMillis) || x.asOfMillis <= 0) return false;
   if (typeof x.source !== "string" || !x.source.trim() || Array.isArray(x.candles) === false) return false;
@@ -128,7 +129,7 @@ async function askOpenAI(env: Env, input: AnalysisInput) {
   const body: any = await response.json();
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("OpenAI returned no structured content");
-  return { provider: "OPENAI", assessment: validateAssessment(JSON.parse(content), input) };
+  return { provider: "OPENAI", modelVersion: env.OPENAI_MODEL || "gpt-4o-mini", assessment: validateAssessment(JSON.parse(content), input) };
 }
 
 async function askGemini(env: Env, input: AnalysisInput) {
@@ -143,7 +144,7 @@ async function askGemini(env: Env, input: AnalysisInput) {
   const body: any = await response.json();
   const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
   if (!content) throw new Error("Gemini returned no structured content");
-  return { provider: "GEMINI", assessment: validateAssessment(JSON.parse(content), input) };
+  return { provider: "GEMINI", modelVersion: model, assessment: validateAssessment(JSON.parse(content), input) };
 }
 
 async function askOpenAIImage(env: Env, input: any) {
@@ -184,6 +185,30 @@ async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
   const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
   if (!content) throw new Error("Gemini returned no image assessment");
   return { provider: "GEMINI", assessment: validateImageAssessment(JSON.parse(content)) };
+}
+
+type ProviderResult = { provider: "OPENAI" | "GEMINI"; modelVersion: string; assessment: ReturnType<typeof validateAssessment> };
+
+function buildResearchConsensus(results: PromiseSettledResult<ProviderResult>[], input: AnalysisInput, generatedAtMillis: number) {
+  const providers = results.map((result) => {
+    if (result.status === "rejected") return { provider: "FAILED", error: result.reason instanceof Error ? result.reason.message : "provider_error" };
+    const { provider, modelVersion, assessment } = result.value;
+    return { requestId: input.requestId, provider, modelVersion, bias: assessment.bias,
+      summary: assessment.evidence.map((item: any) => item.summary).join(" ") || "ارزیابی بدون شواهد جهت‌دار.",
+      evidenceIds: assessment.evidence.map((item: any) => item.id),
+      limitations: [...assessment.contradictions, ...assessment.invalidations, ...assessment.missingData],
+      generatedAtMillis, dataAsOfMillis: input.asOfMillis, confidence: assessment.confidence, evidence: assessment.evidence };
+  });
+  const eligible = providers.filter((p: any) => p.provider !== "FAILED" && ["BULLISH", "BEARISH"].includes(p.bias));
+  const bullish = eligible.filter((p: any) => p.bias === "BULLISH").length;
+  const bearish = eligible.filter((p: any) => p.bias === "BEARISH").length;
+  const total = eligible.length;
+  const agreementRatio = total === 0 ? 0 : Math.max(bullish, bearish) / total;
+  const bias = total >= 2 && bullish > total / 2 ? "BULLISH" : total >= 2 && bearish > total / 2 ? "BEARISH" : "ABSTAIN";
+  return { contractVersion: 1, requestId: input.requestId, generatedAtMillis, dataAsOfMillis: input.asOfMillis, providers,
+    consensus: { bias, acceptedProviders: eligible.map((p: any) => p.provider), agreementRatio,
+      rationale: bias === "ABSTAIN" ? "برای جمع‌بندی پژوهشی حداقل دو نظر جهت‌دار معتبر و همسو لازم است؛ اختلاف یا کمبود پاسخ به امتناع منجر می‌شود." : "نظر اکثریت سختِ ارائه‌دهندگان معتبر ثبت شد؛ این نتیجه صرفاً پژوهشی است." },
+    note: "این خروجی پژوهشی است، نه سیگنال یا دستور معامله. پاسخ مدل‌ها تا بررسی مستقل شواهد و زمان، غیرقابل‌اعتماد است." };
 }
 
 function cors(origin: string, allowed: string) {
@@ -229,9 +254,6 @@ export default {
     }
     if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
     const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
-    const providers = results.map((r) => r.status === "fulfilled" ? r.value :
-      { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
-    return json({ requestAsOfMillis: input.asOfMillis, providers,
-      note: "Provider opinions are independent research inputs. A deterministic validator must verify evidence and timestamps before any consensus or trading scenario is shown." }, 200, headers);
+    return json(buildResearchConsensus(results, input, Date.now()), 200, headers);
   },
 };
