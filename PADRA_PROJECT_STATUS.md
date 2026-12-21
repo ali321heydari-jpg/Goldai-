@@ -892,3 +892,13 @@ CI:
 - The first iteration is explicitly local-only: it answers app/CSV workflow questions and can summarize the currently available local CSV analysis; it does not claim to be connected to OpenAI/Gemini or a hosted PADRA model.
 - Reused the existing microphone speech-to-text flow so dictated text is placed into the chat composer when the conversation tab is active. The user reviews and sends it; speech output remains device TTS, not live voice conversation.
 - The online chat service, secure session/JWT issuance, live market feed, and true conversational voice remain unimplemented. This checkpoint is awaiting Android CI compilation and APK artifact verification; do not distribute it as a verified build until CI succeeds.
+
+
+## 2026-12-21 — Local conversation UI: CI verified and APK packaged
+
+- Source commit: `b4180cec341d652e4e4ada7b344d29881fa29204` on `feature/market-dataset-registry`.
+- GitHub Actions run `50737514683` completed successfully: backend gateway/media validation tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact `17410972324` downloaded and archive integrity checked. Extracted APK: `16,639,748` bytes; SHA-256 `cd87858463c0df434506b3ffd540bd41c3859bee2b0e55c98fb1977130d49d4d`.
+- Consolidated package `PADRA-Delivery-Bundle-2026-12-21.zip` contains the APK and Persian installation/capability note; archive SHA-256 `b959be5a7c5ee6d07210087c075d9178aa6bbe38133500345c32016903c8d181`.
+- The new «مکالمه» screen is local-only and rule-based. Speech input is device dictation into the composer; this is not live voice conversation. No OpenAI/Gemini/PADRA-hosted chat, live market feed, or connected image/video analysis is active.
+- CI verification does not replace physical-device acceptance. APK is debug-only, not release-signed. Production gateway/JWT issuer, provider credentials, trusted market data, PADRA offline model/runtime and media UI integration remain open.
