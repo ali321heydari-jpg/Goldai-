@@ -20,6 +20,7 @@ data class GatewayAnalysisInput(
     val asOfMillis: Long,
     val source: String,
     val candles: List<Candle>,
+    val allCandlesConfirmedClosed: Boolean,
     val indicators: Map<String, Double> = emptyMap(),
     val note: String? = null,
     val requestId: String = UUID.randomUUID().toString()
@@ -29,6 +30,7 @@ data class GatewayAnalysisInput(
         if (timeframe !in setOf("M1", "M5", "M10", "M15", "M30", "H1", "H2")) return "تایم‌فریم درخواست معتبر نیست."
         if (requestId.isBlank() || requestId.length > 128) return "شناسه درخواست معتبر نیست."
         if (asOfMillis <= 0L || source.isBlank() || source.length > 160) return "زمان یا منبع داده معتبر نیست."
+        if (!allCandlesConfirmedClosed) return "تا بسته بودن تمام کندل‌ها تأیید نشود، درخواست ارسال نمی‌شود."
         if (candles.size !in 50..500 || candles.any { !it.isValid() }) return "تعداد یا مقادیر کندل‌ها معتبر نیست."
         if (candles.zipWithNext().any { (a, b) -> b.timestampMillis <= a.timestampMillis }) return "ترتیب زمانی کندل‌ها معتبر نیست."
         if (candles.last().timestampMillis > asOfMillis) return "آخرین کندل پس از زمان مبنای داده قرار دارد."
@@ -72,7 +74,7 @@ class PadraAiGatewayClient(
         val url = runCatching { URL(endpoint) }.getOrNull()
             ?: return GatewayAnalysisResult.Failure("نشانی درگاه معتبر نیست.")
         if (url.protocol != "https" || url.host.isBlank() || url.userInfo != null ||
-            url.query != null || url.fragment != null) {
+            url.query != null || url.fragment != null || url.path != "/v1/analyze") {
             return GatewayAnalysisResult.Failure("اتصال درگاه فقط با نشانی HTTPS معتبر مجاز است.")
         }
         return withContext(Dispatchers.IO) {
@@ -98,6 +100,8 @@ class PadraAiGatewayClient(
                 connectTimeout = connectTimeoutMillis
                 readTimeout = readTimeoutMillis
                 instanceFollowRedirects = false
+                useCaches = false
+                doInput = true
                 doOutput = true
                 setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
