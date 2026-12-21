@@ -1568,3 +1568,15 @@ Current branch: `feature/market-dataset-registry`.
 - It deliberately exposes each provider result separately; screenshot interpretation is not live market data, verified candle-finality, or an actionable instruction.
 - Not yet wired to MainActivity: selected Android content URIs are not converted/uploaded through this adapter, and no production gateway URL or trusted JWT issuer exists. Video and multi-image upload are not supported by this backend route.
 - CI must verify this new file before claiming build success. Do not raise phase completion based on source addition alone.
+
+
+## 2026-12-21 — اصلاح واقعیت اتصال providerها پس از بازبینی APK/UI
+
+- CI run `50717200282` با موفقیت تمام شد: backend tests، Android unit tests، debug APK assembly و artifact upload سبز هستند.
+- این CI فقط صحت build/test را ثابت می‌کند، نه اتصال runtime یا سرویس production.
+- بازبینی `backend/worker.ts`: فقط OpenAI و Gemini به‌عنوان provider بیرونی اجرا می‌شوند. `PADRA_LOCAL` در قرارداد Android یک موتور قانون‌محور محلی است، نه مدل AI سوم.
+- route تصویر نیز فقط دو provider دارد و adapter اندروید آن هنوز به UI متصل نیست.
+- Gateway URL و trusted JWT/session issuer هنوز پیکربندی نشده‌اند؛ بنابراین فراخوانی واقعی از APK ممکن نیست و نباید ادعای اتصال کرد.
+- تصویر UI ارسالی نشان می‌دهد داده تاریخی وارد نشده، EMA50 به‌علت ناکافی بودن داده در دسترس نیست و درخواست تصویر به‌دلیل نبود سرویس/نشست عملیاتی قابل اجرا نیست.
+- گام‌های بعدی: تکمیل و تست مسیر واقعی داده/CSV و موتور محلی؛ تعیین provider سوم واقعی (یا تصریح PADRA_LOCAL به‌عنوان موتور داخلی غیر AI)؛ اتصال UI تصویر پس از فراهم شدن URL و نشست امن؛ تست end-to-end با پاسخ‌های واقعی و ثبت نتیجه هر provider.
+- تا فراهم شدن هویت/نشست، استقرار Gateway و کلیدهای سمت سرور، هیچ provider بیرونی را متصل‌شدهٔ عملیاتی تلقی نکن.
