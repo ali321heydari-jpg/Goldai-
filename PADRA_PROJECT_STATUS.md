@@ -351,3 +351,42 @@ Progress:
 - Phase 1 remains 46% until this change set passes CI and additional release gates move.
 - AI contracts/mapping gate remains 55% because this is still transport-neutral mapping, not a connected Android client.
 - Wider ecosystem work remains architecture-only; no Phase 2 service is deployed.
+
+
+## 17. Android consensus parity tests and local Research Memory foundation — 2026-12-21
+
+### Consensus verification coverage
+Expanded AiConsensusEngine tests with:
+- Unanimous bullish assessments produce a research-only directional bias.
+- One bullish plus one neutral assessment abstains and reports 0.5 agreement.
+- Duplicate provider submissions do not increase coverage and are rejected.
+Existing tests already cover conflicting votes, stale assessments, one-provider abstention and confidence-independent voting.
+
+File changed:
+- app/src/test/java/com/goldai/analyst/analysis/AiConsensusEngineTest.kt
+
+Commit: 93a9d3e23b6c91087e9517675fe4272733c2b8bc
+
+### Research Memory local foundation
+Added a versioned append-only domain port and in-memory development/replay implementation:
+- ResearchRecordKind covers market snapshot, feature snapshot, regime assessment, provider assessment, adjudication, outcome and evaluation run.
+- Each record carries ID, schema version, timestamp, subject reference, payload and optional superseded-record reference.
+- Validation rejects blank/invalid records, unsupported schema versions, duplicate IDs and corrections referencing missing records.
+- Corrections append a new record; prior history is not overwritten or deleted.
+- The implementation is explicitly in-memory only; it is not durable production storage and has no authentication or privacy/retention layer.
+
+Files changed:
+- app/src/main/java/com/goldai/analyst/analysis/ResearchMemory.kt
+- app/src/test/java/com/goldai/analyst/analysis/InMemoryResearchMemoryTest.kt
+
+Commits:
+- Research Memory domain foundation: 0aa617da32eb0e7fccde6305ec9379942df34176
+- In-memory ledger tests / branch HEAD at this update: a118e323494fba01944f949984957df4189f236a
+
+Verification:
+- Workflow run 50707220507 was queued for the first Research Memory source commit when checked. The latest test commit had not yet completed CI verification.
+- Provider requests remain mocked. No deployed Research Memory, persistent database, live AI provider connection or authenticated Android gateway transport exists.
+
+Progress:
+- Phase 1 remains 46% pending successful CI for the new tests and movement of the secure gateway, verified feed, end-to-end integration and release gates.
+- Research Memory is now a tested-in-design/code local in-memory foundation only; do not count it as a production service or as completion of Phase 2.
