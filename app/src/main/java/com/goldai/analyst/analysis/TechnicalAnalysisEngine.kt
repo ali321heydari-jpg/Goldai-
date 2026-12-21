@@ -190,6 +190,15 @@ object TechnicalAnalysisEngine {
                 )
             }
 
+            advanced.mixVolumePressure?.let { mix ->
+                supporting += EvidenceItem(
+                    "volume-mix-pressure-v1", EvidencePolarity.NEUTRAL,
+                    "MIX Volume Pressure v1 برابر %.1f از بازه ۱۰۰- تا ۱۰۰+ است؛ ترکیبی توصیفی از فشار MFI، حجم جهت‌دار OBV و مشارکت حجم نسبی است و سیگنال خرید/فروش یا احتمال موفقیت نیست."
+                        .format(java.util.Locale.US, mix),
+                    instrument, timeframe.displayName, dataAsOf ?: generatedAtMillis, source, 0.35
+                )
+            }
+
             // One validated, chronological, closed-candle prefix is shared by structure
             // and lifecycle calculations. This prevents provisional/future candles leaking in.
             val usableClosedCandles = usableClosedCandlesForAdvanced(
