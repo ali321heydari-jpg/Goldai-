@@ -624,3 +624,11 @@ CI:
 - Commit: `0691315377c05e0d70722431661e72430f9f765f`.
 - CI for this correction is pending; do not mark the classifier/evaluator verified until Android unit tests and APK assembly pass.
 - The evaluation harness remains a chronological splitting/metrics utility; no labeled dataset, measured model performance, or trained PADRA model exists.
+
+
+### Follow-up CI finding — macro-F1 metric correction — 2026-12-21
+- CI run `50710326359` compiled production and test Kotlin sources and executed 205 Android unit tests; 204 passed and one evaluation-metrics assertion failed.
+- Root cause: macro-F1 averaged over every enum label, including classes absent from both expected and predicted sets. The fixture correctly contained four observed labels with perfect per-label scores, but unobserved classes were incorrectly assigned zero and included in the mean.
+- Corrected `RegimeEvaluationMetricsCalculator` to average only labels observed in ground truth or predictions, in stable enum order. This follows the conventional observed-label macro-F1 interpretation; per-label metrics remain available for those observed classes.
+- Fix commit: `51f3ee83a551949031d9af77992b6d84a3e90bca`.
+- CI for the correction is pending. No classifier performance claim or phase-progress increase is made.
