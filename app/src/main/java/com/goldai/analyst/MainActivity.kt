@@ -8,6 +8,8 @@ import com.goldai.analyst.analysis.CandleDatasetDiagnosticsEngine
 import com.goldai.analyst.analysis.HistoricalCsvAnalysisPipeline
 import com.goldai.analyst.analysis.HistoricalDatasetAnalysis
 import com.goldai.analyst.analysis.HistoricalDatasetMetadata
+import com.goldai.analyst.analysis.OfflineTechnicalAnalysisEngine
+import com.goldai.analyst.analysis.OfflineDirectionalBias
 import com.goldai.analyst.analysis.DatasetVolumeMeaning
 import com.goldai.analyst.analysis.DatasetTimestampBasis
 import com.goldai.analyst.market.Instrument
@@ -352,6 +354,24 @@ class MainActivity : ComponentActivity() {
     val chartCandles = csvImportedCandles ?: demoCandles
     val chartIndicators = IndicatorEngine.analyze(chartCandles)
     val last = chartCandles.lastOrNull()?.close ?: demoCloses.last()
+    val offlineAnalysis = if (csvCandlesConfirmedClosed && !csvImportedCandles.isNullOrEmpty() && importedLatestAt != null) {
+        val selectedTimeframe = when (timeframe) {
+            "۱ دقیقه" -> MarketTimeframe.M1
+            "۵ دقیقه" -> MarketTimeframe.M5
+            "۱۰ دقیقه" -> MarketTimeframe.M10
+            "۱۵ دقیقه" -> MarketTimeframe.M15
+            "۳۰ دقیقه" -> MarketTimeframe.M30
+            "۱ ساعت" -> MarketTimeframe.H1
+            "۲ ساعت" -> MarketTimeframe.H2
+            else -> MarketTimeframe.M5
+        }
+        OfflineTechnicalAnalysisEngine.analyze(
+            closedCandles = csvImportedCandles!!,
+            timeframe = selectedTimeframe,
+            nowMillis = System.currentTimeMillis(),
+            dataAsOfMillis = importedLatestAt!!
+        )
+    } else null
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
         bottomBar={NavigationBar { listOf("نمودار","تحلیل","درباره").forEach { item ->
@@ -628,23 +648,48 @@ class MainActivity : ComponentActivity() {
                 } } }
             } else if(tab=="تحلیل") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("تحلیل و سناریوی آموزشی",fontWeight=FontWeight.Bold)
-                    Text("موتور تحلیل Padra",fontWeight=FontWeight.Bold,fontSize=20.sp)
-                    Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Text("موتور تحلیل کامل هنوز متصل نیست",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onErrorContainer)
-                            Text("این نسخه نمی‌تواند از روی دادهٔ ساختگی نتیجهٔ بازار تولید کند. برای جلوگیری از نمایش تحلیل گمراه‌کننده، خروجی جهت‌دار BUY/SELL حذف شده است.",color=MaterialTheme.colorScheme.onErrorContainer,fontSize=12.sp)
+                    Text("تحلیل و شواهد آموزشی",fontWeight=FontWeight.Bold)
+                    Text("موتور تحلیل محلی PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    if (csvImportedCandles.isNullOrEmpty()) {
+                        Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text("دادهٔ تاریخی وارد نشده است",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onErrorContainer)
+                                Text("برای تحلیل محلی، فایل CSV معتبر وارد کن و بسته بودن تمام کندل‌ها را تأیید کن. دادهٔ Demo هرگز مبنای تحلیل جهت‌دار قرار نمی‌گیرد.",color=MaterialTheme.colorScheme.onErrorContainer,fontSize=12.sp)
+                            }
+                        }
+                    } else if (!csvCandlesConfirmedClosed) {
+                        Text("تحلیل متوقف است: بسته بودن تمام کندل‌های CSV هنوز تأیید نشده است.",color=MaterialTheme.colorScheme.tertiary)
+                    } else {
+                        val result = offlineAnalysis
+                        if (result == null || !result.isAvailable) {
+                            MetricRow("وضعیت موتور",result?.status?.name ?: "UNAVAILABLE")
+                            result?.warnings?.forEach { Text("• $it",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) }
+                        } else {
+                            val biasLabel = when (result.bias) {
+                                OfflineDirectionalBias.BULLISH -> "تمایل توصیفی صعودی"
+                                OfflineDirectionalBias.BEARISH -> "تمایل توصیفی نزولی"
+                                OfflineDirectionalBias.NEUTRAL -> "خنثی / بدون برتری روشن"
+                            }
+                            MetricRow("وضعیت موتور","تحلیل محلی آماده")
+                            MetricRow("برداشت قانون‌محور",biasLabel)
+                            MetricRow("آخرین قیمت فایل",result.latestClose?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("EMA 20 / EMA 50","${"%.4f".format(result.ema20)} / ${"%.4f".format(result.ema50)}")
+                            MetricRow("RSI 14",result.rsi14?.let { "%.2f".format(it) } ?: "—")
+                            MetricRow("ATR 14",result.atr14?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("ساختار آخر",result.latestBreak.name)
+                            MetricRow("حمایت تقریبی",result.nearestSupport?.let { "%.4f".format(it) } ?: "شناسایی نشد")
+                            MetricRow("مقاومت تقریبی",result.nearestResistance?.let { "%.4f".format(it) } ?: "شناسایی نشد")
+                            Text("شواهد",fontWeight=FontWeight.SemiBold)
+                            result.evidence.forEach { Text("• $it",fontSize=12.sp) }
+                            Text("محدودیت‌ها و هشدارها",fontWeight=FontWeight.SemiBold)
+                            result.warnings.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary) }
                         }
                     }
-                    Text("وضعیت قابلیت‌ها",fontWeight=FontWeight.SemiBold)
-                    MetricRow("دادهٔ زنده و تاریخی","در انتظار اتصال منبع معتبر")
-                    MetricRow("تحلیل تکنیکال چندتایم‌فریمی","در حال توسعه")
-                    MetricRow("ساختار بازار و نقدینگی","در حال توسعه")
-                    MetricRow("تحلیل عکس و ویدئو با هوش مصنوعی","در حال توسعه")
-                    MetricRow("اخبار و ارزش منصفانه","در حال توسعه")
                     Divider()
-                    Text("ورودی فعلی: $market • تایم‌فریم انتخابی: $timeframe")
-                    Text("به محض اتصال دادهٔ معتبر و موتور تحلیل آزموده‌شده، این بخش شواهد، سناریوهای جایگزین، عدم‌قطعیت و شرایط ابطال را نمایش می‌دهد. تا آن زمان هیچ سیگنال ساختگی ارائه نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                    MetricRow("دادهٔ زنده","متصل نیست")
+                    MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
+                    MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
+                    Text("ورودی: $market • تایم‌فریم: $timeframe • فقط CSV تاریخی و کندل‌های تأییدشده. این گزارش آموزشی است و سیگنال یا دستور معامله تولید نمی‌کند.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
