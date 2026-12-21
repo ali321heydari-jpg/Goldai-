@@ -171,11 +171,48 @@ test("queries both providers and keeps Gemini key out of URL", async (t) => {
   assert.equal(new URL(gemini.url).searchParams.has("key"), false);
   assert.equal(gemini.headers.get("x-goog-api-key"), "gemini-test-secret");
   const payload = await response.json();
-  assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"], JSON.stringify(payload.providers));
+  assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI", "PADRA_LOCAL"], JSON.stringify(payload.providers));
+t.assert;
   assert.equal(payload.contractVersion, 1);
   assert.equal(payload.requestId, "fixture-request-1");
   assert.equal(payload.consensus.bias, "ABSTAIN");
   assert.equal(payload.providers.every((p) => p.requestId === "fixture-request-1"), true);
+  assert.match(payload.providers.find((p) => p.provider === "PADRA_LOCAL").error, /not configured/);
+});
+
+
+test("queries PADRA-owned model endpoint as a third independent provider", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) });
+    const assessment = {
+      bias: "NEUTRAL", confidence: 0.7,
+      evidence: [{ id: "last-close", summary: "PADRA fixture evidence", candleTimeMillis: 50 }],
+      contradictions: [], invalidations: [], missingData: [],
+    };
+    if (String(url).includes("api.openai.com")) {
+      return Response.json({ choices: [{ message: { content: JSON.stringify(assessment) } }] });
+    }
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(assessment) }] } }] });
+    }
+    return Response.json({ modelVersion: "padra-gold-v1-test", assessment });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const configured = { ...env, PADRA_AI_ENDPOINT: "https://ai.padra.test/v1/analyze",
+    PADRA_AI_API_KEY: "padra-test-secret", PADRA_AI_MODEL: "padra-gold-v1-test" };
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: makeToken() }), configured,
+  );
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI", "PADRA_LOCAL"]);
+  const padra = calls.find((call) => call.url === configured.PADRA_AI_ENDPOINT);
+  assert.ok(padra);
+  assert.equal(padra.headers.get("authorization"), "Bearer padra-test-secret");
+  assert.equal(padra.body.model, "padra-gold-v1-test");
+  assert.equal(padra.body.task, "GOLD_MARKET_EVIDENCE_REVIEW");
 });
 
 test("rejects impossible RSI input before provider calls", async () => {
