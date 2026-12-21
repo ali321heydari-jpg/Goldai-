@@ -6,6 +6,7 @@
         android:icon="@drawable/ic_padra_lion"
         android:roundIcon="@drawable/ic_padra_lion"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="Padra Gold AI Analyst"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
