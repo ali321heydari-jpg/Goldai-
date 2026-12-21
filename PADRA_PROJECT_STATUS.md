@@ -834,3 +834,12 @@ CI:
 - Artifact `Padra-Gold-AI-Analyst-debug`, artifact ID `17404199222`, archive size 16,139,228 bytes. Extracted `app-debug.apk` size 16,623,340 bytes; SHA-256 `00224650b65f68a1f14bb7ea76f64022d7eb9441eb2e74d276d86e42dee096ac`.
 - Branch documentation head `417e4a009ca5758a081f2d62ffb9afc57691ebba` also passed CI in run `50722118577` (push) and `50722124541` (pull request).
 - This confirms CI build/test and artifact generation only. No physical-device install/acceptance test, production gateway, real OpenAI/Gemini/PADRA model call, or live market feed has been verified. MIX Volume weights remain experimental and unvalidated on independent data.
+
+
+## 2026-12-21 — Backend readiness diagnostics and truthful capability status
+
+- Added unauthenticated `GET /health/ready`. It returns only boolean configuration checks (JWT verifier, OpenAI, Gemini, optional PADRA endpoint) and a `ready`/`not_ready` status; it never returns secret values. Missing required configuration returns HTTP 503. Existing `/health` remains a liveness endpoint.
+- Added backend tests for fully configured readiness, missing required config, optional PADRA not configured, and no secret leakage. Backend validation tests passed in CI run `50727149809`; Android unit tests and APK assembly are still pending in that run.
+- Corrected README claims: local deterministic analysis works on confirmed-closed historical CSV data subject to freshness checks; media upload/AI analysis is not yet connected; production AI remains blocked on Worker deployment, provider secrets and a real JWT issuer/session provider.
+- Current CI: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50727149809
+- This change does not deploy the Worker or activate AI providers. Do not present readiness endpoint implementation as a live production service until deployment and a real environment check are completed.
