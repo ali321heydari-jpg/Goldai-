@@ -654,6 +654,7 @@ class MainActivity : ComponentActivity() {
                     MetricRow("Anchored VWAP", chartAdvancedIndicators.anchoredVwap?.let { "%.4f".format(it) } ?: "حجم معتبر لازم است")
                     MetricRow("Bollinger Bandwidth", chartAdvancedIndicators.bollingerBandwidthPercent?.let { "%.3f%%".format(it) } ?: "داده کافی نیست")
                     MetricRow("Relative Volume / 14", chartAdvancedIndicators.relativeVolumeRatio?.let { "%.2fx".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("MIX Volume Pressure", chartAdvancedIndicators.mixVolumePressure?.let { "%.1f / 100".format(it) } ?: "حجم/تاریخچه معتبر لازم است")
                     Text(if (csvImportedCandles == null) "محاسبات با موتور اندیکاتور انجام شده‌اند؛ ورودی دادهٔ ساختگی Demo است." else "اندیکاتورها مستقیماً از کندل‌های CSV واردشده محاسبه شده‌اند؛ اعتبار منبع فایل جداگانه باید بررسی شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="تحلیل") {
@@ -701,6 +702,7 @@ class MainActivity : ComponentActivity() {
                             MetricRow("Anchored VWAP",advanced.anchoredVwap?.let { "%.4f".format(it) } ?: "—")
                             MetricRow("Bollinger Bandwidth",advanced.bollingerBandwidthPercent?.let { "%.3f%%".format(it) } ?: "—")
                             MetricRow("Relative Volume / 14",advanced.relativeVolumeRatio?.let { "%.2fx".format(it) } ?: "—")
+                            MetricRow("MIX Volume Pressure",advanced.mixVolumePressure?.let { "%.1f / 100".format(it) } ?: "حجم/تاریخچه معتبر لازم است")
                             profile?.let {
                                 MetricRow("Volume Profile POC", "%.4f".format(it.pointOfControl))
                                 MetricRow("Volume Profile VAL / VAH", "%.4f / %.4f".format(it.valueAreaLow, it.valueAreaHigh))
