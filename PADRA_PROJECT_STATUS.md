@@ -1,5 +1,15 @@
 # PADRA — Canonical Project Status & Handoff
 
+## Current checkpoint — 2026-12-21 07:55 +03:30
+
+- Branch: `feature/market-dataset-registry`.
+- Latest code changes align the shared media contract's default image limit with the implemented image gateway limit: **2 MiB**. The media gateway currently supports one JPEG/PNG/WebP image per request; multi-image/video case contracts and local preview/frame extraction are preparation-only and are not uploaded or AI-analyzed.
+- Regression tests now assert the 2 MiB boundary (accepted at the limit, rejected above it).
+- Verified CI run `50727149809` succeeded for backend validation tests, Android unit tests, debug APK assembly, and artifact upload. Artifact `17407420235` (`Padra-Gold-AI-Analyst-debug`) was downloaded and extracted; APK size `16,623,340` bytes; SHA-256 `098e9f29245e5fbb19a70700dfff65245f1191e616d546e5c649ca95b69f78c7`.
+- This successful APK predates the just-committed 2 MiB contract/test adjustment. A fresh CI run for the new commits is required before calling that APK the latest build.
+- Production blockers remain: no deployed gateway URL, no JWT issuer/session provider, no configured provider secrets, and no verified live market feed. Do not claim production AI, live quotes, or connected media analysis.
+- Product boundary remains read-only educational analysis; no order execution or money movement.
+
 Last updated: 2026-12-21 (UTC)
 
 This file is the concise, canonical handoff/status index for ongoing PADRA work. Update it after every meaningful implementation, test, design decision, blocker, or release step. Detailed specifications remain in the linked source documents below. Never describe planned work as implemented.
@@ -94,7 +104,7 @@ Known latest reviewed branch: `feature/market-dataset-registry`.
 
 PR #6: https://github.com/ali321heydari-jpg/Goldai-/pull/6
 - Title: Add validated market dataset registry.
-- Latest reviewed head: `05f1e119b4d797e3f4cee7a835051cefd93b2dd8`.
+- Latest reviewed branch head before the current media-limit patch: `e7d7956400bf8d154a6448e69cda01f8dfccf2f4`; newer commits are listed in the current checkpoint above.
 - PR state at last check: open, draft, not merged, mergeable.
 - GitHub Actions run 50703286561 for that head was completed successfully; build job and its listed validation/unit/build/artifact steps passed.
 - A successful CI run does not mean live data integration or product completion.
