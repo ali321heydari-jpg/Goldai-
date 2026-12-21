@@ -853,3 +853,13 @@ CI:
 - Corrected README claims: local deterministic analysis works on confirmed-closed historical CSV data subject to freshness checks; media upload/AI analysis is not yet connected; production AI remains blocked on Worker deployment, provider secrets and a real JWT issuer/session provider.
 - Current CI: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50727149809
 - This change does not deploy the Worker or activate AI providers. Do not present readiness endpoint implementation as a live production service until deployment and a real environment check are completed.
+
+
+## 2026-12-21 — Verified media-limit build and consolidated delivery
+
+- Media image contract limit is aligned to the backend image endpoint at 2 MiB; boundary tests accept exactly 2 MiB and reject larger payloads.
+- GitHub Actions PR run `50727959266` completed successfully: backend validation tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact `17407332526` extracted and verified. APK size: `16,623,340` bytes. SHA-256: `c96046a02fafa94feaf313b10f7ecdccd9dffe0a28393c0ea625cee4de6f8b42`.
+- Consolidated delivery archive `PADRA-Delivery-Bundle.zip` contains the verified debug APK and a Persian handoff note. Archive SHA-256: `c5c2821e938b1c63d332ef41d310732d9e63a30235cc34554bb77d95c6940b59`.
+- This is a debug CI artifact only. Physical-device acceptance, release signing, production gateway/JWT issuer, provider secrets, trusted live market data, PADRA offline model weights/runtime, and connected media UI remain incomplete.
+- The image endpoint is still single-image only (JPEG/PNG/WebP, 2 MiB); video and multi-image upload are not implemented. Do not describe local preview/frame extraction as AI media analysis.
