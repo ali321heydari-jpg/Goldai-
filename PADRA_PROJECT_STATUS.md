@@ -649,3 +649,14 @@ CI:
 - Corrected the image input contract to require a nonblank requestId of at most 128 characters and preserve it in validated input. Added regression tests for missing, blank, and oversized IDs.
 - Code commits are recorded in the branch history. Awaiting a fresh CI run before marking the image route verified. Android image-response decoding and UI integration remain outstanding.
 - No live provider calls were made; provider tests remain mocked. OpenAI/Gemini production connectivity is not established.
+
+
+## 12. Image request identity fix — CI verification — 2026-12-21
+
+- The missing `requestId` propagation in `backend/image-input.ts` was corrected and regression coverage added for missing, blank, and oversized identifiers.
+- Branch head at verification: `79c1d63666b7e871cbfa5aaf2086a2e6a08a81ca`.
+- GitHub Actions push run `50712783019`: **success**. Build job `156486854723`: **success**.
+- Pull-request run `50712790981`: **success**.
+- The push run uploaded the non-expired artifact `Padra-Gold-AI-Analyst-debug` (16,109,762 bytes). This confirms the debug APK build artifact was produced; it does not establish a signed production release or device installation/upgrade verification.
+- This resolves the specific image request identity CI failure. It does not complete Android image-route decoding/UI integration, live provider connectivity, gateway session issuance/deployment, or market-data feed verification.
+- Phase 1 remains **49%**; no progress increase is justified by this isolated CI correction.
