@@ -58,4 +58,12 @@ class InMemoryResearchMemoryTest {
         assertTrue(memory.append(emptyPayload) is ResearchMemoryAppendResult.Rejected)
         assertFalse(memory.all().isNotEmpty())
     }
+
+    @Test fun rejectsCorrectionAcrossDifferentSubjectsOrRecordKinds() {
+        val memory = InMemoryResearchMemory()
+        memory.append(record("r1", subject = "snapshot:A"))
+        val unrelated = record("r2", subject = "snapshot:B", supersedes = "r1")
+        assertTrue(memory.append(unrelated) is ResearchMemoryAppendResult.Rejected)
+        assertEquals(listOf("r1"), memory.all().map { it.recordId })
+    }
 }
