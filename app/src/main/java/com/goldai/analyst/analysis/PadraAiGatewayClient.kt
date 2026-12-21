@@ -74,7 +74,7 @@ class PadraAiGatewayClient(
         val url = runCatching { URL(endpoint) }.getOrNull()
             ?: return GatewayAnalysisResult.Failure("نشانی درگاه معتبر نیست.")
         if (url.protocol != "https" || url.host.isBlank() || url.userInfo != null ||
-            url.query != null || url.fragment != null || url.path != "/v1/analyze") {
+            url.query != null || url.ref != null || url.path != "/v1/analyze") {
             return GatewayAnalysisResult.Failure("اتصال درگاه فقط با نشانی HTTPS معتبر مجاز است.")
         }
         return withContext(Dispatchers.IO) {
