@@ -116,7 +116,7 @@ async function verifySessionAuthorization(request: Request, env: Env): Promise<b
     const audience = claims.aud;
     const audienceMatches = audience === env.PADRA_JWT_AUDIENCE ||
       (Array.isArray(audience) && audience.includes(env.PADRA_JWT_AUDIENCE));
-    const scopes = typeof claims.scope === "string" ? claims.scope.split(/\\s+/) :
+    const scopes = typeof claims.scope === "string" ? claims.scope.split(/\s+/) :
       Array.isArray(claims.scopes) ? claims.scopes : [];
     return validSignature &&
       claims.iss === env.PADRA_JWT_ISSUER &&
