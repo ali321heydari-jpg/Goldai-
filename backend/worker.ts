@@ -122,9 +122,10 @@ async function verifySessionAuthorization(request: Request, env: Env): Promise<b
       claims.iss === env.PADRA_JWT_ISSUER &&
       audienceMatches &&
       typeof claims.sub === "string" && claims.sub.trim().length > 0 &&
+      Number.isSafeInteger(claims.iat) && claims.iat <= nowSeconds + 60 &&
       Number.isSafeInteger(claims.exp) && claims.exp > nowSeconds &&
+      claims.exp > claims.iat && claims.exp - claims.iat <= 900 &&
       (claims.nbf === undefined || (Number.isSafeInteger(claims.nbf) && claims.nbf <= nowSeconds)) &&
-      (claims.iat === undefined || (Number.isSafeInteger(claims.iat) && claims.iat <= nowSeconds + 60)) &&
       scopes.includes("analysis:write");
   } catch {
     return false;
