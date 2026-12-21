@@ -7,7 +7,7 @@ import kotlin.math.abs
  * Labels are multi-label: trend/range and volatility states may coexist.
  * This is a research classifier, not a forecast or trading signal.
  */
-enum class MarketRegime { TRENDING, RANGING, HIGH_VOLATILITY, LOW_VOLATILITY, UNCLASSIFIED }
+enum class RegimeFeatureLabel { TRENDING, RANGING, HIGH_VOLATILITY, LOW_VOLATILITY, UNCLASSIFIED }
 
 data class MarketRegimeConfig(
     val windowSize: Int = 20,
@@ -32,7 +32,7 @@ data class MarketRegimeConfig(
 
 data class MarketRegimeAssessment(
     val asOfMillis: Long,
-    val labels: Set<MarketRegime>,
+    val labels: Set<RegimeFeatureLabel>,
     val directionalEfficiency: Double?,
     val windowAtr: Double?,
     val baselineAtr: Double?,
@@ -78,12 +78,12 @@ object MarketRegimeClassifier {
                 "مبنای نوسان برای این پنجره قابل محاسبه نیست.")
         }
         val ratio = windowAtr / baselineAtr
-        val labels = linkedSetOf<MarketRegime>()
-        if (efficiency >= config.trendEfficiencyThreshold) labels += MarketRegime.TRENDING
-        else if (efficiency <= config.rangeEfficiencyThreshold) labels += MarketRegime.RANGING
-        if (ratio >= config.highVolatilityRatio) labels += MarketRegime.HIGH_VOLATILITY
-        else if (ratio <= config.lowVolatilityRatio) labels += MarketRegime.LOW_VOLATILITY
-        if (labels.isEmpty()) labels += MarketRegime.UNCLASSIFIED
+        val labels = linkedSetOf<RegimeFeatureLabel>()
+        if (efficiency >= config.trendEfficiencyThreshold) labels += RegimeFeatureLabel.TRENDING
+        else if (efficiency <= config.rangeEfficiencyThreshold) labels += RegimeFeatureLabel.RANGING
+        if (ratio >= config.highVolatilityRatio) labels += RegimeFeatureLabel.HIGH_VOLATILITY
+        else if (ratio <= config.lowVolatilityRatio) labels += RegimeFeatureLabel.LOW_VOLATILITY
+        if (labels.isEmpty()) labels += RegimeFeatureLabel.UNCLASSIFIED
 
         return MarketRegimeAssessment(
             asOfMillis = candles.last().timestampMillis,
@@ -109,9 +109,9 @@ object MarketRegimeClassifier {
         return ranges.takeIf { values -> values.isNotEmpty() && values.all { it.isFinite() } }?.average()
     }
 
-    private fun median(values: List<Double>): Double? {
-        if (values.isEmpty() || values.any { !it.isFinite() }) return null
-        val sorted = values.sorted()
+    private fun median(values: List<Double?>): Double? {
+        if (values.isEmpty() || values.any { it == null || !it.isFinite() }) return null
+        val sorted = values.filterNotNull().sorted()
         val middle = sorted.size / 2
         return if (sorted.size % 2 == 0) (sorted[middle - 1] + sorted[middle]) / 2.0 else sorted[middle]
     }
