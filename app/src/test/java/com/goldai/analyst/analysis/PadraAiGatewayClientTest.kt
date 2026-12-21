@@ -26,6 +26,7 @@ class PadraAiGatewayClientTest {
         asOfMillis = candles.last().timestampMillis,
         source = "historical-fixture",
         candles = candles,
+        allCandlesConfirmedClosed = true,
         requestId = "gateway-test-1"
     )
 
@@ -88,5 +89,9 @@ class PadraAiGatewayClientTest {
         )
         val result = client.analyze(input, request, input.asOfMillis + 1_000L)
         assertTrue(result is GatewayAnalysisResult.Failure)
+    }
+
+    @Test fun refusesUnconfirmedOpenCandles() {
+        assertTrue(input().copy(allCandlesConfirmedClosed = false).validationError() != null)
     }
 }
