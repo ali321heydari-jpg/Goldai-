@@ -53,7 +53,7 @@ function request(body, headers = {}, url = "https://gateway.example/v1/analyze")
   });
 }
 
-test("rejects analysis without gateway bearer token", async () => {
+test("rejects analysis without a valid bearer session", async () => {
   const response = await worker.fetch(request(JSON.stringify(makeInput())), env);
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "unauthorized" });
