@@ -1649,3 +1649,11 @@ PADRA_LOCAL در قراردادهای فعلی فقط enum/contract است؛ ه�
 - Consolidated delivery archive `PADRA-Delivery-Bundle.zip` contains the verified debug APK and a Persian handoff note. Archive SHA-256: `c5c2821e938b1c63d332ef41d310732d9e63a30235cc34554bb77d95c6940b59`.
 - This is a debug CI artifact only. Physical-device acceptance, release signing, production gateway/JWT issuer, provider secrets, trusted live market data, PADRA offline model weights/runtime, and connected media UI remain incomplete.
 - The image endpoint is still single-image only (JPEG/PNG/WebP, 2 MiB); video and multi-image upload are not implemented. Do not describe local preview/frame extraction as AI media analysis.
+
+
+## 2026-12-21 — Local conversation UI checkpoint
+
+- Added a visible bottom-navigation item named «مکالمه» and a Persian chat-style screen in Android MainActivity.
+- The first iteration is explicitly local-only: it answers app/CSV workflow questions and can summarize the currently available local CSV analysis; it does not claim to be connected to OpenAI/Gemini or a hosted PADRA model.
+- Reused the existing microphone speech-to-text flow so dictated text is placed into the chat composer when the conversation tab is active. The user reviews and sends it; speech output remains device TTS, not live voice conversation.
+- The online chat service, secure session/JWT issuance, live market feed, and true conversational voice remain unimplemented. This checkpoint is awaiting Android CI compilation and APK artifact verification; do not distribute it as a verified build until CI succeeds.
