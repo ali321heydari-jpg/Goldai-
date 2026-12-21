@@ -1,3 +1,12 @@
+## Security hardening checkpoint — 2026-12-21
+
+- Android app manifest now explicitly sets `android:usesCleartextTraffic="false"` and keeps `android:allowBackup="false"`.
+- Added `backend/android-security-boundary.test.mjs` to guard both manifest properties in CI; Android workflow now runs this regression test alongside backend gateway/media tests.
+- Commit sequence: `a90a168` (manifest hardening), `b69d918` (regression test), `35de46d` (CI integration). Awaiting CI verification for this change set.
+- This is a security-default improvement, not release readiness. Release signing, identity/session issuer, gateway deployment, actual media UI integration, and authorized market data remain open.
+
+---
+
 ## Current checkpoint — 2026-12-21 (verified after latest CI)
 
 - Code commit under verification: `d80762b9f94b95a62e66bd8bd82fdfd8ff587c60`; CI run `50727959266` completed successfully: backend gateway/media tests, Android unit tests, debug APK assembly, and artifact upload all passed.
