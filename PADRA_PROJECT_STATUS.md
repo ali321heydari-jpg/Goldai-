@@ -135,3 +135,40 @@ For each update record:
 ### Change log
 
 - 2026-12-21: Created this canonical project status and handoff document from the current product, architecture, roadmap, and GitHub state. No application source code changed in this documentation step. PR #6 remained open/draft at the time of review; its latest known CI run was successful. HivaEx live integration remained unverified.
+
+
+## 10. AI engine work session — 2026-12-21
+
+Scope agreed for the current work session:
+- Prioritize completion of the analysis engine, OpenAI + Gemini integration architecture, and PADRA-owned intelligence foundations.
+- Defer HivaEx live chart connection work to the next session/day; do not change chart integration scope during this session.
+
+Repository audit findings:
+- Existing deterministic foundations include indicator, advanced-indicator, market-structure, zone-lifecycle, volume-profile, fair-value, data-quality, report-consistency, evidence-traceability, replay, and evaluation components.
+- Android provider-neutral contracts exist in `AiProviderContracts.kt`; Android consensus validation exists in `AiConsensusEngine.kt`.
+- Backend `worker.ts` contains parallel OpenAI and Gemini text/image provider calls, request validation, and provider-output schema checks. Backend tests use mocked `fetch`; they do not prove real provider connectivity.
+- Backend README and owned-AI architecture document explicitly state that the gateway is not deployed, Android authenticated transport is absent, and no production provider calls are verified.
+- The backend provider response shape is not yet a complete end-to-end normalized Android `AiAnalysisResponse` / consensus result. This is a key integration gap to close.
+- `PADRA_LOCAL` is currently only a provider enum/contract option. No PADRA-trained weights, training dataset/lineage, evaluation report, or local inference adapter exists.
+- No API credentials, hosting authorization, production authentication, or deployment approval were provided in this session.
+
+Engineering boundaries:
+- Keep PADRA deterministic domain calculations as the source of calculated facts; external model outputs remain untrusted interpretations.
+- Preserve explicit abstention, evidence references, timestamp matching, provider identity/version, disagreement reporting, and failure states.
+- Do not embed provider keys or a shared gateway token in the Android APK.
+- Do not claim real AI connectivity without a deployed authenticated gateway and a verified end-to-end request using real credentials.
+- PADRA-owned model work begins with dataset/label/evaluation design and deterministic/statistical baselines; do not label a placeholder or external API wrapper as a trained PADRA model.
+- The AI report remains educational/research-oriented and does not provide executable trade instructions.
+
+Next implementation sequence:
+1. Reconcile backend provider response schema with the canonical Android AI request/response and consensus contracts.
+2. Add strict tests for provider failures, duplicate/missing providers, timestamp and evidence mismatches, disagreement, and abstention.
+3. Connect deterministic PADRA evidence bundles to the AI request contract without allowing models to alter raw market data or calculated features.
+4. Define the first narrow PADRA-owned model task, lawful dataset requirements, label protocol, leakage-safe splits, baselines, and evaluation metrics.
+5. Only after explicit credentials, budget, authentication, privacy and deployment approval, test real OpenAI/Gemini calls in a secured staging environment.
+
+Verification at start of this work session:
+- Branch: `feature/market-dataset-registry`
+- Branch HEAD: `058cfc8995e7b35e265277890fa29072f2439ea6`
+- GitHub Actions run 50705516875 for this HEAD completed successfully.
+- This session's repository audit changed no application source code. No real provider call or deployment was performed.
