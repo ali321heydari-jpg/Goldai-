@@ -86,6 +86,25 @@ test("rejects excessively long-lived JWT sessions", async () => {
   assert.equal(response.status, 401);
 });
 
+
+test("rejects a JWT with an invalid signature", async () => {
+  const valid = makeToken();
+  const tampered = valid.slice(0, -1) + (valid.endsWith("a") ? "b" : "a");
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: tampered }),
+    env,
+  );
+  assert.equal(response.status, 401);
+});
+
+test("rejects a JWT from an untrusted issuer", async () => {
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { authorization: makeToken({ iss: "https://untrusted.example" }) }),
+    env,
+  );
+  assert.equal(response.status, 401);
+});
+
 test("rejects JWT sessions with the wrong audience", async () => {
   const response = await worker.fetch(
     request(JSON.stringify(makeInput()), { authorization: makeToken({ aud: "other-service" }) }),
