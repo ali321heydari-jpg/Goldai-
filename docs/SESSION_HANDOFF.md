@@ -1598,3 +1598,10 @@ PADRA_LOCAL در قراردادهای فعلی فقط enum/contract است؛ ه�
 در `backend/worker.ts` آداپتور مستقل PADRA_LOCAL برای تحلیل متنی اضافه شد. تنظیمات موردنیاز سمت سرور `PADRA_AI_ENDPOINT` و `PADRA_AI_API_KEY` و نام مدل اختیاری `PADRA_AI_MODEL` هستند. endpoint باید HTTPS و متعلق به سرویس اختصاصی PADRA باشد و schema ارزیابی مبتنی بر شواهد را برگرداند. تست‌های backend شامل حالت provider سوم تنظیم‌نشده و حالت endpoint سوم mock شده است.
 
 این به معنی ساخته‌شدن مدل PADRA نیست: مدل، وزن‌ها/تنظیم تخصصی، سرویس میزبانی و ارزیابی کیفیت هنوز وجود ندارند. وقتی endpoint تنظیم نشده باشد، gateway خطای صریح PADRA_LOCAL برمی‌گرداند. اجرای CI شماره 50719342647 مرحله backend tests را با موفقیت گذرانده؛ ادامه تست اندروید و ساخت APK در زمان این ثبت هنوز در جریان است.
+
+
+## 14. اندیکاتورهای اضافه‌شده و وضعیت UI — 2026-12-21
+
+موتور پیشرفته اکنون MACD(12,26,9)، Stochastic RSI(14,14)، MFI14 و Relative Volume (حجم کندل آخر نسبت به میانگین ۱۴ کندل قبلی) را در کنار ADX14، Anchored VWAP، Bollinger Bandwidth و OBV محاسبه می‌کند. TechnicalAnalysisEngine شواهد این خروجی‌ها را به گزارش اضافه می‌کند. HistoricalCsvAnalysisPipeline نیز Fixed Range Volume Profile را با ۲۴ ردیف/VA70 به گزارش متصل می‌کند. تست‌ها برای محدوده مقادیر، نیاز به تاریخچه/حجم، و وجود evidence در گزارش افزوده شدند.
+
+توجه: Fixed Range Volume Profile با OHLCV یک تخمین توزیع حجم در محدوده High-Low کندل‌هاست؛ داده واقعی حجم در هر قیمت نیست. Relative Volume + Volume Profile هنوز «MIX Volume» اختصاصی نهایی نیست؛ تعریف ترکیبی، ارزیابی و کالیبراسیون آن باقی است. اندیکاتورها فعلاً در موتور و evidence گزارش هستند و نمایش نموداری مستقل در UI هنوز انجام نشده است. منتظر نتیجه CI آخرین commit بمان.
