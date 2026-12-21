@@ -1615,3 +1615,12 @@ PADRA_LOCAL در قراردادهای فعلی فقط enum/contract است؛ ه�
 ## 15. MIX Volume Pressure v1 — 2026-12-21
 
 شاخص ترکیبی MIX Volume Pressure v1 به AdvancedIndicatorEngine اضافه شد: MFI با وزن 50%، فشار حجم جهت‌دار OBV نرمال‌شده با وزن 35% و مشارکت حجم نسبی با وزن 15%. امتیاز محدود به بازه 100- تا 100+ است؛ در snapshot، گزارش شواهد و پنل نمودار/CSV نمایش داده می‌شود. داده ناقص یا حجم نامعتبر => null. شاخص صرفاً توصیفی/آزمایشی است و وزن‌ها هنوز با داده مستقل اعتبارسنجی نشده‌اند. تست واحد اضافه شده و نتیجه CI آخرین commit باید بررسی شود.
+
+
+## 2026-12-21 — MIX Volume Pressure v1 verified build
+
+- MIX Volume Pressure v1 code, report evidence and chart/CSV UI are included in source commit `f3f290f3c817cc078f0439d59fcf3e176f0b60ba` on `feature/market-dataset-registry`.
+- GitHub Actions run `50722096662` completed successfully: backend gateway/media tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact `Padra-Gold-AI-Analyst-debug`, artifact ID `17404199222`, archive size 16,139,228 bytes. Extracted `app-debug.apk` size 16,623,340 bytes; SHA-256 `00224650b65f68a1f14bb7ea76f64022d7eb9441eb2e74d276d86e42dee096ac`.
+- Branch documentation head `417e4a009ca5758a081f2d62ffb9afc57691ebba` also passed CI in run `50722118577` (push) and `50722124541` (pull request).
+- This confirms CI build/test and artifact generation only. No physical-device install/acceptance test, production gateway, real OpenAI/Gemini/PADRA model call, or live market feed has been verified. MIX Volume weights remain experimental and unvalidated on independent data.
