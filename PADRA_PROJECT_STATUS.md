@@ -445,3 +445,54 @@ Progress:
 - Phase 1 baseline remains 46% pending latest transport CI and verified identity/session integration.
 - The AI gateway transport gate is no longer 0% as a code foundation, but production authenticated transport remains incomplete; update the percentage only after CI passes and an actual session integration exists.
 - Research Memory remains in-memory only, with no production persistence.
+
+
+## 19. Gateway session authentication hardening — 2026-12-21
+
+### Backend authentication change
+Replaced the shared static PADRA_GATEWAY_TOKEN check with short-lived scoped JWT verification in backend/worker.ts:
+- HS256 signature is verified using Web Crypto; unsigned or tampered tokens are rejected.
+- Exact issuer and audience are required.
+- A non-empty subject is required.
+- exp is mandatory and must be in the future.
+- iat is mandatory, cannot be materially in the future, and exp-iat is capped at 15 minutes.
+- nbf is checked when present.
+- The analysis:write scope is mandatory.
+- Token length and signing-secret minimum length are bounded.
+- Both candle analysis and image analysis routes use the same verifier.
+
+Tests updated/added:
+- Valid signed token passes provider-backed mocked tests.
+- Missing, expired, wrong-issuer, wrong-audience, wrong-scope, tampered-signature and excessive-lifetime tokens are rejected.
+- Image route tests now use the same JWT contract.
+
+Files:
+- backend/worker.ts
+- backend/worker.test.mjs
+- backend/image-route.test.mjs
+- backend/README.md
+
+Commits:
+- JWT verifier: 6b2627c3953ac2487665820b3ad2f7246e8db014
+- worker JWT tests: 8014917a7a5ceb63f9d8d9e19e21cfa05f38a00a
+- scope parsing fix: ad6db7d9d0d1a70bdb334780c32113b5c4938c83
+- JWT configuration documentation: dabda8a7496b71f203426044c19ffd493a4c4da3
+- bounded token lifetime: 8782461e38be9adcbd2b837c4f5ac64dc0c87a51
+- lifetime tests: 96aa809f99afca3ff686b262945c355241adfbaa
+- image route JWT tests: f6d9ed46e975791f5acc8ca931162ecfeb3fb1b4
+- auth test wording: def3cf3dec45c7cc3c03337c967041bf8083a7a7
+- signature/issuer rejection tests: 093c7250e1f37a62f654c7e7e6fd949d105132f9
+- README route clarification / branch head at this status snapshot: 615070caaf09bc7eafb6546562f4cd8167f6d000
+
+### CI observations
+- The first JWT run failed because image-route tests still used the retired static token. The failing tests were identified from workflow logs; the image-route fixtures were migrated to signed JWTs.
+- On run 50708154109 (commit def3cf3...), backend gateway/media validation passed; Android unit tests were still running at last check.
+- Runs 50708168480 and 50708174977 were queued for commit 093c725...; the final signature/issuer tests were not yet verified.
+- A newer documentation-only workflow was also queued/in progress. No complete CI success is claimed for the JWT changes until a run for the final code commit passes.
+
+### Production boundary
+JWT verification is now implemented, but no trusted identity provider/session issuer has been connected to issue these tokens. HS256 signing-secret provisioning, rotation, production issuer/audience values, rate limiting, per-subject abuse controls, privacy/retention review and deployment remain outstanding. Android accepts an injected token provider; it does not fabricate or persist a shared secret. No live OpenAI/Gemini calls or production deployment were performed.
+
+Progress:
+- Phase 1 remains at its documented 46% baseline until the Android transport CI passes and an actual trusted session issuer is integrated.
+- The secure gateway gate now includes a JWT verifier and an Android transport seam, but is not production-ready or end-to-end connected.
