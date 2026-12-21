@@ -640,3 +640,12 @@ CI:
 - Added/updated backend validation and route fixtures to assert request identity and normalized response metadata.
 - Commits: worker envelope `b36c451235206d05a71b4e88d29ba0552665e1c1`; input fixtures `1af91ba7cf1c0d05936d18b0470114d86703b731`; route fixtures `5d46f7bc165a29e6a7d3c8217763fa795761c246`.
 - Android image-route decoding/UI integration is still outstanding; no claim that uploaded screenshots are currently connected end-to-end in the Android app.
+
+
+## 11. Image-analysis request identity correction — 2026-12-21
+
+- CI runs 50711532446 and 50711538789 passed on earlier image-route commits, but runs 50711553880, 50711561775, and 50711565026 failed in the image-route test: the successful provider response did not echo the expected requestId.
+- Root cause confirmed by source inspection: `backend/image-input.ts` declared and returned an image input without `requestId`, although the route and tests expected it. This means the prior normalized image envelope claim was incomplete; do not treat it as verified.
+- Corrected the image input contract to require a nonblank requestId of at most 128 characters and preserve it in validated input. Added regression tests for missing, blank, and oversized IDs.
+- Code commits are recorded in the branch history. Awaiting a fresh CI run before marking the image route verified. Android image-response decoding and UI integration remain outstanding.
+- No live provider calls were made; provider tests remain mocked. OpenAI/Gemini production connectivity is not established.
