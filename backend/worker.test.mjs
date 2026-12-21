@@ -128,7 +128,7 @@ test("rejects provider evidence that cites a candle absent from the request", as
   );
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.providers.filter((p) => p.provider === "FAILED").length, 2);
+  assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"]);
   assert.equal(payload.providers.every((p) => p.error.includes("evidence")), true);
 });
 
@@ -145,7 +145,8 @@ test("returns abstention when only one provider succeeds", async (t) => {
   assert.equal(response.status, 200);
   assert.equal(payload.consensus.bias, "ABSTAIN");
   assert.equal(payload.consensus.acceptedProviders.length, 1);
-  assert.equal(payload.providers.filter((p) => p.provider === "FAILED").length, 1);
+  assert.equal(payload.providers.find((p) => p.error)?.provider, "GEMINI");
+  assert.equal(payload.providers.find((p) => p.error)?.requestId, "fixture-request-1");
 });
 
 test("rejects missing request id before provider calls", async () => {
