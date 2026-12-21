@@ -216,7 +216,7 @@ async function askOpenAIImage(env: Env, input: any) {
   const body: any = await response.json();
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("OpenAI returned no image assessment");
-  return { provider: "OPENAI", assessment: validateImageAssessment(JSON.parse(content)) };
+  return { provider: "OPENAI", modelVersion: env.OPENAI_MODEL || "gpt-4o-mini", assessment: validateImageAssessment(JSON.parse(content)) };
 }
 
 async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
@@ -236,7 +236,7 @@ async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
   const body: any = await response.json();
   const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
   if (!content) throw new Error("Gemini returned no image assessment");
-  return { provider: "GEMINI", assessment: validateImageAssessment(JSON.parse(content)) };
+  return { provider: "GEMINI", modelVersion: model, assessment: validateImageAssessment(JSON.parse(content)) };
 }
 
 type ProviderResult = { provider: "OPENAI" | "GEMINI"; modelVersion: string; assessment: ReturnType<typeof validateAssessment> };
@@ -309,9 +309,25 @@ export default {
         askGeminiImage(env, validated.input, validated.bytes),
       ]);
       const providerNames = ["OPENAI", "GEMINI"] as const;
-      const providers = results.map((r, index) => r.status === "fulfilled" ? r.value :
-        { provider: providerNames[index] ?? "UNKNOWN", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
-      return json({ providers, note: "Screenshot interpretation only; not a verified live market feed or trading signal. Provider output is untrusted until reviewed." }, 200, headers);
+      const generatedAtMillis = Date.now();
+      const providers = results.map((r, index) => r.status === "fulfilled" ? {
+        requestId: validated.input.requestId,
+        provider: r.value.provider,
+        modelVersion: r.value.modelVersion,
+        generatedAtMillis,
+        assessment: r.value.assessment,
+      } : {
+        requestId: validated.input.requestId,
+        provider: providerNames[index] ?? "UNKNOWN",
+        error: r.reason instanceof Error ? r.reason.message : "provider_error",
+      });
+      return json({
+        contractVersion: 1,
+        requestId: validated.input.requestId,
+        generatedAtMillis,
+        providers,
+        note: "Screenshot interpretation only; not a verified live market feed or trading signal. Provider output is untrusted until reviewed.",
+      }, 200, headers);
     }
     if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
     const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
