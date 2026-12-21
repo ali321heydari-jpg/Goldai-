@@ -153,3 +153,36 @@ test("rejects missing request id before provider calls", async () => {
   const response = await worker.fetch(request(JSON.stringify(input), { authorization: "Bearer gateway-test-token" }), env);
   assert.equal(response.status, 422);
 });
+
+
+test("backend consensus matches Android neutral-vote and strict-majority rules", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const scenarios = [
+    { name: "unanimous bullish", openai: "BULLISH", gemini: "BULLISH", expected: "BULLISH", accepted: 2 },
+    { name: "bullish versus bearish conflict", openai: "BULLISH", gemini: "BEARISH", expected: "ABSTAIN", accepted: 2 },
+    { name: "bullish plus neutral", openai: "BULLISH", gemini: "NEUTRAL", expected: "ABSTAIN", accepted: 2 },
+  ];
+  for (const scenario of scenarios) {
+    globalThis.fetch = async (url) => {
+      const bias = String(url).includes("api.openai.com") ? scenario.openai : scenario.gemini;
+      const assessment = {
+        bias, confidence: 0.99,
+        evidence: [{ id: "last-close", summary: "Fixture evidence", candleTimeMillis: 50 }],
+        contradictions: [], invalidations: [], missingData: [],
+      };
+      if (String(url).includes("api.openai.com")) {
+        return Response.json({ choices: [{ message: { content: JSON.stringify(assessment) } }] });
+      }
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(assessment) }] } }] });
+    };
+    const response = await worker.fetch(
+      request(JSON.stringify(makeInput()), { authorization: "Bearer gateway-test-token" }),
+      env,
+    );
+    const payload = await response.json();
+    assert.equal(response.status, 200, scenario.name);
+    assert.equal(payload.consensus.bias, scenario.expected, scenario.name);
+    assert.equal(payload.consensus.acceptedProviders.length, scenario.accepted, scenario.name);
+  }
+});
