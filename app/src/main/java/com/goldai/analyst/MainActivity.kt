@@ -118,7 +118,30 @@ class MainActivity : ComponentActivity() {
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
     var chatDraft by remember { mutableStateOf("") }
-    var chatMessages by remember { mutableStateOf(listOf("PADRA" to "سلام. من دستیار محلی PADRA هستم. می‌توانم راهنمای برنامه و خلاصهٔ گزارش CSV را ارائه کنم. اتصال گفت‌وگوی هوش مصنوعی آنلاین هنوز فعال نیست.")) }
+    val chatGreeting = "سلام. من دستیار محلی PADRA هستم. می‌توانم راهنمای برنامه و خلاصهٔ گزارش CSV را ارائه کنم. اتصال گفت‌وگوی هوش مصنوعی آنلاین هنوز فعال نیست."
+    val chatPreferences = remember { context.getSharedPreferences("padra_local_chat", Context.MODE_PRIVATE) }
+    val restoredChat = remember {
+        runCatching {
+            val raw = chatPreferences.getString("history", null)
+            if (raw.isNullOrBlank()) emptyList() else {
+                val array = org.json.JSONArray(raw)
+                (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val speaker = item.optString("speaker")
+                    val message = item.optString("message")
+                    if (speaker.isNotBlank() && message.isNotBlank()) speaker to message else null
+                }.takeLast(100)
+            }
+        }.getOrDefault(emptyList())
+    }
+    var chatMessages by remember { mutableStateOf(restoredChat.ifEmpty { listOf("PADRA" to chatGreeting) }) }
+    LaunchedEffect(chatMessages) {
+        val history = org.json.JSONArray()
+        chatMessages.takeLast(100).forEach { (speaker, message) ->
+            history.put(org.json.JSONObject().put("speaker", speaker).put("message", message))
+        }
+        chatPreferences.edit().putString("history", history.toString()).apply()
+    }
     var selectedMediaUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var selectedMediaTypes by remember { mutableStateOf<Map<Uri, String>>(emptyMap()) }
     var selectedAudio by remember { mutableStateOf<Uri?>(null) }
@@ -726,7 +749,11 @@ class MainActivity : ComponentActivity() {
                 } } }
             } else if(tab=="مکالمه") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("مکالمه با PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text("مکالمه با PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                        TextButton(onClick={ chatMessages = listOf("PADRA" to chatGreeting) }) { Text("پاک‌کردن گفتگو") }
+                    }
+                    Text("تاریخچهٔ حداکثر ۱۰۰ پیام روی همین دستگاه ذخیره می‌شود؛ با پاک‌کردن گفتگو، تاریخچهٔ محلی جایگزین می‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     Text("نسخهٔ محلی: پاسخ‌ها از راهنمای برنامه و گزارش CSV همین دستگاه ساخته می‌شوند؛ این بخش هنوز به مدل هوش مصنوعی آنلاین متصل نیست.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary)
                     chatMessages.forEach { (speaker,message) ->
                         Surface(color=if(speaker=="شما") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(12.dp)) {
@@ -753,7 +780,7 @@ class MainActivity : ComponentActivity() {
                                     question.contains("آنلاین") || question.contains("هوش مصنوعی") || question.contains("چرا") -> "اتصال مدل آنلاین هنوز فعال نشده است؛ سرویس امن HTTPS و نشست احراز هویت معتبر لازم است. این دستیار وانمود نمی‌کند به مدل آنلاین وصل است."
                                     else -> "در نسخهٔ فعلی می‌توانم راهنمای ورود CSV، محدودیت‌های تحلیل محلی و خلاصهٔ گزارش موجود را پاسخ بدهم. برای خلاصهٔ گزارش بنویس «گزارش را توضیح بده»."
                                 }
-                                chatMessages = chatMessages + ("شما" to question) + ("PADRA" to answer)
+                                chatMessages = (chatMessages + ("شما" to question) + ("PADRA" to answer)).takeLast(100)
                                 chatDraft = ""
                             }
                         },modifier=Modifier.weight(1f),enabled=chatDraft.isNotBlank()) { Text("ارسال پیام") }
