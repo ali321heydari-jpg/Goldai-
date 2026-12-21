@@ -590,3 +590,28 @@ The previous deferral applied only to the earlier AI-engine work session; it is 
 - Fix commits: `e9d5fccaf7b14d8a5c11beabc5fb2555bfb53a47`; boundary test: `6421a2f7d76b9d839ddebdb08f6239edf471d326`.
 - CI for the correction has not yet been verified. Do not mark the classifier complete or increase the Phase 1 percentage until CI passes.
 - Next: verify backend tests, Android unit tests and APK assembly for the corrected head; then add a chronological evaluation harness for the regime baseline before connecting its output to reports.
+
+## 23. Leakage-aware regime evaluation foundation — 2026-12-21
+
+Added a first deterministic evaluation utility for the multi-label regime baseline:
+- Chronological train/validation/test partitioning; samples are never shuffled.
+- Configurable embargo rows between partitions to reduce overlap leakage.
+- Rejects invalid fractions, negative timestamps, empty labels, duplicate/non-increasing timestamps, and partitions too small to evaluate.
+- Reports exact-set accuracy, coverage (non-UNCLASSIFIED predictions), macro-F1 and per-label precision/recall/F1/support.
+- UNCLASSIFIED is retained as a real abstention label rather than silently discarded.
+- Added tests for chronological ordering, embargo separation, invalid input and perfect multi-label metrics.
+
+Files:
+- `app/src/main/java/com/goldai/analyst/analysis/MarketRegimeEvaluation.kt`
+- `app/src/test/java/com/goldai/analyst/analysis/MarketRegimeEvaluationTest.kt`
+
+Commits:
+- Evaluator: `36f6be6facaa092a00c8237440ea8f87d5a2037`
+- Initial tests: `a45b02687630785807d82c43df10e86a8a102019`
+- Test partition expectation correction: `e27e567b0227e038153f9a43d9fc5b2759d675ac`
+
+This is a reusable evaluation foundation only. No labeled historical dataset, measured model performance, training run, or PADRA-owned trained model exists yet. The holdout remains untouched only if future callers reserve it and do not tune thresholds against it; this utility does not enforce experiment governance by itself.
+
+CI:
+- Run `50709637255` was in progress for the earlier classifier correction at the last check; it predates the evaluation utility.
+- New CI for the evaluator commits must be checked before marking these additions verified.
