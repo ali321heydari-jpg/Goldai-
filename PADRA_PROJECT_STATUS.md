@@ -256,3 +256,41 @@ CI:
 - The earlier run `50706345220` for commit `14596cb51cec42d9eba9eb0b17d27f80b1be4969` completed successfully, including backend tests, Android unit tests and debug APK assembly.
 - No workflow run was returned for the latest consensus-parity commit at the time of this update. Do not assume the new tests passed until a new CI run or local test result is available.
 - Provider calls remain mocked; no production provider connection or deployment exists.
+
+
+## 14. Android/backend AI contract mapping and progress baseline — 2026-12-21
+
+### Implementation
+Added a transport-neutral Android mapper for the normalized backend `/v1/analyze` envelope:
+- `app/src/main/java/com/goldai/analyst/analysis/BackendAiResponseMapper.kt`
+- `app/src/test/java/com/goldai/analyst/analysis/BackendAiResponseMapperTest.kt`
+
+The mapper checks contract version, request ID, data-as-of timestamp, envelope generation time, agreement-ratio range, provider identity, duplicate provider responses, provider model/bias fields, confidence, and evidence IDs by reusing the existing `AiAnalysisResponse.validationError` contract. It maps only individually valid provider responses. Android must recompute consensus from validated provider assessments; the backend consensus is informational and is not blindly trusted.
+
+Tests added for valid neutral mapping, request mismatch, unknown evidence, timestamp mismatch, duplicate provider, and explicit provider failure. These are committed; CI run 50706802259 was queued at the time of this update. Do not claim the new Android tests passed until the run completes.
+
+Commits:
+- Mapper implementation: `1d78ff436e6af47616469bedb38b997a55b8d39d`
+- Mapper tests / branch HEAD: `21e55a56ae76d68b887ff886e10698c3a31d4efd`
+
+### Progress reporting baseline (estimates, not claims of completion)
+
+To make progress percentages consistent, Phase 1 is defined as an internal MVP that can ingest verified market data, produce deterministic/evidence-traceable analysis, integrate the AI gateway securely, and pass release-quality checks. The eight equally weighted gates are assessed as:
+1. Android shell and demo workspace: 100%.
+2. Historical CSV import and offline analysis path: 100%.
+3. Deterministic analysis/evidence/data-quality foundation: 75%.
+4. AI provider contracts and normalized mapping: 55%.
+5. Secure deployed gateway and authenticated Android transport: 0%.
+6. Verified live market data source and adapter: 0%.
+7. End-to-end integration, UI states and regression QA: 40%.
+8. Release signing, security review and install/upgrade verification: 0%.
+
+Estimated Phase 1 completion: **46%** (simple mean of the eight gate estimates, rounded). This is an engineering-progress estimate, not a measure of product quality or a promise. It will change only when code, tests or verified operational evidence move a gate.
+
+Wider ecosystem Phase 2 groundwork is tracked separately. Existing product/idea roadmaps provide strategic coverage, but shared identity, billing, API platform, Knowledge Vault, Agent and marketplace are not implemented. Do not count roadmap documentation as shipped functionality.
+
+### Next work
+- Complete JSON transport decoding into the new DTOs using the repository's actual serialization stack; do not assume DTOs alone establish network integration.
+- Resolve provider failure identity in the backend envelope (currently failed calls are represented as generic FAILED, losing which provider failed).
+- Add Android-side consensus recomputation tests against backend parity cases.
+- Continue ecosystem architecture groundwork in a separate phase plan without diverting the MVP's critical path.
