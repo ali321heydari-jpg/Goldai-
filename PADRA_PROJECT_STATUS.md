@@ -399,3 +399,49 @@ Progress:
 - Commits: implementation 0f668dc8c6ee5014312d86e62b8e2b5b656cce88; tests/refinement 6e57b4d95b96829ca78ecf18cac395d8ae6cb821 and 1566d98a753b58a35431ae841e8305bd8a2457ba.
 - CI run 50707230091 for the earlier Research Memory test commit had completed the backend gateway/media validation step successfully; Android unit tests and APK assembly were still pending at last inspection.
 - Newer CI runs were queued for the subsequent Research Memory lineage changes. No full CI success is claimed for the latest branch head.
+
+
+## 18. Verified AI gateway transport foundation — 2026-12-21
+
+### CI verification before this work
+The provider-failure identity and Research Memory lineage work at branch commit 923ebf7885ca6377aaa543bf3b0e2b524d68009f passed both push and pull-request workflows:
+- Push run 50707304502: success.
+- Pull-request run 50707309253: success.
+This confirms backend validation, Android unit tests and debug APK assembly for that commit.
+
+### Android gateway transport added
+Added app/src/main/java/com/goldai/analyst/analysis/PadraAiGatewayClient.kt:
+- HTTPS-only endpoint validation, exact /v1/analyze route, redirects disabled, cache disabled and bounded connect/read timeouts.
+- Short-lived bearer token is supplied through an injected GatewayAccessTokenProvider; no vendor key or static gateway token is embedded in the APK.
+- JSON request encoding for the backend's candle contract and decoding for the normalized provider/consensus envelope.
+- Bounded request/response sizes, bounded error output, no response-body logging.
+- Validates request identity, timestamp, instrument, supported backend timeframes, 50–500 ordered valid candles, indicators and explicit confirmation that all submitted candles are closed.
+- Runs blocking HTTP work on Dispatchers.IO.
+- Fails closed when session credentials are missing or request/transport validation fails.
+
+Supporting changes:
+- app/build.gradle.kts: added kotlinx-coroutines-android.
+- app/src/main/AndroidManifest.xml: added INTERNET permission.
+- app/src/test/java/com/goldai/analyst/analysis/PadraAiGatewayClientTest.kt: request validation, unsupported timeframe, closed-candle confirmation, request mismatch before token/network access, and missing-credential fail-closed tests.
+
+Commits:
+- Coroutine dependency: aa1f4dd5faa6de6f6bcdeac57f6f7da74bfc8b32
+- INTERNET permission: 0ca25b445a81673cbc288d99761891451254a250
+- Initial transport and JSON codec: 969bafde9ccb382505081d6e5ef1313f4306f9f8
+- Request validation hardening: fd17d99ec574331423a5075e3c727fe97b6d0adc
+- Closed-candle and exact-route requirements: 83f87d1726c8e0f07bd5d163691c3bbd69c65575
+- Transport tests: 32108bf38435683bf617a479e4eadadef9cca1f8
+
+### Important integration boundary
+This is a client transport foundation, not a production authenticated service. The Android token provider is an injected port; no sign-in/session issuer currently supplies it. The existing Worker currently validates a shared PADRA_GATEWAY_TOKEN bearer value and does not yet verify user identity, session expiry, audience, scopes or per-user authorization. Do not ship a shared static token in the APK. Before production, replace the gateway bearer check with verified short-lived user/session JWT validation or an equivalent identity-provider integration, plus rate limiting and abuse controls.
+No live endpoint, provider credentials or real OpenAI/Gemini calls have been used. The Android transport has not yet been confirmed by the latest CI run.
+
+Verification state at documentation time:
+- CI run 50707961154 for the transport test commit was in progress; backend gateway/media validation had passed, Gradle setup was in progress, Android unit tests and APK assembly were pending.
+- CI run 50707966901 was queued for the same commit.
+- Do not claim latest transport tests or APK build passed until the run completes.
+
+Progress:
+- Phase 1 baseline remains 46% pending latest transport CI and verified identity/session integration.
+- The AI gateway transport gate is no longer 0% as a code foundation, but production authenticated transport remains incomplete; update the percentage only after CI passes and an actual session integration exists.
+- Research Memory remains in-memory only, with no production persistence.
