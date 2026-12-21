@@ -1605,3 +1605,8 @@ PADRA_LOCAL در قراردادهای فعلی فقط enum/contract است؛ ه�
 موتور پیشرفته اکنون MACD(12,26,9)، Stochastic RSI(14,14)، MFI14 و Relative Volume (حجم کندل آخر نسبت به میانگین ۱۴ کندل قبلی) را در کنار ADX14، Anchored VWAP، Bollinger Bandwidth و OBV محاسبه می‌کند. TechnicalAnalysisEngine شواهد این خروجی‌ها را به گزارش اضافه می‌کند. HistoricalCsvAnalysisPipeline نیز Fixed Range Volume Profile را با ۲۴ ردیف/VA70 به گزارش متصل می‌کند. تست‌ها برای محدوده مقادیر، نیاز به تاریخچه/حجم، و وجود evidence در گزارش افزوده شدند.
 
 توجه: Fixed Range Volume Profile با OHLCV یک تخمین توزیع حجم در محدوده High-Low کندل‌هاست؛ داده واقعی حجم در هر قیمت نیست. Relative Volume + Volume Profile هنوز «MIX Volume» اختصاصی نهایی نیست؛ تعریف ترکیبی، ارزیابی و کالیبراسیون آن باقی است. اندیکاتورها فعلاً در موتور و evidence گزارش هستند و نمایش نموداری مستقل در UI هنوز انجام نشده است. منتظر نتیجه CI آخرین commit بمان.
+
+
+### UI اندیکاتورهای تکمیلی — 2026-12-21
+
+پنل اندیکاتور نمودار و پنل تحلیل CSV در MainActivity به ADX14، MACD(12/26/9)، Stochastic RSI K/D، MFI14، OBV، Anchored VWAP، Bollinger Bandwidth و Relative Volume مجهز شدند؛ در پنل تحلیل CSV همچنین POC/VAL/VAH از Fixed Range Volume Profile نمایش داده می‌شود. در صورت داده ناکافی/حجم نامعتبر مقدار ساختگی نمایش داده نمی‌شود. نتیجه CI و آزمون دستگاه هنوز لازم است.
