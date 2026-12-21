@@ -1,4 +1,10 @@
+> **Security hardening (2026-12-21):** Explicitly disabled Android cleartext traffic and kept automatic app-data backup disabled. Added a Node regression test for these manifest properties and wired it into GitHub Actions (commits `a90a168`, `b69d918`, `35de46d`). CI verification is pending. This does not resolve release signing, identity, gateway, media upload integration or verified market-data blockers.
+
+> **Latest verified checkpoint (2026-12-21):** CI run `50727959266` passed backend tests, Android unit tests, debug APK assembly and artifact upload. Artifact `17407332526` is available; extracted APK SHA-256: `c96046a02fafa94feaf313b10f7ecdccd9dffe0a28393c0ea625cee4de6f8b42`. Docs-only runs `50729130294` and `50729124505` also passed. Current Android package remains `com.goldai.analyst.test` / `0.1.1-test`, with no release signing configuration. Image gateway client is not wired into the UI; media selection currently performs local preview and validation only. Production still requires final package identity, secure release signing, deployed gateway, user-session/JWT issuer, server-side provider configuration, end-to-end verification and an authorized market-data source. No live prices, connected media AI, order execution or money movement are implemented.
+
 # PADRA / Gold AI Analyst — Session Handoff
+
+> **Current checkpoint (2026-12-21 07:55 +03:30):** Branch `feature/market-dataset-registry`. Latest code commits: media contract image cap aligned to gateway (2 MiB) and boundary test added. CI run `50727149809` passed backend tests, Android unit tests and APK build; artifact `17407420235` extracted and verified (APK SHA-256 `098e9f29245e5fbb19a70700dfff65245f1191e616d546e5c649ca95b69f78c7`). That APK predates the just-committed cap adjustment; wait for fresh CI. The image endpoint is one-image-only; multi-media selection/frame extraction remains local preparation only. Production blockers: gateway deployment, JWT issuer/session, provider secrets and verified live data source. No trade execution or money movement.
 
 > **Purpose:** This is the durable handoff record for continuing work if the ChatGPT conversation is lost or a new chat is opened. Read this file first, then inspect the live GitHub repository and latest CI before changing code. Update this file at the end of every meaningful work session.
 >
@@ -1523,3 +1529,152 @@ Do not send a final installation link or call Phase 1 complete until the full re
 - Check for state consistency when switching among the three instruments, importing separate files, rejecting a file, and returning to a previously imported instrument.
 - Extract a pure dataset registry/state reducer and unit-test per-instrument isolation before adding network transport.
 - Continue the Lightweight Charts POC separately; do not conflate native Compose Canvas with TradingView Lightweight Charts.
+
+
+## 13. Android local-analysis UI integration and verified build — 2026-12-21
+
+Current branch: `feature/market-dataset-registry`.
+
+### Implemented
+- Wired `OfflineTechnicalAnalysisEngine` into the Android «تحلیل» screen.
+- The local engine runs only when a historical CSV dataset is loaded and the user explicitly confirms all candles are closed.
+- The UI displays engine availability, descriptive rule-based bias, last imported close, EMA20/EMA50, RSI14, ATR14, latest market-structure break, approximate support/resistance, evidence and warnings.
+- No CSV or no closed-candle confirmation means no analysis. Demo candles are never sent to the directional local-analysis path.
+- The screen explicitly identifies live data and OpenAI/Gemini UI connectivity as unavailable; no trade execution or actionable order instructions are provided.
+
+### Code and verification
+- MainActivity code commit: `45dfa977fd79b463a0473af38df26e438a0f04dd`.
+- Status-document commit: `76ff7ebba6f821594137fb64e374ee18c89f1e8d`.
+- CI push run `50715620909`: completed success.
+- CI PR run `50715625772`: completed success.
+- Backend tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact: `Padra-Gold-AI-Analyst-debug`, 16,114,475 bytes, SHA-256 `bd48b9170f0471ede88b62e7e2c1ee5aaa81fd01dc6a0bd5779ec2754e00024f`, expires 2027-03-21.
+- This is CI build evidence only; no physical-device installation/acceptance test has been completed.
+
+### Remaining release blockers
+- No production gateway deployment or trusted JWT issuer/session provider.
+- No authorized provider credentials or cost/deployment approval; real OpenAI/Gemini calls are not verified.
+- No verified live market feed; HivaEx API/feed contract remains unverified.
+- Android image-analysis route is not yet wired to the normalized backend image endpoint.
+- No device-level regression, release signing, security/privacy review or production release.
+- PR #6 remains open and draft; do not imply merged.
+
+### Next exact work
+1. Inspect and implement a testable Android image-analysis gateway path using the existing secure session boundary, without inventing token issuance or embedding credentials.
+2. Add UI state handling for image request IDs, provider-specific success/failure, schema validation and privacy/size limits.
+3. Re-run backend and Android tests plus APK assembly.
+4. Keep external deployment, provider secrets, trusted identity issuer and HivaEx authorization as explicit blockers requiring user-controlled account/approval steps.
+
+
+## 2026-12-21 continuation — Android image gateway transport
+
+- Added `app/src/main/java/com/goldai/analyst/media/PadraImageAnalysisGatewayClient.kt` in commit `c0efafa9defa4b0a21ecce9ce646a13f4bf39e9d`.
+- The adapter implements HTTPS-only Bearer-authenticated transport to `/v1/analyze-image`, with no embedded provider keys or static token.
+- It matches the current backend contract: one JPEG/PNG/WebP image, maximum 2 MiB, MIME signature verification, instrument/timeframe/request ID/note validation, bounded request/response, no redirects, and per-provider response parsing.
+- It deliberately exposes each provider result separately; screenshot interpretation is not live market data, verified candle-finality, or an actionable instruction.
+- Not yet wired to MainActivity: selected Android content URIs are not converted/uploaded through this adapter, and no production gateway URL or trusted JWT issuer exists. Video and multi-image upload are not supported by this backend route.
+- CI must verify this new file before claiming build success. Do not raise phase completion based on source addition alone.
+
+
+## 2026-12-21 — اصلاح واقعیت اتصال providerها پس از بازبینی APK/UI
+
+- CI run `50717200282` با موفقیت تمام شد: backend tests، Android unit tests، debug APK assembly و artifact upload سبز هستند.
+- این CI فقط صحت build/test را ثابت می‌کند، نه اتصال runtime یا سرویس production.
+- بازبینی `backend/worker.ts`: فقط OpenAI و Gemini به‌عنوان provider بیرونی اجرا می‌شوند. `PADRA_LOCAL` در قرارداد Android یک موتور قانون‌محور محلی است، نه مدل AI سوم.
+- route تصویر نیز فقط دو provider دارد و adapter اندروید آن هنوز به UI متصل نیست.
+- Gateway URL و trusted JWT/session issuer هنوز پیکربندی نشده‌اند؛ بنابراین فراخوانی واقعی از APK ممکن نیست و نباید ادعای اتصال کرد.
+- تصویر UI ارسالی نشان می‌دهد داده تاریخی وارد نشده، EMA50 به‌علت ناکافی بودن داده در دسترس نیست و درخواست تصویر به‌دلیل نبود سرویس/نشست عملیاتی قابل اجرا نیست.
+- گام‌های بعدی: تکمیل و تست مسیر واقعی داده/CSV و موتور محلی؛ تعیین provider سوم واقعی (یا تصریح PADRA_LOCAL به‌عنوان موتور داخلی غیر AI)؛ اتصال UI تصویر پس از فراهم شدن URL و نشست امن؛ تست end-to-end با پاسخ‌های واقعی و ثبت نتیجه هر provider.
+- تا فراهم شدن هویت/نشست، استقرار Gateway و کلیدهای سمت سرور، هیچ provider بیرونی را متصل‌شدهٔ عملیاتی تلقی نکن.
+
+
+## 12. تصحیح الزام اصلی کاربر: سه هوش مصنوعی + موتور مستقل PADRA (2026-12-21)
+
+قرار محصول به‌صورت صریح این است: **OpenAI آنلاین + Gemini آنلاین + PADRA Local AI آفلاین + موتور تحلیل قطعی مستقل**. موتور تحلیل قطعی، هوش مصنوعی سوم نیست و نباید جای PADRA Local AI شمرده شود.
+
+PADRA_LOCAL در قراردادهای فعلی فقط enum/contract است؛ هنوز وزن‌های مدل، runtime استنتاج محلی، انتخاب مدل با مجوز معتبر، بسته‌بندی یا دریافت مدل و تست airplane-mode پیاده‌سازی نشده‌اند. باید یک مدل پایه کوچک و قابل اجرای محلی برای دستگاه‌های هدف انتخاب شود و با لایه دانش/تنظیم اختصاصی PADRA به محصول تبدیل شود؛ ادعای آموزش مدل از صفر یا وجود مدل آماده ممنوع است مگر شواهد فنی داشته باشیم.
+
+موتور تحلیل قطعی باید جدا از مدل زبانی کار کند و با CSV/داده تاریخی معتبر در حالت آفلاین اندیکاتورها، کیفیت داده و شواهد ساختاری را محاسبه کند. اتصال کامل UI و آزمون انتها‌به‌انتها برای این مسیر هنوز لازم است. در حالت آنلاین، OpenAI و Gemini فقط از backend امن با اسرار سمت سرور فراخوانی می‌شوند. خروجی AI صرفاً تفسیر شواهد است و حق تولید/تغییر داده بازار یا محاسبات قطعی را ندارد.
+
+**معیار پذیرش آفلاین:** دستگاه در حالت airplane-mode بتواند داده محلی را بارگذاری کند، موتور قطعی را اجرا کند و PADRA Local AI (در صورت نصب بودن مدل و کفایت منابع) پاسخ تفسیر شواهد بدهد؛ عدم دسترسی به مدل باید صریح اعلام شود. این الزام باید با تست دستگاه واقعی اثبات شود.
+
+
+## 13. پیشرفت اجرایی سه‌مدلی — 2026-12-21
+
+در `backend/worker.ts` آداپتور مستقل PADRA_LOCAL برای تحلیل متنی اضافه شد. تنظیمات موردنیاز سمت سرور `PADRA_AI_ENDPOINT` و `PADRA_AI_API_KEY` و نام مدل اختیاری `PADRA_AI_MODEL` هستند. endpoint باید HTTPS و متعلق به سرویس اختصاصی PADRA باشد و schema ارزیابی مبتنی بر شواهد را برگرداند. تست‌های backend شامل حالت provider سوم تنظیم‌نشده و حالت endpoint سوم mock شده است.
+
+این به معنی ساخته‌شدن مدل PADRA نیست: مدل، وزن‌ها/تنظیم تخصصی، سرویس میزبانی و ارزیابی کیفیت هنوز وجود ندارند. وقتی endpoint تنظیم نشده باشد، gateway خطای صریح PADRA_LOCAL برمی‌گرداند. اجرای CI شماره 50719342647 مرحله backend tests را با موفقیت گذرانده؛ ادامه تست اندروید و ساخت APK در زمان این ثبت هنوز در جریان است.
+
+
+## 14. اندیکاتورهای اضافه‌شده و وضعیت UI — 2026-12-21
+
+موتور پیشرفته اکنون MACD(12,26,9)، Stochastic RSI(14,14)، MFI14 و Relative Volume (حجم کندل آخر نسبت به میانگین ۱۴ کندل قبلی) را در کنار ADX14، Anchored VWAP، Bollinger Bandwidth و OBV محاسبه می‌کند. TechnicalAnalysisEngine شواهد این خروجی‌ها را به گزارش اضافه می‌کند. HistoricalCsvAnalysisPipeline نیز Fixed Range Volume Profile را با ۲۴ ردیف/VA70 به گزارش متصل می‌کند. تست‌ها برای محدوده مقادیر، نیاز به تاریخچه/حجم، و وجود evidence در گزارش افزوده شدند.
+
+توجه: Fixed Range Volume Profile با OHLCV یک تخمین توزیع حجم در محدوده High-Low کندل‌هاست؛ داده واقعی حجم در هر قیمت نیست. Relative Volume + Volume Profile هنوز «MIX Volume» اختصاصی نهایی نیست؛ تعریف ترکیبی، ارزیابی و کالیبراسیون آن باقی است. اندیکاتورها فعلاً در موتور و evidence گزارش هستند و نمایش نموداری مستقل در UI هنوز انجام نشده است. منتظر نتیجه CI آخرین commit بمان.
+
+
+### UI اندیکاتورهای تکمیلی — 2026-12-21
+
+پنل اندیکاتور نمودار و پنل تحلیل CSV در MainActivity به ADX14، MACD(12/26/9)، Stochastic RSI K/D، MFI14، OBV، Anchored VWAP، Bollinger Bandwidth و Relative Volume مجهز شدند؛ در پنل تحلیل CSV همچنین POC/VAL/VAH از Fixed Range Volume Profile نمایش داده می‌شود. در صورت داده ناکافی/حجم نامعتبر مقدار ساختگی نمایش داده نمی‌شود. نتیجه CI و آزمون دستگاه هنوز لازم است.
+
+
+## 15. MIX Volume Pressure v1 — 2026-12-21
+
+شاخص ترکیبی MIX Volume Pressure v1 به AdvancedIndicatorEngine اضافه شد: MFI با وزن 50%، فشار حجم جهت‌دار OBV نرمال‌شده با وزن 35% و مشارکت حجم نسبی با وزن 15%. امتیاز محدود به بازه 100- تا 100+ است؛ در snapshot، گزارش شواهد و پنل نمودار/CSV نمایش داده می‌شود. داده ناقص یا حجم نامعتبر => null. شاخص صرفاً توصیفی/آزمایشی است و وزن‌ها هنوز با داده مستقل اعتبارسنجی نشده‌اند. تست واحد اضافه شده و نتیجه CI آخرین commit باید بررسی شود.
+
+
+## 2026-12-21 — MIX Volume Pressure v1 verified build
+
+- MIX Volume Pressure v1 code, report evidence and chart/CSV UI are included in source commit `f3f290f3c817cc078f0439d59fcf3e176f0b60ba` on `feature/market-dataset-registry`.
+- GitHub Actions run `50722096662` completed successfully: backend gateway/media tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact `Padra-Gold-AI-Analyst-debug`, artifact ID `17404199222`, archive size 16,139,228 bytes. Extracted `app-debug.apk` size 16,623,340 bytes; SHA-256 `00224650b65f68a1f14bb7ea76f64022d7eb9441eb2e74d276d86e42dee096ac`.
+- Branch documentation head `417e4a009ca5758a081f2d62ffb9afc57691ebba` also passed CI in run `50722118577` (push) and `50722124541` (pull request).
+- This confirms CI build/test and artifact generation only. No physical-device install/acceptance test, production gateway, real OpenAI/Gemini/PADRA model call, or live market feed has been verified. MIX Volume weights remain experimental and unvalidated on independent data.
+
+
+## 2026-12-21 — Backend readiness diagnostics and truthful capability status
+
+- Added unauthenticated `GET /health/ready`. It returns only boolean configuration checks (JWT verifier, OpenAI, Gemini, optional PADRA endpoint) and a `ready`/`not_ready` status; it never returns secret values. Missing required configuration returns HTTP 503. Existing `/health` remains a liveness endpoint.
+- Added backend tests for fully configured readiness, missing required config, optional PADRA not configured, and no secret leakage. Backend validation tests passed in CI run `50727149809`; Android unit tests and APK assembly are still pending in that run.
+- Corrected README claims: local deterministic analysis works on confirmed-closed historical CSV data subject to freshness checks; media upload/AI analysis is not yet connected; production AI remains blocked on Worker deployment, provider secrets and a real JWT issuer/session provider.
+- Current CI: https://github.com/ali321heydari-jpg/Goldai-/actions/runs/50727149809
+- This change does not deploy the Worker or activate AI providers. Do not present readiness endpoint implementation as a live production service until deployment and a real environment check are completed.
+
+
+## 2026-12-21 — Verified media-limit build and consolidated delivery
+
+- Media image contract limit is aligned to the backend image endpoint at 2 MiB; boundary tests accept exactly 2 MiB and reject larger payloads.
+- GitHub Actions PR run `50727959266` completed successfully: backend validation tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact `17407332526` extracted and verified. APK size: `16,623,340` bytes. SHA-256: `c96046a02fafa94feaf313b10f7ecdccd9dffe0a28393c0ea625cee4de6f8b42`.
+- Consolidated delivery archive `PADRA-Delivery-Bundle.zip` contains the verified debug APK and a Persian handoff note. Archive SHA-256: `c5c2821e938b1c63d332ef41d310732d9e63a30235cc34554bb77d95c6940b59`.
+- This is a debug CI artifact only. Physical-device acceptance, release signing, production gateway/JWT issuer, provider secrets, trusted live market data, PADRA offline model weights/runtime, and connected media UI remain incomplete.
+- The image endpoint is still single-image only (JPEG/PNG/WebP, 2 MiB); video and multi-image upload are not implemented. Do not describe local preview/frame extraction as AI media analysis.
+
+
+## 2026-12-21 — Local conversation UI checkpoint
+
+- Added a visible bottom-navigation item named «مکالمه» and a Persian chat-style screen in Android MainActivity.
+- The first iteration is explicitly local-only: it answers app/CSV workflow questions and can summarize the currently available local CSV analysis; it does not claim to be connected to OpenAI/Gemini or a hosted PADRA model.
+- Reused the existing microphone speech-to-text flow so dictated text is placed into the chat composer when the conversation tab is active. The user reviews and sends it; speech output remains device TTS, not live voice conversation.
+- The online chat service, secure session/JWT issuance, live market feed, and true conversational voice remain unimplemented. This checkpoint is awaiting Android CI compilation and APK artifact verification; do not distribute it as a verified build until CI succeeds.
+
+
+## 2026-12-21 — Local conversation UI: CI verified and APK packaged
+
+- Source commit: `b4180cec341d652e4e4ada7b344d29881fa29204` on `feature/market-dataset-registry`.
+- GitHub Actions run `50737514683` completed successfully: backend gateway/media validation tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact `17410972324` downloaded and archive integrity checked. Extracted APK: `16,639,748` bytes; SHA-256 `cd87858463c0df434506b3ffd540bd41c3859bee2b0e55c98fb1977130d49d4d`.
+- Consolidated package `PADRA-Delivery-Bundle-2026-12-21.zip` contains the APK and Persian installation/capability note; archive SHA-256 `b959be5a7c5ee6d07210087c075d9178aa6bbe38133500345c32016903c8d181`.
+- The new «مکالمه» screen is local-only and rule-based. Speech input is device dictation into the composer; this is not live voice conversation. No OpenAI/Gemini/PADRA-hosted chat, live market feed, or connected image/video analysis is active.
+- CI verification does not replace physical-device acceptance. APK is debug-only, not release-signed. Production gateway/JWT issuer, provider credentials, trusted market data, PADRA offline model/runtime and media UI integration remain open.
+
+
+## 2026-12-21 — AI gateway integration checkpoint (verified)
+
+- Current branch: `feature/market-dataset-registry`; current HEAD: `b7559152168152d1d14e57837d23d0ba4eb8a41a` (`fix(android): explain historical CSV reports in chat`). PR #6 remains open/draft and must not be merged automatically.
+- CI run `50738795983` completed successfully. Confirmed steps: backend gateway/media validation tests, Android unit tests, debug APK assembly, and artifact upload all passed.
+- Android already contains the HTTPS-only `PadraAiGatewayClient`, `AiResearchCoordinator`, response mapper, and conservative provider consensus. MainActivity still presents the local assistant and historical CSV report; it does not instantiate the online gateway or claim online AI is active.
+- Backend `/v1/analyze` calls OpenAI, Gemini and an optional PADRA-owned endpoint; `/v1/analyze-image` calls OpenAI/Gemini vision. Both routes require a short-lived HS256 JWT with configured issuer/audience and `analysis:write` scope. The worker verifies tokens but does not issue them.
+- `/health/ready` reports boolean configuration checks only. It is not proof of provider connectivity, authentication issuance, or model correctness.
+- Production blockers remain: no deployed gateway URL, no trusted session/JWT issuer, no production provider credentials configured server-side, no end-to-end live AI verification, no connected Android image-analysis UI, and no verified live market-data feed. Never embed API keys or JWT signing secrets in Android or source control.
+- Next implementation gate: select and provision a production identity provider/token-exchange design, then implement issuer verification and Android sign-in/session renewal with tests. Until that exists, retain fail-closed behavior and the honest local-only UI. Product scope remains read-only educational research; no order execution or money movement.

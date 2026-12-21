@@ -8,6 +8,8 @@ import com.goldai.analyst.analysis.CandleDatasetDiagnosticsEngine
 import com.goldai.analyst.analysis.HistoricalCsvAnalysisPipeline
 import com.goldai.analyst.analysis.HistoricalDatasetAnalysis
 import com.goldai.analyst.analysis.HistoricalDatasetMetadata
+import com.goldai.analyst.analysis.OfflineTechnicalAnalysisEngine
+import com.goldai.analyst.analysis.OfflineDirectionalBias
 import com.goldai.analyst.analysis.DatasetVolumeMeaning
 import com.goldai.analyst.analysis.DatasetTimestampBasis
 import com.goldai.analyst.market.Instrument
@@ -60,6 +62,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.max
 
@@ -115,6 +121,31 @@ class MainActivity : ComponentActivity() {
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
+    var chatDraft by remember { mutableStateOf("") }
+    val chatGreeting = "سلام. من دستیار محلی PADRA هستم. می‌توانم راهنمای برنامه و خلاصهٔ گزارش CSV را ارائه کنم. اتصال گفت‌وگوی هوش مصنوعی آنلاین هنوز فعال نیست."
+    val chatPreferences = remember { context.getSharedPreferences("padra_local_chat", Context.MODE_PRIVATE) }
+    val restoredChat = remember {
+        runCatching {
+            val raw = chatPreferences.getString("history", null)
+            if (raw.isNullOrBlank()) emptyList() else {
+                val array = org.json.JSONArray(raw)
+                (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val speaker = item.optString("speaker")
+                    val message = item.optString("message")
+                    if (speaker.isNotBlank() && message.isNotBlank()) speaker to message else null
+                }.takeLast(100)
+            }
+        }.getOrDefault(emptyList())
+    }
+    var chatMessages by remember { mutableStateOf(restoredChat.ifEmpty { listOf("PADRA" to chatGreeting) }) }
+    LaunchedEffect(chatMessages) {
+        val history = org.json.JSONArray()
+        chatMessages.takeLast(100).forEach { (speaker, message) ->
+            history.put(org.json.JSONObject().put("speaker", speaker).put("message", message))
+        }
+        chatPreferences.edit().putString("history", history.toString()).apply()
+    }
     var selectedMediaUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var selectedMediaTypes by remember { mutableStateOf<Map<Uri, String>>(emptyMap()) }
     var selectedAudio by remember { mutableStateOf<Uri?>(null) }
@@ -281,8 +312,8 @@ class MainActivity : ComponentActivity() {
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (spoken.isNotBlank()) {
                 voiceTranscript = spoken
-                analysisNote = listOf(analysisNote, spoken).filter { it.isNotBlank() }.joinToString("\n")
-                voiceStatus = "گفتار به متن تبدیل شد؛ متن به توضیحات درخواست افزوده شد."
+                if (tab == "مکالمه") chatDraft = listOf(chatDraft, spoken).filter { it.isNotBlank() }.joinToString(" ") else analysisNote = listOf(analysisNote, spoken).filter { it.isNotBlank() }.joinToString("\n")
+                voiceStatus = if (tab == "مکالمه") "گفتار به متن تبدیل شد؛ متن را بررسی و ارسال کن." else "گفتار به متن تبدیل شد؛ متن به توضیحات درخواست افزوده شد."
             } else voiceStatus = "متنی از گفتار دریافت نشد."
         } else voiceStatus = "ورودی صوتی لغو شد یا سرویس تشخیص گفتار در دسترس نبود."
     }
@@ -351,11 +382,30 @@ class MainActivity : ComponentActivity() {
 
     val chartCandles = csvImportedCandles ?: demoCandles
     val chartIndicators = IndicatorEngine.analyze(chartCandles)
+    val chartAdvancedIndicators = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(chartCandles)
     val last = chartCandles.lastOrNull()?.close ?: demoCloses.last()
+    val offlineAnalysis = if (csvCandlesConfirmedClosed && !csvImportedCandles.isNullOrEmpty() && importedLatestAt != null) {
+        val selectedTimeframe = when (timeframe) {
+            "۱ دقیقه" -> MarketTimeframe.M1
+            "۵ دقیقه" -> MarketTimeframe.M5
+            "۱۰ دقیقه" -> MarketTimeframe.M10
+            "۱۵ دقیقه" -> MarketTimeframe.M15
+            "۳۰ دقیقه" -> MarketTimeframe.M30
+            "۱ ساعت" -> MarketTimeframe.H1
+            "۲ ساعت" -> MarketTimeframe.H2
+            else -> MarketTimeframe.M5
+        }
+        OfflineTechnicalAnalysisEngine.analyze(
+            closedCandles = csvImportedCandles!!,
+            timeframe = selectedTimeframe,
+            nowMillis = System.currentTimeMillis(),
+            dataAsOfMillis = importedLatestAt!!
+        )
+    } else null
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
-        bottomBar={NavigationBar { listOf("نمودار","تحلیل","درباره").forEach { item ->
-            NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Text(when(item){"نمودار"->"⌁";"تحلیل"->"◎";else->"ⓘ"})},label={Text(item)})
+        bottomBar={NavigationBar { listOf("نمودار","تحلیل","مکالمه","درباره").forEach { item ->
+            NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Text(when(item){"نمودار"->"⌁";"تحلیل"->"◎";"مکالمه"->"◉";else->"ⓘ"})},label={Text(item)})
         } }}
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=20.dp)) {
@@ -613,6 +663,31 @@ class MainActivity : ComponentActivity() {
                     Text("این پنل از داده‌های تاریخی واردشده استفاده می‌کند. اتصال مستقیم و تأییدشدهٔ HivaX هنوز در دسترس نیست.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text("نمودار زنده HivaEx • مظنه",fontWeight=FontWeight.Bold)
+                    Text("نمایش مستقیم صفحهٔ HivaEx؛ دریافت کندل خام برای موتور تحلیل هنوز جداگانه لازم است.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(360.dp),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                        val host = request.url.host.orEmpty().lowercase()
+                                        return host != "hivaex.ir" && host != "www.hivaex.ir"
+                                    }
+                                }
+                                loadUrl("https://hivaex.ir/mazaneh")
+                            }
+                        },
+                        update = { view ->
+                            if (view.url.isNullOrBlank()) view.loadUrl("https://hivaex.ir/mazaneh")
+                        }
+                    )
+                    Divider()
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it,fontSize=10.sp)}) } }
                     CandleChart(chartCandles)
@@ -624,27 +699,136 @@ class MainActivity : ComponentActivity() {
                     MetricRow("EMA 50", chartIndicators.ema50?.let { "%.2f".format(it) } ?: "داده کافی نیست")
                     MetricRow("RSI 14", chartIndicators.rsi14?.let { "%.1f".format(it) } ?: "داده کافی نیست")
                     MetricRow("ATR 14", chartIndicators.atr14?.let { "%.2f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("ADX 14", chartAdvancedIndicators.adx14?.let { "%.2f".format(it) } ?: "داده/تاریخچه کافی نیست")
+                    MetricRow("MACD 12/26/9", chartAdvancedIndicators.macdLine?.let { "%.4f".format(it) } ?: "داده کافی نیست")
+                    MetricRow("MACD Signal / Histogram", if (chartAdvancedIndicators.macdSignal != null && chartAdvancedIndicators.macdHistogram != null) "%.4f / %.4f".format(chartAdvancedIndicators.macdSignal, chartAdvancedIndicators.macdHistogram) else "داده کافی نیست")
+                    MetricRow("Stochastic RSI K / D", if (chartAdvancedIndicators.stochasticRsiK != null && chartAdvancedIndicators.stochasticRsiD != null) "%.1f / %.1f".format(chartAdvancedIndicators.stochasticRsiK, chartAdvancedIndicators.stochasticRsiD) else "داده کافی نیست")
+                    MetricRow("MFI 14", chartAdvancedIndicators.mfi14?.let { "%.1f".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("OBV", chartAdvancedIndicators.obv?.let { "%.2f".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("Anchored VWAP", chartAdvancedIndicators.anchoredVwap?.let { "%.4f".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("Bollinger Bandwidth", chartAdvancedIndicators.bollingerBandwidthPercent?.let { "%.3f%%".format(it) } ?: "داده کافی نیست")
+                    MetricRow("Relative Volume / 14", chartAdvancedIndicators.relativeVolumeRatio?.let { "%.2fx".format(it) } ?: "حجم معتبر لازم است")
+                    MetricRow("MIX Volume Pressure", chartAdvancedIndicators.mixVolumePressure?.let { "%.1f / 100".format(it) } ?: "حجم/تاریخچه معتبر لازم است")
                     Text(if (csvImportedCandles == null) "محاسبات با موتور اندیکاتور انجام شده‌اند؛ ورودی دادهٔ ساختگی Demo است." else "اندیکاتورها مستقیماً از کندل‌های CSV واردشده محاسبه شده‌اند؛ اعتبار منبع فایل جداگانه باید بررسی شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="تحلیل") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("تحلیل و سناریوی آموزشی",fontWeight=FontWeight.Bold)
-                    Text("موتور تحلیل Padra",fontWeight=FontWeight.Bold,fontSize=20.sp)
-                    Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Text("موتور تحلیل کامل هنوز متصل نیست",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onErrorContainer)
-                            Text("این نسخه نمی‌تواند از روی دادهٔ ساختگی نتیجهٔ بازار تولید کند. برای جلوگیری از نمایش تحلیل گمراه‌کننده، خروجی جهت‌دار BUY/SELL حذف شده است.",color=MaterialTheme.colorScheme.onErrorContainer,fontSize=12.sp)
+                    Text("تحلیل و شواهد آموزشی",fontWeight=FontWeight.Bold)
+                    Text("موتور تحلیل محلی PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    if (csvImportedCandles.isNullOrEmpty()) {
+                        Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text("دادهٔ تاریخی وارد نشده است",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onErrorContainer)
+                                Text("برای تحلیل محلی، فایل CSV معتبر وارد کن و بسته بودن تمام کندل‌ها را تأیید کن. دادهٔ Demo هرگز مبنای تحلیل جهت‌دار قرار نمی‌گیرد.",color=MaterialTheme.colorScheme.onErrorContainer,fontSize=12.sp)
+                            }
+                        }
+                    } else if (!csvCandlesConfirmedClosed) {
+                        Text("تحلیل متوقف است: بسته بودن تمام کندل‌های CSV هنوز تأیید نشده است.",color=MaterialTheme.colorScheme.tertiary)
+                    } else {
+                        val result = offlineAnalysis
+                        if (result == null || !result.isAvailable) {
+                            MetricRow("وضعیت موتور",result?.status?.name ?: "UNAVAILABLE")
+                            result?.warnings?.forEach { Text("• $it",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) }
+                        } else {
+                            val advanced = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(csvImportedCandles!!)
+                            val profile = com.goldai.analyst.analysis.FixedRangeVolumeProfileCalculator.calculate(
+                                candles = csvImportedCandles!!,
+                                rangeStartMillis = csvImportedCandles!!.first().timestampMillis,
+                                rangeEndMillis = csvImportedCandles!!.last().timestampMillis
+                            )
+                            val biasLabel = when (result.bias) {
+                                OfflineDirectionalBias.BULLISH -> "تمایل توصیفی صعودی"
+                                OfflineDirectionalBias.BEARISH -> "تمایل توصیفی نزولی"
+                                OfflineDirectionalBias.NEUTRAL -> "خنثی / بدون برتری روشن"
+                            }
+                            MetricRow("وضعیت موتور","تحلیل محلی آماده")
+                            MetricRow("برداشت قانون‌محور",biasLabel)
+                            MetricRow("آخرین قیمت فایل",result.latestClose?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("EMA 20 / EMA 50","${"%.4f".format(result.ema20)} / ${"%.4f".format(result.ema50)}")
+                            MetricRow("RSI 14",result.rsi14?.let { "%.2f".format(it) } ?: "—")
+                            MetricRow("ATR 14",result.atr14?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("ADX 14",advanced.adx14?.let { "%.2f".format(it) } ?: "—")
+                            MetricRow("MACD 12/26/9",advanced.macdLine?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("MACD Signal / Histogram",if (advanced.macdSignal != null && advanced.macdHistogram != null) "%.4f / %.4f".format(advanced.macdSignal, advanced.macdHistogram) else "—")
+                            MetricRow("Stochastic RSI K / D",if (advanced.stochasticRsiK != null && advanced.stochasticRsiD != null) "%.1f / %.1f".format(advanced.stochasticRsiK, advanced.stochasticRsiD) else "—")
+                            MetricRow("MFI 14",advanced.mfi14?.let { "%.1f".format(it) } ?: "حجم نامعتبر/ناکافی")
+                            MetricRow("OBV",advanced.obv?.let { "%.2f".format(it) } ?: "حجم نامعتبر/ناکافی")
+                            MetricRow("Anchored VWAP",advanced.anchoredVwap?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("Bollinger Bandwidth",advanced.bollingerBandwidthPercent?.let { "%.3f%%".format(it) } ?: "—")
+                            MetricRow("Relative Volume / 14",advanced.relativeVolumeRatio?.let { "%.2fx".format(it) } ?: "—")
+                            MetricRow("MIX Volume Pressure",advanced.mixVolumePressure?.let { "%.1f / 100".format(it) } ?: "حجم/تاریخچه معتبر لازم است")
+                            profile?.let {
+                                MetricRow("Volume Profile POC", "%.4f".format(it.pointOfControl))
+                                MetricRow("Volume Profile VAL / VAH", "%.4f / %.4f".format(it.valueAreaLow, it.valueAreaHigh))
+                            }
+                            MetricRow("ساختار آخر",result.latestBreak.name)
+                            MetricRow("حمایت تقریبی",result.nearestSupport?.let { "%.4f".format(it) } ?: "شناسایی نشد")
+                            MetricRow("مقاومت تقریبی",result.nearestResistance?.let { "%.4f".format(it) } ?: "شناسایی نشد")
+                            Text("شواهد",fontWeight=FontWeight.SemiBold)
+                            result.evidence.forEach { Text("• $it",fontSize=12.sp) }
+                            Text("محدودیت‌ها و هشدارها",fontWeight=FontWeight.SemiBold)
+                            result.warnings.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary) }
                         }
                     }
-                    Text("وضعیت قابلیت‌ها",fontWeight=FontWeight.SemiBold)
-                    MetricRow("دادهٔ زنده و تاریخی","در انتظار اتصال منبع معتبر")
-                    MetricRow("تحلیل تکنیکال چندتایم‌فریمی","در حال توسعه")
-                    MetricRow("ساختار بازار و نقدینگی","در حال توسعه")
-                    MetricRow("تحلیل عکس و ویدئو با هوش مصنوعی","در حال توسعه")
-                    MetricRow("اخبار و ارزش منصفانه","در حال توسعه")
                     Divider()
-                    Text("ورودی فعلی: $market • تایم‌فریم انتخابی: $timeframe")
-                    Text("به محض اتصال دادهٔ معتبر و موتور تحلیل آزموده‌شده، این بخش شواهد، سناریوهای جایگزین، عدم‌قطعیت و شرایط ابطال را نمایش می‌دهد. تا آن زمان هیچ سیگنال ساختگی ارائه نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                    MetricRow("دادهٔ زنده","متصل نیست")
+                    MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
+                    MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
+                    Text("ورودی: $market • تایم‌فریم: $timeframe • فقط CSV تاریخی و کندل‌های تأییدشده. این گزارش آموزشی است و سیگنال یا دستور معامله تولید نمی‌کند.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                } } }
+            } else if(tab=="مکالمه") {
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text("مکالمه با PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                        TextButton(onClick={ chatMessages = listOf("PADRA" to chatGreeting) }) { Text("پاک‌کردن گفتگو") }
+                    }
+                    Text("تاریخچهٔ حداکثر ۱۰۰ پیام روی همین دستگاه ذخیره می‌شود؛ با پاک‌کردن گفتگو، تاریخچهٔ محلی جایگزین می‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("نسخهٔ محلی: پاسخ‌ها از راهنمای برنامه و گزارش CSV همین دستگاه ساخته می‌شوند؛ این بخش هنوز به مدل هوش مصنوعی آنلاین متصل نیست.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary)
+                    chatMessages.forEach { (speaker,message) ->
+                        Surface(color=if(speaker=="شما") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text(speaker,fontWeight=FontWeight.Bold,fontSize=11.sp)
+                                Text(message,fontSize=13.sp)
+                            }
+                        }
+                    }
+                    OutlinedTextField(value=chatDraft,onValueChange={chatDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("پیامت را بنویس")},placeholder={Text("مثلاً گزارش فعلی چه محدودیت‌هایی دارد؟")},minLines=2)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Button(onClick={
+                            val question=chatDraft.trim()
+                            if(question.isNotEmpty()) {
+                                val result=offlineAnalysis
+                                val historicalReport=csvAnalysis?.report
+                                val answer = when {
+                                    question.contains("تحلیل") || question.contains("گزارش") || question.contains("وضعیت") -> when {
+                                        historicalReport != null -> {
+                                            val regimeText = when(historicalReport.regime) {
+                                                com.goldai.analyst.analysis.MarketRegime.BULLISH -> "ساختار توصیفی متمایل به صعود"
+                                                com.goldai.analyst.analysis.MarketRegime.BEARISH -> "ساختار توصیفی متمایل به نزول"
+                                                com.goldai.analyst.analysis.MarketRegime.RANGE -> "دامنه‌ای یا بدون روند روشن"
+                                                com.goldai.analyst.analysis.MarketRegime.UNKNOWN -> "نامشخص"
+                                            }
+                                            val supporting = historicalReport.supportingEvidence.take(4).joinToString(" ") { it.summary }
+                                            val contradicting = historicalReport.contradictingEvidence.take(3).joinToString(" ") { it.summary }
+                                            val limitations = (historicalReport.abstentionReasons + csvAnalysis!!.notes + csvAnalysis!!.controlRoom.notices).distinct().take(5).joinToString(" ")
+                                            "خلاصهٔ گزارش تاریخی CSV: $regimeText. وضعیت سناریوی آموزشی: ${historicalReport.scenario.direction}. ${historicalReport.scenario.rationale} شواهد: $supporting ${if(contradicting.isNotBlank()) "شواهد مخالف: $contradicting" else ""} محدودیت‌ها: $limitations زمان آخرین داده: ${historicalReport.dataAsOfMillis ?: "نامشخص"}. این گزارش از فایل تاریخی است؛ قیمت زنده یا توصیهٔ مالی نیست."
+                                        }
+                                        result==null -> "هنوز گزارش CSV تأییدشده‌ای آماده نیست. از بخش نمودار فایل کندل تاریخی وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن. دادهٔ نمایشی Demo مبنای تحلیل نیست."
+                                        !result.isAvailable -> "گزارش در دسترس نیست: ${result.status}. ${result.warnings.joinToString(" ")}"
+                                        else -> "خلاصهٔ محاسبهٔ محلی: ${when(result.bias){OfflineDirectionalBias.BULLISH->"تمایل توصیفی صعودی";OfflineDirectionalBias.BEARISH->"تمایل توصیفی نزولی";OfflineDirectionalBias.NEUTRAL->"خنثی"}}. آخرین قیمت فایل: ${result.latestClose}. EMA20: ${result.ema20}; EMA50: ${result.ema50}; RSI14: ${result.rsi14}; ATR14: ${result.atr14}. این خروجی قانون‌محور است و دادهٔ زنده، خبر یا توصیهٔ مالی ندارد."
+                                    }
+                                    question.contains("داده") || question.contains("csv",ignoreCase=true) || question.contains("فایل") -> "در بخش نمودار، CSV با ستون‌های timestamp, open, high, low, close وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن."
+                                    question.contains("صدا") || question.contains("میکروفون") -> "دکمهٔ میکروفون را بزن. متن تشخیص‌داده‌شده در کادر پیام قرار می‌گیرد و پیش از ارسال قابل ویرایش است."
+                                    question.contains("آنلاین") || question.contains("هوش مصنوعی") || question.contains("چرا") -> "اتصال مدل آنلاین هنوز فعال نشده است؛ سرویس امن HTTPS و نشست احراز هویت معتبر لازم است. این دستیار وانمود نمی‌کند به مدل آنلاین وصل است."
+                                    else -> "در نسخهٔ فعلی می‌توانم راهنمای ورود CSV، محدودیت‌های تحلیل محلی و خلاصهٔ گزارش موجود را پاسخ بدهم. برای خلاصهٔ گزارش بنویس «گزارش را توضیح بده»."
+                                }
+                                chatMessages = (chatMessages + ("شما" to question) + ("PADRA" to answer)).takeLast(100)
+                                chatDraft = ""
+                            }
+                        },modifier=Modifier.weight(1f),enabled=chatDraft.isNotBlank()) { Text("ارسال پیام") }
+                        OutlinedButton(onClick={microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)}) { Text("🎙️") }
+                    }
+                    Text(voiceStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

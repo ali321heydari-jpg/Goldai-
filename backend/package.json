@@ -1,0 +1,14 @@
+{
+  "name": "padra-gold-ai-gateway",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test worker.test.mjs image-input.test.mjs image-route.test.mjs android-security-boundary.test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
