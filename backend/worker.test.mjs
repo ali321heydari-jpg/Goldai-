@@ -172,7 +172,6 @@ test("queries both providers and keeps Gemini key out of URL", async (t) => {
   assert.equal(gemini.headers.get("x-goog-api-key"), "gemini-test-secret");
   const payload = await response.json();
   assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI", "PADRA_LOCAL"], JSON.stringify(payload.providers));
-t.assert;
   assert.equal(payload.contractVersion, 1);
   assert.equal(payload.requestId, "fixture-request-1");
   assert.equal(payload.consensus.bias, "ABSTAIN");
@@ -245,8 +244,9 @@ test("rejects provider evidence that cites a candle absent from the request", as
   );
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI"]);
-  assert.equal(payload.providers.every((p) => p.error.includes("evidence")), true);
+  assert.deepEqual(payload.providers.map((p) => p.provider).sort(), ["GEMINI", "OPENAI", "PADRA_LOCAL"]);
+  assert.equal(payload.providers.filter((p) => p.error?.includes("evidence")).length, 2);
+  assert.match(payload.providers.find((p) => p.provider === "PADRA_LOCAL").error, /not configured/);
 });
 
 
