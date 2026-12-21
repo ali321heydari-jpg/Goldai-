@@ -1,13 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import worker from "./worker.ts";
 
 const env = {
   OPENAI_API_KEY: "openai-test-secret",
   GEMINI_API_KEY: "gemini-test-secret",
-  PADRA_GATEWAY_TOKEN: "gateway-test-token",
+  PADRA_JWT_SECRET: "padra-test-jwt-secret-at-least-32-bytes-long",
+  PADRA_JWT_ISSUER: "https://identity.padra.test",
+  PADRA_JWT_AUDIENCE: "padra-ai-gateway",
   ALLOWED_ORIGIN: "https://padra.example",
 };
+
+function makeToken() {
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const now = Math.floor(Date.now() / 1_000);
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const payload = encode({
+    iss: env.PADRA_JWT_ISSUER, aud: env.PADRA_JWT_AUDIENCE,
+    sub: "image-user-fixture", iat: now, nbf: now - 1, exp: now + 300,
+    scope: "analysis:write",
+  });
+  const signature = createHmac("sha256", env.PADRA_JWT_SECRET)
+    .update(header + "." + payload).digest("base64url");
+  return "Bearer " + header + "." + payload + "." + signature;
+}
+
 const png = "iVBORw0KGgoAAAANSUhEUg==";
 const assessment = {
   instrumentGuess: "XAUUSD", timeframeGuess: "M5", visiblePriceText: null, trend: "UNCLEAR",
@@ -33,7 +51,7 @@ test("rejects mismatched image MIME before calling either provider", async (t) =
   globalThis.fetch = async () => { calls++; return Response.json({}); };
   t.after(() => { globalThis.fetch = originalFetch; });
   const response = await worker.fetch(request(JSON.stringify({ imageBase64: png, mimeType: "image/jpeg" }), {
-    authorization: "Bearer gateway-test-token",
+    authorization: makeToken(),
   }), env);
   assert.equal(response.status, 422);
   assert.equal(calls, 0);
@@ -52,7 +70,7 @@ test("sends a validated screenshot to both vision providers and validates their 
   t.after(() => { globalThis.fetch = originalFetch; });
   const response = await worker.fetch(request(JSON.stringify({
     imageBase64: png, mimeType: "image/png", instrument: "XAUUSD", timeframe: "M5", note: "test",
-  }), { authorization: "Bearer gateway-test-token" }), env);
+  }), { authorization: makeToken() }), env);
   assert.equal(response.status, 200);
   assert.equal(calls.length, 2);
   assert.equal(calls.every((c) => c.headers.get("x-goog-api-key") === "gemini-test-secret" ||
