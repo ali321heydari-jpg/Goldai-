@@ -62,6 +62,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.max
 
@@ -659,6 +663,31 @@ class MainActivity : ComponentActivity() {
                     Text("این پنل از داده‌های تاریخی واردشده استفاده می‌کند. اتصال مستقیم و تأییدشدهٔ HivaX هنوز در دسترس نیست.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text("نمودار زنده HivaEx • مظنه",fontWeight=FontWeight.Bold)
+                    Text("نمایش مستقیم صفحهٔ HivaEx؛ دریافت کندل خام برای موتور تحلیل هنوز جداگانه لازم است.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(360.dp),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                        val host = request.url.host.orEmpty().lowercase()
+                                        return host != "hivaex.ir" && host != "www.hivaex.ir"
+                                    }
+                                }
+                                loadUrl("https://hivaex.ir/mazaneh")
+                            }
+                        },
+                        update = { view ->
+                            if (view.url.isNullOrBlank()) view.loadUrl("https://hivaex.ir/mazaneh")
+                        }
+                    )
+                    Divider()
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it,fontSize=10.sp)}) } }
                     CandleChart(chartCandles)
