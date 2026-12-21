@@ -77,7 +77,12 @@ data class RegimeEvaluationMetrics(
 object RegimeEvaluationMetricsCalculator {
     fun calculate(samples: List<RegimeEvaluationSample>): RegimeEvaluationMetrics? {
         if (samples.isEmpty() || samples.any { it.expectedLabels.isEmpty() || it.predictedLabels.isEmpty() }) return null
-        val labels = RegimeFeatureLabel.entries
+        // Macro-F1 is averaged over labels observed in ground truth or predictions.
+        // Absent labels are not treated as zero-performing classes.
+        val labels = samples
+            .flatMap { it.expectedLabels + it.predictedLabels }
+            .toSet()
+            .sortedBy { it.ordinal }
         val perLabel = labels.map { label ->
             val tp = samples.count { label in it.expectedLabels && label in it.predictedLabels }
             val fp = samples.count { label !in it.expectedLabels && label in it.predictedLabels }
