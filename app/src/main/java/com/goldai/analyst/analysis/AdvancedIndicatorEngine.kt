@@ -19,6 +19,7 @@ data class AdvancedIndicatorSnapshot(
     val stochasticRsiD: Double?,
     val mfi14: Double?,
     val relativeVolumeRatio: Double?,
+    val mixVolumePressure: Double?,
     val vwapAnchorMillis: Long?,
     val warnings: List<String>
 )
@@ -36,7 +37,7 @@ object AdvancedIndicatorEngine {
         val warnings = mutableListOf<String>()
         if (candles.any { !it.isValid() } ||
             candles.zipWithNext().any { (a, b) -> b.timestampMillis <= a.timestampMillis }) {
-            return AdvancedIndicatorSnapshot(null, null, null, null, null, null, null, null, null, null, null, vwapAnchorMillis,
+            return AdvancedIndicatorSnapshot(null, null, null, null, null, null, null, null, null, null, null, null, vwapAnchorMillis,
                 listOf("کندل نامعتبر یا ترتیب زمانی نادرست است؛ اندیکاتورهای تکمیلی محاسبه نشدند."))
         }
         if (candles.isEmpty()) {
@@ -63,11 +64,13 @@ object AdvancedIndicatorEngine {
         if (mfi == null) warnings += "MFI به حجم معتبر و تاریخچه کافی نیاز دارد."
         val relativeVolume = relativeVolumeRatio(candles, period)
         if (relativeVolume == null) warnings += "حجم نسبی به مقادیر حجم کافی نیاز دارد."
+        val mixVolume = mixVolumePressure(candles, period)
+        if (mixVolume == null) warnings += "MIX Volume به OHLCV معتبر و تاریخچه کافی نیاز دارد."
 
         return AdvancedIndicatorSnapshot(
             adx, vwap, bandwidth, obv,
             macd?.line, macd?.signal, macd?.histogram,
-            stoch?.first, stoch?.second, mfi, relativeVolume,
+            stoch?.first, stoch?.second, mfi, relativeVolume, mixVolume,
             vwapAnchorMillis, warnings
         )
     }
@@ -166,6 +169,41 @@ object AdvancedIndicatorEngine {
         val current = candles.last().volume ?: return null
         if (baseline <= 0.0) return null
         return (current / baseline).takeIf { it.isFinite() }
+    }
+
+
+    /**
+     * MIX Volume Pressure v1: bounded composite of money-flow pressure,
+     * normalized OBV change and relative participation. It is descriptive,
+     * not a buy/sell signal. Returns null unless all OHLCV inputs are valid.
+     */
+    fun mixVolumePressure(candles: List<Candle>, period: Int = 14): Double? {
+        if (period < 2 || candles.size < period + 2 ||
+            candles.any { !it.isValid() || it.volume == null || it.volume!! < 0.0 } ||
+            candles.zipWithNext().any { (a, b) -> b.timestampMillis <= a.timestampMillis }) return null
+        val mfi = moneyFlowIndex(candles, period) ?: return null
+        val volumes = candles.takeLast(period + 1).map { it.volume ?: return null }
+        val baseline = volumes.dropLast(1).average()
+        if (baseline <= 0.0) return null
+        val relative = volumes.last() / baseline
+        val participation = (((relative.coerceIn(0.0, 3.0) / 3.0) * 2.0) - 1.0) * 100.0
+        val signed = candles.takeLast(period + 1)
+        var signedVolume = 0.0
+        var totalVolume = 0.0
+        for (i in 1 until signed.size) {
+            val volume = signed[i].volume ?: return null
+            totalVolume += volume
+            signedVolume += when {
+                signed[i].close > signed[i - 1].close -> volume
+                signed[i].close < signed[i - 1].close -> -volume
+                else -> 0.0
+            }
+        }
+        if (totalVolume <= 0.0) return null
+        val obvPressure = (signedVolume / totalVolume * 100.0).coerceIn(-100.0, 100.0)
+        val moneyPressure = ((mfi - 50.0) * 2.0).coerceIn(-100.0, 100.0)
+        return (moneyPressure * 0.50 + obvPressure * 0.35 + participation * 0.15)
+            .coerceIn(-100.0, 100.0).takeIf { it.isFinite() }
     }
 
     /** Wilder ADX; requires enough bars to form period DX values after initial DM/TR smoothing. */
