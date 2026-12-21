@@ -31,14 +31,12 @@ class MarketRegimeClassifierTest {
         assertTrue(result.labels.contains(MarketRegime.LOW_VOLATILITY))
     }
 
-    @Test fun futureCandlesCannotChangeEarlierAssessment() {
-        val data = candles(421) { 100.0 + it * 0.1 }
-        val original = MarketRegimeClassifier.classify(data)
-        val extended = data + Candle(421 * 60_000L, 500.0, 501.0, 499.0, 500.0)
-        val after = MarketRegimeClassifier.classify(extended)
-        assertEquals(original.asOfMillis, original.asOfMillis)
-        assertEquals(421 * 60_000L, after.asOfMillis)
-        assertEquals(MarketRegime.TRENDING, original.labels.first())
+    @Test fun volatilityBaselineUsesOnlyWindowsBeforeTheClassifiedWindow() {
+        val data = candles(421, { i -> 100.0 + i * 0.1 }, { 1.0 })
+        val result = MarketRegimeClassifier.classify(data)
+        assertEquals(420 * 60_000L, result.asOfMillis)
+        assertEquals(1.0, result.baselineAtr!!, 0.000001)
+        assertTrue(result.warnings.any { it.contains("آستانه") })
     }
 
     @Test fun rejectsInvalidConfigAndUnorderedCandles() {
