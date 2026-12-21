@@ -26,7 +26,7 @@ data class GatewayAnalysisInput(
 ) {
     fun validationError(): String? {
         if (instrument !in setOf("XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR")) return "نماد درخواست معتبر نیست."
-        if (timeframe !in Timeframe.entries.map { it.name }) return "تایم‌فریم درخواست معتبر نیست."
+        if (timeframe !in setOf("M1", "M5", "M10", "M15", "M30", "H1", "H2")) return "تایم‌فریم درخواست معتبر نیست."
         if (requestId.isBlank() || requestId.length > 128) return "شناسه درخواست معتبر نیست."
         if (asOfMillis <= 0L || source.isBlank() || source.length > 160) return "زمان یا منبع داده معتبر نیست."
         if (candles.size !in 50..500 || candles.any { !it.isValid() }) return "تعداد یا مقادیر کندل‌ها معتبر نیست."
@@ -62,7 +62,8 @@ class PadraAiGatewayClient(
 ) {
     suspend fun analyze(input: GatewayAnalysisInput, request: AiAnalysisRequest, nowMillis: Long): GatewayAnalysisResult {
         input.validationError()?.let { return GatewayAnalysisResult.Failure(it) }
-        if (request.requestId != input.requestId || request.dataAsOfMillis != input.asOfMillis) {
+        request.validationError()?.let { return GatewayAnalysisResult.Failure(it) }
+        if (request.requestId != input.requestId || request.dataAsOfMillis != input.asOfMillis || request.createdAtMillis > nowMillis) {
             return GatewayAnalysisResult.Failure("قرارداد درخواست اندروید با داده ارسالی هم‌خوان نیست.")
         }
         val token = tokenProvider.accessToken()?.takeIf { it.isNotBlank() }
