@@ -1,0 +1,146 @@
+# PADRA — Live Charts, Candle Data & Technical Analysis Handoff
+
+Last updated: 2026-12-22
+
+> This document is the canonical continuation note for every future PADRA chat or coding session. Read it before proposing changes or asking the user to restate requirements.
+
+## 1. User's exact product intent
+
+The current product is **PADRA — Gold AI Analyst**. Its immediate goal is to become a working market-data charting and analysis application for:
+
+- Iranian melted-gold **mazaneh** (مظنه آب‌شده), with HivaEx as the requested chart/data source.
+- International gold ounce **XAU/USD**, with a verified read-only quote and OHLC candle source.
+- Both instruments must have their own correctly labelled chart, price unit, timeframe, source identity, timestamp, and feed-health state.
+
+The user explicitly requires all of the following to be connected as one product workflow:
+
+1. Display the live chart for mazaneh and the international ounce inside the PADRA Android app.
+2. Retrieve the underlying candle data (OHLC, timestamps, timeframe, and volume only when the provider supplies meaningful volume), not merely show a website in a WebView.
+3. Validate, normalize, timestamp, store/cache and refresh the data reliably.
+4. Feed the validated candle datasets into PADRA's technical-analysis pipeline.
+5. Calculate and present technical-analysis evidence and market scenarios using the supported indicators and structure tools.
+6. Present the analysis result and informational directional assessment/signal output in the app, with clear evidence, strength/confidence, data freshness and invalidation/uncertainty context.
+7. Provide configurable informational notifications when the analysis state changes.
+8. Keep the system read-only: no brokerage login, no order placement, no execution, no custody, and no movement of funds.
+
+**Do not confuse chart display, public market-data retrieval, candle processing, chart analysis, or informational signal presentation with placing a trade.** The user has repeatedly clarified that they are asking for the former product capabilities, not an in-app trading or brokerage system. Do not derail implementation by treating a read-only chart/data integration as order execution.
+
+The intended end-to-end product architecture is:
+
+`Provider → quote/candle adapter → validation & normalization → market dataset store → chart UI + analysis engine → evidence/scenario/signal presentation → informational alert`
+
+A WebView showing a provider's page is only a visual fallback; it does not satisfy the candle-ingestion or analysis integration requirement.
+
+## 2. Market-data integration requirements
+
+### 2.1 XAU/USD
+
+- The current PR #7 branch implements a read-only Biquote REST adapter.
+- It requests the quote and closed OHLC candles, and the dashboard polling loop is configured for 30-second refresh while XAU/USD is selected.
+- Supported provider intervals in the current adapter: 1m, 5m, 15m, 30m, 1h, 1d. The UI mapping currently exposes 1m, 5m, 15m, 30m and 1h.
+- Provider quote is described by the adapter as indicative MT5/CFD pricing, not exchange-official spot pricing. Provider volume is not represented as traded volume.
+- Verify real network responses, units, timestamps, staleness, candle ordering, gaps, reconnects, rate limits and UI rendering on an installed build before declaring the feed operational.
+- Never silently substitute demo data or label delayed/stale/unavailable data as live.
+
+### 2.2 Iranian mazaneh / HivaEx
+
+- User wants the HivaEx mazaneh chart displayed inside PADRA and the underlying candle data made available to PADRA's data pipeline.
+- Current code in PR #7 embeds `https://hivaex.ir/mazaneh` in a read-only WebView. This is **page display only**; it is not raw candle extraction and does not yet feed the technical-analysis engine.
+- No official public HivaEx API/WebSocket contract has yet been verified in the reviewed project state. Do not invent endpoints, reverse-engineer private authenticated interfaces, or claim extraction is complete.
+- Next work: inspect the public page and any officially documented/exportable data interface; establish authorization and terms; verify payload schema, instrument identity, price units, candle intervals, timestamps/timezone, open-vs-closed candle semantics and volume meaning. Then implement a dedicated provider adapter and tests.
+- If no supported public feed exists, keep the WebView as display fallback and report the exact missing data capability. Do not pretend that the WebView itself provides candles to PADRA.
+
+### 2.3 Shared data quality contract
+
+For every quote and candle series retain:
+- instrument and provider/source;
+- price unit and currency;
+- timeframe;
+- observation and receive timestamps;
+- freshness/staleness state;
+- candle finality (closed/provisional);
+- validation result and any warnings;
+- volume semantics (real traded volume, tick volume, provider-specific metric, or unavailable).
+
+Reject malformed, duplicate, unordered, impossible or future-dated candles. Preserve the last accepted snapshot when a new provider response is invalid. Handle network loss, retry/backoff, rate limiting and source outages visibly.
+
+## 3. Technical-analysis integration requirements
+
+Once real provider candles are validated, route the selected market/timeframe dataset into the existing PADRA analysis domain. Do not leave live chart state isolated from analysis or continue analysing only the demo fixture/CSV when a live source is selected.
+
+The analysis pipeline should reuse and test existing components where appropriate, including:
+- EMA20 and EMA50;
+- RSI14 and ATR14;
+- MACD, Stochastic RSI, MFI, relative volume, ADX, VWAP, Bollinger bandwidth and OBV where the dataset supports them;
+- volume/range profile only when volume semantics are meaningful;
+- swing structure, trend and regime, support/resistance, BOS/CHoCH, supply/demand, FVG and pullback/retest evidence where implemented and validated;
+- data-quality checks, multi-timeframe consistency, source provenance and evidence traceability.
+
+The UI must show which exact market, timeframe, source and candle snapshot the report used. A change of market or timeframe must trigger analysis from the matching dataset. A stale or incomplete dataset must be clearly marked and must not be presented as a current live result.
+
+Analysis presentation should distinguish:
+- measured facts and indicator values;
+- supporting and contradicting evidence;
+- bullish/bearish/neutral scenario classification;
+- strength/confidence and uncertainty;
+- confirmation/invalidation conditions;
+- missing inputs and data-quality warnings.
+
+Do not fabricate certainty or suppress the direction field merely because a confidence score is low; show the scenario classification and confidence separately, with appropriate uncertainty labels.
+
+## 4. Signal and alert module
+
+The user's product requirement includes an in-app analysis/signal presentation layer and informational alerts driven by the PADRA analysis output. This is a read-only research/education feature and is separate from execution.
+
+The module should be designed around a versioned, auditable result contract containing:
+- instrument, timeframe and source snapshot ID;
+- analysis timestamp and data freshness;
+- scenario/directional classification;
+- normalized strength/confidence score with documented meaning;
+- evidence summary and contradictory evidence;
+- conditions that would confirm, weaken or invalidate the scenario;
+- explicit unavailable/uncertain state when required inputs are missing;
+- alert event ID, deduplication key and notification timestamp.
+
+Do not wire the signal module to broker APIs, order endpoints, wallets or money movement. Alerts are informational notifications only. Never claim that a signal is guaranteed or that a live feed is connected until it has been verified end-to-end.
+
+## 5. Implementation order and acceptance criteria
+
+Work in this order; do not jump ahead and call a stage complete without evidence.
+
+1. **XAU/USD feed verification:** test the Biquote adapter against real responses, verify displayed quote and candles, refresh, errors and stale states on an installed Android build.
+2. **HivaEx public-data investigation:** identify a supported and authorized source for mazaneh candles. Verify its schema before coding the adapter.
+3. **Mazaneh adapter:** ingest, validate and refresh real mazaneh quote/candles, or document the provider blocker precisely if no supported feed is available.
+4. **Unified dataset routing:** both instruments must populate the same provider-neutral market-data contracts and chart workspace independently.
+5. **Live-data analysis wiring:** run the existing deterministic analysis components against the exact selected validated dataset; add tests proving that changing market/timeframe changes the analysed candles.
+6. **Analysis UI:** render indicators, evidence, scenario, confidence, freshness and data-quality state; no demo/CSV data may be mislabeled as live.
+7. **Informational signal/alert layer:** implement the versioned result and notification contract, with tests for stale data, missing data, duplicate alerts and contradictory evidence.
+8. **End-to-end acceptance:** demonstrate both charts, quote/candle timestamps, source labels, refresh, offline/error handling, and a report traceable to the exact candle dataset on a real installed build.
+
+## 6. Verified GitHub state at handoff
+
+Repository: https://github.com/ali321heydari-jpg/Goldai-
+
+PR #7: https://github.com/ali321heydari-jpg/Goldai-/pull/7
+
+- Title: Connect read-only live XAU/USD chart data.
+- Branch: `feature/live-readonly-xau-chart`.
+- Reviewed head: `2dd49fe24f08a9c9fba160d2df49895cbd7bcba6`.
+- State at last inspection: open, draft, not merged.
+- GitHub Actions workflow "Build Android APK" for this head: completed successfully.
+- `BiquoteXauUsdRestAdapter.kt` exists and implements read-only XAU/USD quote and closed-candle requests.
+- `MainActivity.kt` has a 30-second XAU/USD polling loop and renders received candles when present.
+- `MainActivity.kt` embeds HivaEx `/mazaneh` in a WebView; the UI text itself says raw candle retrieval is still separately required.
+- The current inspected PR does not establish a verified HivaEx raw candle feed.
+- No claim is made here that the PR is merged, that a new APK is installed on the user's phone, or that either provider has been successfully tested live end-to-end.
+
+## 7. Collaboration rules for future chats and coding agents
+
+- Start by reading this file, `PADRA_PROJECT_STATUS.md`, and the current PR/branch state.
+- Treat the user-approved scope above as the product requirement; do not repeatedly ask whether they mean chart display or order execution.
+- Do not equate read-only data integration with brokerage integration.
+- Do not restart from zero or ask the user to repeat already documented requirements.
+- Do not claim work, tests, live connectivity, APK installation or completion unless tool evidence verifies it.
+- Make concrete repository changes when tools and permissions allow; otherwise identify the exact blocker and the smallest required user action.
+- Keep the product Persian-first and RTL.
+- Update this handoff and the canonical project status after meaningful implementation or verification changes.
