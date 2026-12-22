@@ -34,6 +34,10 @@
 - کلیدهای API فقط سمت سرور نگهداری می‌شوند؛ هرگز در APK یا مخزن ثبت نمی‌شوند.
 - برنامه سفارش معاملاتی اجرا نمی‌کند و خروجی‌های آینده صرفاً آموزشی خواهند بود.
 
+## معماری و مسیر توسعه PADRA
+- [PADRA Platform Foundation](docs/platform/PADRA_PLATFORM_FOUNDATION.md): مرزبندی محصولات، زیرساخت مشترک، امنیت، Agent، Search و نقشه مرحله‌ای اکوسیستم.
+- [ADR-0001: Modular Monolith First](docs/adr/0001-modular-monolith-first.md): تصمیم معماری برای آماده‌سازی توسعه آینده بدون ایجاد پیچیدگی زودهنگام.
+
 ## آزمون و ساخت
 - تست‌های واحد با JUnit از طریق `gradle testDebugUnitTest` اجرا می‌شوند.
 - ساخت APK آزمایشی با `gradle assembleDebug` انجام می‌شود.
