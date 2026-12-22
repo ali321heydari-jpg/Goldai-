@@ -144,3 +144,13 @@ PR #7: https://github.com/ali321heydari-jpg/Goldai-/pull/7
 - Make concrete repository changes when tools and permissions allow; otherwise identify the exact blocker and the smallest required user action.
 - Keep the product Persian-first and RTL.
 - Update this handoff and the canonical project status after meaningful implementation or verification changes.
+
+## 8. Implementation checkpoint — 2026-12-22
+
+- Commit `41ab963ec6a9e1696e763a89824a07c49f397c45` updates `MainActivity.kt`.
+- When XAU/USD candles are received from the existing Biquote adapter, the selected live candle set now drives the main chart, EMA/RSI/ATR and advanced indicator calculations, and the local educational technical-analysis view.
+- The analysis view records the selected source and latest candle timestamp; it uses closed candles returned by the adapter.
+- If the XAU/USD live feed has not returned valid candles, the XAU chart no longer substitutes the Demo fixture while the XAU instrument is selected.
+- This is a code integration change only. No successful Android build/test run for this commit has yet been observed, and no phone-side live verification has been performed.
+- HivaEx remains WebView display only. No official public HivaEx candle API/feed contract has been verified; therefore mazaneh raw candle ingestion and its connection to the analysis engine remain blocked pending an authorized provider data contract.
+- The local analysis output remains descriptive/educational; it does not issue execution instructions.
