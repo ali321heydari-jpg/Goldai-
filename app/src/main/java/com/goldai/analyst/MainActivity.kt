@@ -325,15 +325,19 @@ class MainActivity : ComponentActivity() {
             try {
                 val quote = repository.latestQuote(Instrument.XAU_USD)
                 val candles = repository.candles(Instrument.XAU_USD, providerTimeframe, 180)
-                liveXauQuote = quote
-                liveXauCandles = candles
-                liveXauStatus = if (quote != null && candles.isNotEmpty()) {
-                    "داده دریافت شد • منبع: ${quote.source} • آخرین دریافت: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(quote.receivedAtMillis))}"
+                if (quote != null && candles.isNotEmpty()) {
+                    liveXauQuote = quote
+                    liveXauCandles = candles
+                    liveXauStatus = "داده دریافت شد • منبع: ${quote.source} • آخرین دریافت: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(quote.receivedAtMillis))}"
                 } else {
-                    "منبع پاسخ داد اما قیمت یا کندل معتبر برنگرداند."
+                    liveXauQuote = null
+                    liveXauCandles = emptyList()
+                    liveXauStatus = "منبع پاسخ داد اما قیمت یا کندل معتبر برنگرداند؛ دادهٔ قبلی پاک شد."
                 }
             } catch (error: Exception) {
-                liveXauStatus = "اتصال اونس ناموفق: ${error.message ?: "خطای شبکه"}"
+                liveXauQuote = null
+                liveXauCandles = emptyList()
+                liveXauStatus = "اتصال اونس ناموفق؛ دادهٔ قبلی برای جلوگیری از نمایش قیمت کهنه پاک شد: ${error.message ?: "خطای شبکه"}"
             }
             kotlinx.coroutines.delay(30_000L)
         }
@@ -458,7 +462,7 @@ class MainActivity : ComponentActivity() {
         } }}
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=20.dp)) {
-            item { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) { Image(painter=painterResource(id=com.goldai.analyst.R.drawable.ic_padra_lion),contentDescription="نشان شیر طلایی PADRA",modifier=Modifier.size(76.dp)); Column { Text("PADRA",fontSize=21.sp,fontWeight=FontWeight.Black); Text("Gold AI Analyst",fontSize=14.sp,fontWeight=FontWeight.SemiBold); Text("نسخه آزمایشی — داده‌های نمایشی، نه قیمت زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=11.sp) } } }
+            item { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) { Image(painter=painterResource(id=com.goldai.analyst.R.drawable.ic_padra_lion),contentDescription="نشان شیر طلایی PADRA",modifier=Modifier.size(76.dp)); Column { Text("PADRA",fontSize=21.sp,fontWeight=FontWeight.Black); Text("Gold AI Analyst",fontSize=14.sp,fontWeight=FontWeight.SemiBold); Text(if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) "دادهٔ اونس از منبع بیرونی • نمایش فقط‌خواندنی" else "نسخهٔ آزمایشی • دادهٔ نمایشی تا زمان دریافت منبع معتبر",color=MaterialTheme.colorScheme.tertiary,fontSize=11.sp) } } }
             item { Card { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text("ارسال نمودار برای تحلیل", fontWeight=FontWeight.Bold)
                 Text("عکس نمودار یا ویدئوی حرکت قیمت را از گالری انتخاب کن.", fontSize=12.sp, color=MaterialTheme.colorScheme.secondary)
