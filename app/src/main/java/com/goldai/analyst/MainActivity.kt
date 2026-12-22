@@ -423,11 +423,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    val chartCandles = csvImportedCandles ?: demoCandles
+    val chartCandles = if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) liveXauCandles else (csvImportedCandles ?: demoCandles)
     val chartIndicators = IndicatorEngine.analyze(chartCandles)
     val chartAdvancedIndicators = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(chartCandles)
     val last = chartCandles.lastOrNull()?.close ?: demoCloses.last()
-    val offlineAnalysis = if (csvCandlesConfirmedClosed && !csvImportedCandles.isNullOrEmpty() && importedLatestAt != null) {
+    val analysisCandles = when {
+        market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> liveXauCandles
+        csvCandlesConfirmedClosed && !csvImportedCandles.isNullOrEmpty() -> csvImportedCandles!!
+        else -> emptyList()
+    }
+    val analysisDataAsOf = analysisCandles.lastOrNull()?.timestampMillis
+    val offlineAnalysis = if (analysisCandles.isNotEmpty() && analysisDataAsOf != null) {
         val selectedTimeframe = when (timeframe) {
             "۱ دقیقه" -> MarketTimeframe.M1
             "۵ دقیقه" -> MarketTimeframe.M5
@@ -439,10 +445,10 @@ class MainActivity : ComponentActivity() {
             else -> MarketTimeframe.M5
         }
         OfflineTechnicalAnalysisEngine.analyze(
-            closedCandles = csvImportedCandles!!,
+            closedCandles = analysisCandles,
             timeframe = selectedTimeframe,
             nowMillis = System.currentTimeMillis(),
-            dataAsOfMillis = importedLatestAt!!
+            dataAsOfMillis = analysisDataAsOf
         )
     } else null
     Scaffold(
@@ -577,7 +583,7 @@ class MainActivity : ComponentActivity() {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
                 listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { selectedMarket -> FilterChip(selected=market==selectedMarket,onClick={market=selectedMarket; csvImportedCandles=csvDatasetsByMarket[selectedMarket]; importedCandleCount=csvDatasetsByMarket[selectedMarket]?.size ?: 0; importedLatestAt=csvDatasetsByMarket[selectedMarket]?.lastOrNull()?.timestampMillis; csvDiagnostics=csvDatasetsByMarket[selectedMarket]?.let { CandleDatasetDiagnosticsEngine.inspect(it) }; csvAnalysis=null; csvStatus=if(csvDatasetsByMarket[selectedMarket]==null) "برای این نماد هنوز فایل تاریخی جداگانه وارد نشده است." else "دادهٔ تاریخی ذخیره‌شدهٔ همین نماد بارگذاری شد."},label={Text(selectedMarket)}) }
                 Text((if (csvImportedCandles == null) "قیمت نمونهٔ Demo: " else "آخرین قیمت فایل: ") + "%.2f".format(last),fontSize=25.sp,fontWeight=FontWeight.Bold)
-                Text("وضعیت منبع: Demo • بدون اتصال زنده",color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
+                Text(when { market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> "منبع: Biquote • دریافت دوره‌ای دادهٔ اونس"; market == "مظنه آب‌شده" -> "منبع نمودار: صفحهٔ HivaEx؛ کندل خام هنوز دریافت نمی‌شود"; else -> if (csvImportedCandles != null) "منبع: فایل تاریخی محلی" else "منبع: Demo • دادهٔ ساختگی، نه قیمت بازار" },color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
             } } }
             if(tab=="نمودار") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -740,6 +746,9 @@ class MainActivity : ComponentActivity() {
                         CandleChart(liveXauCandles)
                         Text(liveXauStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                         Text("منبع قیمت اونس: Biquote (قیمت شاخصی MT5/CFD، نه نرخ رسمی بازار نقدی). به‌روزرسانی دوره‌ای ۳۰ ثانیه‌ای؛ کندل باز حذف می‌شود.",fontSize=10.sp,color=MaterialTheme.colorScheme.tertiary)
+                    } else if (market == "اونس جهانی XAU/USD") {
+                        Text(liveXauStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
+                        Text("تا دریافت پاسخ معتبر منبع، دادهٔ ساختگی به‌جای قیمت زنده نمایش داده نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     } else {
                         CandleChart(chartCandles)
                         Text(if (csvImportedCandles == null) "نمودار کندلی با دادهٔ ساختگی Demo نمایش داده می‌شود؛ این داده قیمت بازار نیست." else "نمودار از ${chartCandles.size} کندل فایل تاریخی واردشده ساخته شده است. تایم‌فریم انتخابی به‌تنهایی داده را بازنمونه‌گیری نمی‌کند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
@@ -767,14 +776,14 @@ class MainActivity : ComponentActivity() {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("تحلیل و شواهد آموزشی",fontWeight=FontWeight.Bold)
                     Text("موتور تحلیل محلی PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
-                    if (csvImportedCandles.isNullOrEmpty()) {
+                    if (analysisCandles.isEmpty()) {
                         Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(12.dp)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                 Text("دادهٔ تاریخی وارد نشده است",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onErrorContainer)
-                                Text("برای تحلیل محلی، فایل CSV معتبر وارد کن و بسته بودن تمام کندل‌ها را تأیید کن. دادهٔ Demo هرگز مبنای تحلیل جهت‌دار قرار نمی‌گیرد.",color=MaterialTheme.colorScheme.onErrorContainer,fontSize=12.sp)
+                                Text(if (market == "اونس جهانی XAU/USD") "برای تحلیل اونس، ابتدا دریافت معتبر کندل‌های منبع زنده لازم است؛ دادهٔ Demo مبنای تحلیل نیست." else "برای تحلیل محلی، فایل CSV معتبر وارد کن و بسته بودن تمام کندل‌ها را تأیید کن. دادهٔ Demo هرگز مبنای تحلیل قرار نمی‌گیرد.",color=MaterialTheme.colorScheme.onErrorContainer,fontSize=12.sp)
                             }
                         }
-                    } else if (!csvCandlesConfirmedClosed) {
+                    } else if (market != "اونس جهانی XAU/USD" && !csvCandlesConfirmedClosed) {
                         Text("تحلیل متوقف است: بسته بودن تمام کندل‌های CSV هنوز تأیید نشده است.",color=MaterialTheme.colorScheme.tertiary)
                     } else {
                         val result = offlineAnalysis
@@ -782,11 +791,11 @@ class MainActivity : ComponentActivity() {
                             MetricRow("وضعیت موتور",result?.status?.name ?: "UNAVAILABLE")
                             result?.warnings?.forEach { Text("• $it",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) }
                         } else {
-                            val advanced = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(csvImportedCandles!!)
+                            val advanced = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(analysisCandles)
                             val profile = com.goldai.analyst.analysis.FixedRangeVolumeProfileCalculator.calculate(
-                                candles = csvImportedCandles!!,
-                                rangeStartMillis = csvImportedCandles!!.first().timestampMillis,
-                                rangeEndMillis = csvImportedCandles!!.last().timestampMillis
+                                candles = analysisCandles,
+                                rangeStartMillis = analysisCandles.first().timestampMillis,
+                                rangeEndMillis = analysisCandles.last().timestampMillis
                             )
                             val biasLabel = when (result.bias) {
                                 OfflineDirectionalBias.BULLISH -> "تمایل توصیفی صعودی"
@@ -795,7 +804,9 @@ class MainActivity : ComponentActivity() {
                             }
                             MetricRow("وضعیت موتور","تحلیل محلی آماده")
                             MetricRow("برداشت قانون‌محور",biasLabel)
-                            MetricRow("آخرین قیمت فایل",result.latestClose?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("آخرین قیمت داده",result.latestClose?.let { "%.4f".format(it) } ?: "—")
+                            MetricRow("منبع داده",if (market == "اونس جهانی XAU/USD") liveXauQuote?.source ?: "Biquote" else "CSV محلی")
+                            MetricRow("زمان آخرین کندل",analysisDataAsOf?.toString() ?: "—")
                             MetricRow("EMA 20 / EMA 50","${"%.4f".format(result.ema20)} / ${"%.4f".format(result.ema50)}")
                             MetricRow("RSI 14",result.rsi14?.let { "%.2f".format(it) } ?: "—")
                             MetricRow("ATR 14",result.atr14?.let { "%.4f".format(it) } ?: "—")
@@ -823,10 +834,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Divider()
-                    MetricRow("دادهٔ زنده","متصل نیست")
+                    MetricRow("دادهٔ زنده",if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) "دریافت شده از Biquote" else "برای این نماد تأیید نشده")
                     MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
                     MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
-                    Text("ورودی: $market • تایم‌فریم: $timeframe • فقط CSV تاریخی و کندل‌های تأییدشده. این گزارش آموزشی است و سیگنال یا دستور معامله تولید نمی‌کند.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. خروجی، تحلیل توصیفی آموزشی است و دستور خرید/فروش یا اجرای معامله نیست.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="مکالمه") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -867,7 +878,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         result==null -> "هنوز گزارش CSV تأییدشده‌ای آماده نیست. از بخش نمودار فایل کندل تاریخی وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن. دادهٔ نمایشی Demo مبنای تحلیل نیست."
                                         !result.isAvailable -> "گزارش در دسترس نیست: ${result.status}. ${result.warnings.joinToString(" ")}"
-                                        else -> "خلاصهٔ محاسبهٔ محلی: ${when(result.bias){OfflineDirectionalBias.BULLISH->"تمایل توصیفی صعودی";OfflineDirectionalBias.BEARISH->"تمایل توصیفی نزولی";OfflineDirectionalBias.NEUTRAL->"خنثی"}}. آخرین قیمت فایل: ${result.latestClose}. EMA20: ${result.ema20}; EMA50: ${result.ema50}; RSI14: ${result.rsi14}; ATR14: ${result.atr14}. این خروجی قانون‌محور است و دادهٔ زنده، خبر یا توصیهٔ مالی ندارد."
+                                        else -> "خلاصهٔ محاسبهٔ محلی: ${when(result.bias){OfflineDirectionalBias.BULLISH->"تمایل توصیفی صعودی";OfflineDirectionalBias.BEARISH->"تمایل توصیفی نزولی";OfflineDirectionalBias.NEUTRAL->"خنثی"}}. آخرین قیمت داده: ${result.latestClose}. EMA20: ${result.ema20}; EMA50: ${result.ema50}; RSI14: ${result.rsi14}; ATR14: ${result.atr14}. این خروجی قانون‌محور و آموزشی است؛ دستور خرید/فروش یا توصیهٔ مالی نیست."
                                     }
                                     question.contains("داده") || question.contains("csv",ignoreCase=true) || question.contains("فایل") -> "در بخش نمودار، CSV با ستون‌های timestamp, open, high, low, close وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن."
                                     question.contains("صدا") || question.contains("میکروفون") -> "دکمهٔ میکروفون را بزن. متن تشخیص‌داده‌شده در کادر پیام قرار می‌گیرد و پیش از ارسال قابل ویرایش است."
