@@ -42,7 +42,14 @@ class BiquoteXauUsdRestAdapter(
     ): List<Candle> {
         require(instrument == Instrument.XAU_USD) { "Biquote adapter supports XAU/USD only." }
         require(limit in 1..500) { "Candle limit must be between 1 and 500." }
-        val interval = when (timeframe) {
+        // Biquote documents M1/M5/M15/M30/H1/D1. Build M10 and H2
+        // only by aggregating complete, contiguous provider candles.
+        val sourceTimeframe = when (timeframe) {
+            Timeframe.M10 -> Timeframe.M5
+            Timeframe.H2 -> Timeframe.H1
+            else -> timeframe
+        }
+        val interval = when (sourceTimeframe) {
             Timeframe.M1 -> "1m"
             Timeframe.M5 -> "5m"
             Timeframe.M15 -> "15m"
@@ -50,16 +57,18 @@ class BiquoteXauUsdRestAdapter(
             Timeframe.H1 -> "1h"
             Timeframe.D1 -> "1d"
             else -> throw IllegalArgumentException(
-                "The provider does not document " + timeframe.displayName + " candles."
+                "The provider does not document " + sourceTimeframe.displayName + " candles."
             )
         }
+        val aggregationFactor = (timeframe.durationMillis / sourceTimeframe.durationMillis).toInt()
+        val providerLimit = (limit * aggregationFactor).coerceAtMost(1_000)
 
         return withContext(Dispatchers.IO) {
             val payload = getJson(
-                "https://biquote.io/api/XAUUSD/ohlc?interval=$interval&limit=$limit"
+                "https://biquote.io/api/XAUUSD/ohlc?interval=$interval&limit=$providerLimit"
             )
             val bars = payload.getJSONArray("bars")
-            buildList {
+            val providerCandles = buildList {
                 for (index in 0 until bars.length()) {
                     val bar = bars.getJSONObject(index)
                     if (bar.optBoolean("isOpen", false)) continue
@@ -80,6 +89,10 @@ class BiquoteXauUsdRestAdapter(
                         b.timestampMillis <= a.timestampMillis
                     }) { "Provider returned duplicate or unordered candle timestamps." }
                 }
+
+            val normalized = if (sourceTimeframe == timeframe) providerCandles
+            else CandleTimeframeResampler.resample(providerCandles, sourceTimeframe, timeframe)
+            normalized.takeLast(limit)
         }
     }
 
