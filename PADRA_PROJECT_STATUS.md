@@ -921,3 +921,15 @@ CI:
 - The analysis view displays source and latest-candle timestamp. XAU/USD no longer falls back to Demo candles when the live feed has no valid response.
 - CI result for this commit is not yet available in the connector response; do not mark the change build-verified. No installed-phone end-to-end test has been run.
 - HivaEx still only renders its page in WebView. Official public raw candle access has not been verified, so mazaneh ingestion and live analysis remain incomplete.
+
+## 2026-12-22 — Timeframe freshness fix and CI verification
+
+- Latest code commit: `23fe9380337a0f2d047931f106bd551b9ddc69f4` on `feature/live-readonly-xau-chart`.
+- The live/offline analysis caller now sets its allowed data age from the selected timeframe (at least 15 minutes, or two candle intervals), rather than applying a fixed 15-minute limit to every timeframe.
+- Added a regression test for the configurable 30-minute freshness window, including the stale boundary.
+- GitHub Actions run `50951275417` passed for the exact code commit: backend tests, Android unit tests, APK assembly and artifact upload.
+- Artifact `17501054769`; ZIP integrity verified. Extracted APK size 16,656,132 bytes; SHA-256 `eb7802b14d2d7da54718ba688ec11bec4e729d577882617e72f2cf3cf9a7d6c1`.
+- CI success does not prove live Biquote response handling on a physical phone. No phone-side test has been completed.
+- Talasanj's documented API is a possible read-only mazaneh quote/price-history fallback. It exposes current prices and minute price points, not OHLC candles; history/stream need a server-side API key and free use requires visible attribution. The no-key allowance is testing-only. No adapter has been implemented and no provider key is stored. Documentation: https://talasanj.info/توسعه-دهندگان and https://talasanj.info/api/v1/openapi.json.
+- HivaEx remains WebView display only; no authorized public OHLC candle contract has been verified, so mazaneh raw candle ingestion and live analysis remain incomplete.
+- PR #7 remains open/draft and unmerged. No merge or production release has been performed.
