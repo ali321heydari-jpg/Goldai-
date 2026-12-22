@@ -747,6 +747,12 @@ class MainActivity : ComponentActivity() {
                     Divider()
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it,fontSize=10.sp)}) } }
+                    if (market == "اونس جهانی XAU/USD" && timeframe == "۱۰ دقیقه") {
+                        Text("کندل ۱۰ دقیقه‌ای از تجمیع دو کندل بسته‌شدهٔ ۵ دقیقه‌ای ساخته می‌شود؛ بازه ناقص یا دارای شکاف زمانی حذف می‌شود.",fontSize=10.sp,color=MaterialTheme.colorScheme.tertiary)
+                    }
+                    if (market == "اونس جهانی XAU/USD" && timeframe == "۲ ساعت") {
+                        Text("کندل ۲ ساعته از تجمیع دو کندل بسته‌شدهٔ یک‌ساعته ساخته می‌شود؛ بازه ناقص یا دارای شکاف زمانی حذف می‌شود.",fontSize=10.sp,color=MaterialTheme.colorScheme.tertiary)
+                    }
                     if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) {
                         liveXauQuote?.let { quote ->
                             MetricRow("قیمت لحظه‌ای XAU/USD", "${"%.2f".format(quote.value)} USD/oz")
