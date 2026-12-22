@@ -452,7 +452,11 @@ class MainActivity : ComponentActivity() {
             closedCandles = analysisCandles,
             timeframe = selectedTimeframe,
             nowMillis = System.currentTimeMillis(),
-            dataAsOfMillis = analysisDataAsOf
+            dataAsOfMillis = analysisDataAsOf,
+            maxDataAgeMillis = maxOf(
+                OfflineTechnicalAnalysisEngine.DEFAULT_MAX_DATA_AGE_MILLIS,
+                selectedTimeframe.durationMillis * 2
+            )
         )
     } else null
     Scaffold(
