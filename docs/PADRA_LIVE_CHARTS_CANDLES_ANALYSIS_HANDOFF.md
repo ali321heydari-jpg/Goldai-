@@ -179,3 +179,14 @@ PR #7: https://github.com/ali321heydari-jpg/Goldai-/pull/7
 - Talasanj is only a documented possible fallback for quotes/minute price points, not verified OHLC candle data; any key must remain server-side and free-tier attribution requirements must be followed. No adapter/key is currently implemented.
 
 
+
+
+## 11. Implementation checkpoint — 2026-12-22
+
+- Commit `e2117114cae6b0b58e8f9469418073462093fd68` updates Android `MainActivity.kt`.
+- Added a second read-only HivaEx WebView for `https://hivaex.ir/dashboard` so the app displays both the HivaEx mazaneh page and its dashboard/ounce chart view.
+- The local chart selector no longer substitutes Demo/CSV candles when XAU/USD is selected but the live XAU feed has not returned valid candles; the indicator panel now states the actual source state.
+- The local analysis panel now shows BUY / SELL / NEUTRAL as educational directional classifications and displays rule strength separately. Rule strength is not a probability or win-rate estimate.
+- XAU/USD technical analysis still uses validated closed candles from the existing Biquote adapter, not candle data extracted from the HivaEx WebView. HivaEx remains display-only because no authorized public raw OHLC contract has been verified. Mazaneh live candles therefore do not yet enter the analysis engine.
+- The OpenAI/Gemini online analysis connection remains inactive pending a deployed authenticated gateway and a trusted session/JWT issuer. The local deterministic analysis engine is the only verified analysis path in this checkpoint.
+- CI for this new commit has not yet been observed. No physical-device test or provider end-to-end test has been performed. Do not describe this change as a verified APK or live HivaEx candle integration.
