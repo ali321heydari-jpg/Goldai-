@@ -427,7 +427,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    val chartCandles = if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) liveXauCandles else (csvImportedCandles ?: demoCandles)
+    val chartCandles = when {
+        market == "اونس جهانی XAU/USD" -> liveXauCandles
+        csvImportedCandles != null -> csvImportedCandles!!
+        else -> demoCandles
+    }
     val chartIndicators = IndicatorEngine.analyze(chartCandles)
     val chartAdvancedIndicators = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(chartCandles)
     val last = chartCandles.lastOrNull()?.close ?: demoCloses.last()
@@ -745,6 +749,31 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                     Divider()
+                    Text("نمودار زنده HivaEx • اونس جهانی",fontWeight=FontWeight.Bold)
+                    Text("نمایش داشبورد HivaEx برای مشاهده نمودار اونس؛ کندل‌های این WebView مستقیماً وارد موتور تحلیل نمی‌شوند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(360.dp),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                        val host = request.url.host.orEmpty().lowercase()
+                                        return host != "hivaex.ir" && host != "www.hivaex.ir"
+                                    }
+                                }
+                                loadUrl("https://hivaex.ir/dashboard")
+                            }
+                        },
+                        update = { view ->
+                            if (view.url.isNullOrBlank()) view.loadUrl("https://hivaex.ir/dashboard")
+                        }
+                    )
+                    Divider()
                     Text("نمودار قیمت",fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("۱ دقیقه","۵ دقیقه","۱۰ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","۲ ساعت").forEach { FilterChip(selected=timeframe==it,onClick={timeframe=it; csvAnalysis=null; csvStatus="تایم‌فریم تغییر کرد؛ گزارش از همان دادهٔ CSV بارگذاری‌شده بازسازی می‌شود."},label={Text(it,fontSize=10.sp)}) } }
                     if (market == "اونس جهانی XAU/USD" && timeframe == "۱۰ دقیقه") {
@@ -784,7 +813,12 @@ class MainActivity : ComponentActivity() {
                     MetricRow("Bollinger Bandwidth", chartAdvancedIndicators.bollingerBandwidthPercent?.let { "%.3f%%".format(it) } ?: "داده کافی نیست")
                     MetricRow("Relative Volume / 14", chartAdvancedIndicators.relativeVolumeRatio?.let { "%.2fx".format(it) } ?: "حجم معتبر لازم است")
                     MetricRow("MIX Volume Pressure", chartAdvancedIndicators.mixVolumePressure?.let { "%.1f / 100".format(it) } ?: "حجم/تاریخچه معتبر لازم است")
-                    Text(if (csvImportedCandles == null) "محاسبات با موتور اندیکاتور انجام شده‌اند؛ ورودی دادهٔ ساختگی Demo است." else "اندیکاتورها مستقیماً از کندل‌های CSV واردشده محاسبه شده‌اند؛ اعتبار منبع فایل جداگانه باید بررسی شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text(when {
+                        market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> "اندیکاتورها از کندل‌های بسته‌شدهٔ منبع Biquote محاسبه شده‌اند؛ منبع و زمان داده را در بالا بررسی کن."
+                        market == "اونس جهانی XAU/USD" -> "تا دریافت کندل معتبر اونس، اندیکاتور زنده محاسبه نمی‌شود."
+                        csvImportedCandles != null -> "اندیکاتورها مستقیماً از کندل‌های CSV واردشده محاسبه شده‌اند؛ اعتبار منبع فایل جداگانه باید بررسی شود."
+                        else -> "محاسبات با موتور اندیکاتور انجام شده‌اند؛ ورودی دادهٔ ساختگی Demo است و قیمت بازار نیست."
+                    },fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="تحلیل") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -818,6 +852,12 @@ class MainActivity : ComponentActivity() {
                             }
                             MetricRow("وضعیت موتور","تحلیل محلی آماده")
                             MetricRow("برداشت قانون‌محور",biasLabel)
+                            MetricRow("برچسب جهت آموزشی",when (result.bias) {
+                                OfflineDirectionalBias.BULLISH -> "BUY • تمایل صعودی"
+                                OfflineDirectionalBias.BEARISH -> "SELL • تمایل نزولی"
+                                OfflineDirectionalBias.NEUTRAL -> "NEUTRAL • بدون برتری روشن"
+                            })
+                            MetricRow("قدرت قواعد (غیر احتمالی)","%.0f%%".format(result.ruleStrength * 100.0))
                             MetricRow("آخرین قیمت داده",result.latestClose?.let { "%.4f".format(it) } ?: "—")
                             MetricRow("منبع داده",if (market == "اونس جهانی XAU/USD") liveXauQuote?.source ?: "Biquote" else "CSV محلی")
                             MetricRow("زمان آخرین کندل",analysisDataAsOf?.toString() ?: "—")
@@ -851,7 +891,7 @@ class MainActivity : ComponentActivity() {
                     MetricRow("دادهٔ زنده",if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) "دریافت شده از Biquote" else "برای این نماد تأیید نشده")
                     MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
                     MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
-                    Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. خروجی، تحلیل توصیفی آموزشی است و دستور خرید/فروش یا اجرای معامله نیست.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. برچسب BUY/SELL فقط طبقه‌بندی جهت‌دار آموزشی است؛ قدرت قواعد احتمال موفقیت نیست و هیچ سفارش یا معامله‌ای اجرا نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="مکالمه") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
