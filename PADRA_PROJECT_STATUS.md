@@ -913,3 +913,11 @@ CI:
 - `/health/ready` reports boolean configuration checks only. It is not proof of provider connectivity, authentication issuance, or model correctness.
 - Production blockers remain: no deployed gateway URL, no trusted session/JWT issuer, no production provider credentials configured server-side, no end-to-end live AI verification, no connected Android image-analysis UI, and no verified live market-data feed. Never embed API keys or JWT signing secrets in Android or source control.
 - Next implementation gate: select and provision a production identity provider/token-exchange design, then implement issuer verification and Android sign-in/session renewal with tests. Until that exists, retain fail-closed behavior and the honest local-only UI. Product scope remains read-only educational research; no order execution or money movement.
+
+## 2026-12-22 — Live XAU analysis wiring checkpoint
+
+- Commit: `41ab963ec6a9e1696e763a89824a07c49f397c45` on `feature/live-readonly-xau-chart`.
+- `MainActivity.kt` now selects received Biquote XAU/USD candles as the chart/indicator dataset and routes the same closed-candle set to the local educational analysis view.
+- The analysis view displays source and latest-candle timestamp. XAU/USD no longer falls back to Demo candles when the live feed has no valid response.
+- CI result for this commit is not yet available in the connector response; do not mark the change build-verified. No installed-phone end-to-end test has been run.
+- HivaEx still only renders its page in WebView. Official public raw candle access has not been verified, so mazaneh ingestion and live analysis remain incomplete.
