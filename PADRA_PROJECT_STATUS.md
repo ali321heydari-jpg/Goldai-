@@ -933,3 +933,17 @@ CI:
 - Talasanj's documented API is a possible read-only mazaneh quote/price-history fallback. It exposes current prices and minute price points, not OHLC candles; history/stream need a server-side API key and free use requires visible attribution. The no-key allowance is testing-only. No adapter has been implemented and no provider key is stored. Documentation: https://talasanj.info/توسعه-دهندگان and https://talasanj.info/api/v1/openapi.json.
 - HivaEx remains WebView display only; no authorized public OHLC candle contract has been verified, so mazaneh raw candle ingestion and live analysis remain incomplete.
 - PR #7 remains open/draft and unmerged. No merge or production release has been performed.
+
+
+## 2026-12-22 — Canonical continuation note (supersedes older branch/build snapshots)
+
+- Current branch: `feature/live-readonly-xau-chart`.
+- Current HEAD: `db0927ecf8e79c5dd377aef35af77f1309ebf47a` — [commit](https://github.com/ali321heydari-jpg/Goldai-/commit/db0927ecf8e79c5dd377aef35af77f1309ebf47a).
+- PR #7: [open draft PR](https://github.com/ali321heydari-jpg/Goldai-/pull/7); not merged.
+- Exact-HEAD GitHub Actions run `50951976833` completed successfully: backend validation tests, Android unit tests, debug APK assembly and artifact upload all passed. Artifact `17502651900` exists and is not expired.
+- Latest code includes local resampling for XAU/USD M10 from complete M5 candles and H2 from complete H1 candles. Incomplete/gapped buckets are discarded; the UI labels derived timeframes. This is CI-verified, not yet tested on a physical phone.
+- HivaEx remains a read-only WebView display. No official/authorized raw mazaneh OHLC feed is verified; do not claim mazaneh candle ingestion or live mazaneh analysis.
+- Biquote XAU/USD integration is present in code, but real live-provider behavior on the user's phone remains unverified. Do not call it end-to-end tested.
+- **Continuation boundary:** keep all work educational and read-only. Allowed scope: chart rendering, source/freshness labels, historical data import/replay for learning, neutral indicator values, data-quality checks, and non-prescriptive explanations. Do not build or provide actionable trading recommendations/signals (BUY/SELL), entry/exit instructions, stop-loss/take-profit levels, trade sizing, or execution workflows. No broker/account connections, order placement, custody, or movement of funds.
+- Do not bypass site authentication, scrape private/internal endpoints, defeat access controls, or embed provider/API secrets in the APK or repository. Use only documented, authorized public feeds or provider-approved credentials held server-side.
+- In every new chat, first read this file and `docs/PADRA_LIVE_CHARTS_CANDLES_ANALYSIS_HANDOFF.md`, then inspect the current branch HEAD and latest CI. This section supersedes older branch names, commit IDs, and build snapshots above.
