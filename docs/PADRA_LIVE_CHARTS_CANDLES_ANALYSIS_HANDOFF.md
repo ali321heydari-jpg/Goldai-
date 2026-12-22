@@ -154,3 +154,15 @@ PR #7: https://github.com/ali321heydari-jpg/Goldai-/pull/7
 - This is a code integration change only. No successful Android build/test run for this commit has yet been observed, and no phone-side live verification has been performed.
 - HivaEx remains WebView display only. No official public HivaEx candle API/feed contract has been verified; therefore mazaneh raw candle ingestion and its connection to the analysis engine remain blocked pending an authorized provider data contract.
 - The local analysis output remains descriptive/educational; it does not issue execution instructions.
+
+## 9. Implementation checkpoint — 2026-12-22 (latest)
+
+- Latest code commit: `23fe9380337a0f2d047931f106bd551b9ddc69f4` on `feature/live-readonly-xau-chart`.
+- `MainActivity.kt` now allows the local analysis freshness window to scale with the selected timeframe (minimum 15 minutes, or two selected candle intervals). This prevents otherwise valid higher-timeframe data from being rejected by the fixed 15-minute default.
+- Added a regression test proving a 30-minute dataset is accepted within its configured two-candle freshness window and rejected just beyond that window.
+- GitHub Actions run `50951275417` for this exact commit completed successfully: backend validation tests, Android unit tests, debug APK assembly and artifact upload all passed.
+- Artifact ID: `17501054769`. The downloaded ZIP passed archive integrity validation; extracted APK size: 16,656,132 bytes; APK SHA-256: `eb7802b14d2d7da54718ba688ec11bec4e729d577882617e72f2cf3cf9a7d6c1`.
+- This verifies CI compilation and unit tests only. It does not verify live provider connectivity or behavior on a physical Android phone.
+- Additional source investigation: Talasanj publishes a documented read-only API for current mazaneh/ounce prices and minute-point history, with a live SSE stream. The documented history is price points, not OHLC candles; history and streaming require a server-held API key, and free use requires visible attribution. The no-key allowance is testing-only (30 requests/day). Therefore this is a possible quote/price-history fallback, not yet a replacement for HivaEx raw candles. Do not put a provider key in the APK or repository. Reference: https://talasanj.info/توسعه-دهندگان and https://talasanj.info/api/v1/openapi.json.
+- HivaEx remains embedded WebView display only. No authorized public OHLC candle contract has been verified. No HivaEx adapter or live mazaneh analysis is claimed.
+- PR #7 remains open/draft and unmerged. Do not merge without explicit approval.
