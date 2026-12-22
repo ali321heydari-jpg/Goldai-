@@ -166,3 +166,24 @@ PR #7: https://github.com/ali321heydari-jpg/Goldai-/pull/7
 - Additional source investigation: Talasanj publishes a documented read-only API for current mazaneh/ounce prices and minute-point history, with a live SSE stream. The documented history is price points, not OHLC candles; history and streaming require a server-held API key, and free use requires visible attribution. The no-key allowance is testing-only (30 requests/day). Therefore this is a possible quote/price-history fallback, not yet a replacement for HivaEx raw candles. Do not put a provider key in the APK or repository. Reference: https://talasanj.info/توسعه-دهندگان and https://talasanj.info/api/v1/openapi.json.
 - HivaEx remains embedded WebView display only. No authorized public OHLC candle contract has been verified. No HivaEx adapter or live mazaneh analysis is claimed.
 - PR #7 remains open/draft and unmerged. Do not merge without explicit approval.
+
+
+## 10. Canonical continuation note — 2026-12-22 (supersedes older snapshots)
+
+- Current branch: `feature/live-readonly-xau-chart`; current HEAD: `db0927ecf8e79c5dd377aef35af77f1309ebf47a`.
+- PR #7 is open, draft and unmerged: https://github.com/ali321heydari-jpg/Goldai-/pull/7.
+- Exact-HEAD CI run `50951976833` succeeded: backend validation, Android unit tests, debug APK assembly and artifact upload. Artifact ID: `17502651900` (not expired).
+- Latest code resamples XAU/USD M10 from complete M5 candles and H2 from complete H1 candles; incomplete/gapped buckets are dropped and derived timeframes are labeled. CI is green; physical-device testing is still outstanding.
+- Biquote XAU/USD code integration exists, but no real-phone end-to-end live-feed test is verified.
+- HivaEx is currently only displayed in a read-only WebView. No authorized public raw OHLC contract has been verified, so no HivaEx candle ingestion or live mazaneh analysis is complete.
+- Talasanj is only a documented possible fallback for quotes/minute price points, not verified OHLC candle data; any key must remain server-side and free-tier attribution requirements must be followed. No adapter/key is currently implemented.
+
+### Mandatory scope boundary for every future chat or coding agent
+
+Keep PADRA educational and read-only. Continue only with chart display, historical-data learning/replay, neutral indicator calculations and visualization, data validation/provenance, source/freshness status, accessibility, stability and app packaging.
+
+Do not implement or provide actionable trading recommendations or signals (including BUY/SELL), entry/exit levels, stop-loss/take-profit, position sizing, or instructions intended to guide a short-term trade. Do not connect broker accounts, place orders, move funds, or add execution paths. Do not describe an informational chart/indicator as a trade signal.
+
+Use only documented and authorized data access. Do not reverse-engineer private endpoints, bypass authentication/access controls, or place API keys, JWT secrets or provider credentials in Android code or public GitHub. If a provider contract is unavailable, document the blocker and continue with safe chart/data-quality work rather than inventing an endpoint.
+
+At the start of a new chat: read `PADRA_PROJECT_STATUS.md` and this handoff, verify the current branch/HEAD/PR and exact-HEAD CI status, then continue from the newest verified checkpoint. Never rely on older commit IDs or claim phone-side testing unless it has actually happened.
