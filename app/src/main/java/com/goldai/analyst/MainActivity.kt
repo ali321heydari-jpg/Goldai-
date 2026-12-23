@@ -309,13 +309,15 @@ class MainActivity : ComponentActivity() {
         val providerTimeframe = when (timeframe) {
             "۱ دقیقه" -> MarketTimeframe.M1
             "۵ دقیقه" -> MarketTimeframe.M5
+            "۱۰ دقیقه" -> MarketTimeframe.M10
             "۱۵ دقیقه" -> MarketTimeframe.M15
             "۳۰ دقیقه" -> MarketTimeframe.M30
             "۱ ساعت" -> MarketTimeframe.H1
+            "۲ ساعت" -> MarketTimeframe.H2
             else -> null
         }
         if (providerTimeframe == null) {
-            liveXauStatus = "این تایم‌فریم در منبع فعلی اونس پشتیبانی نمی‌شود؛ ۱، ۵، ۱۵، ۳۰ دقیقه یا ۱ ساعت را انتخاب کن."
+            liveXauStatus = "این تایم‌فریم در منبع فعلی اونس پشتیبانی نمی‌شود؛ ۱، ۵، ۱۰، ۱۵، ۳۰ دقیقه یا ۱ و ۲ ساعت را انتخاب کن."
             liveXauCandles = emptyList()
             return@LaunchedEffect
         }
