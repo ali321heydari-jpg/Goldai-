@@ -855,8 +855,8 @@ class MainActivity : ComponentActivity() {
                             MetricRow("وضعیت موتور","تحلیل محلی آماده")
                             MetricRow("برداشت قانون‌محور",biasLabel)
                             MetricRow("برچسب جهت آموزشی",when (result.bias) {
-                                OfflineDirectionalBias.BULLISH -> "BUY • تمایل صعودی"
-                                OfflineDirectionalBias.BEARISH -> "SELL • تمایل نزولی"
+                                OfflineDirectionalBias.BULLISH -> "صعودی • جهت آموزشی"
+                                OfflineDirectionalBias.BEARISH -> "نزولی • جهت آموزشی"
                                 OfflineDirectionalBias.NEUTRAL -> "NEUTRAL • بدون برتری روشن"
                             })
                             MetricRow("قدرت قواعد (غیر احتمالی)","%.0f%%".format(result.ruleStrength * 100.0))
@@ -893,7 +893,7 @@ class MainActivity : ComponentActivity() {
                     MetricRow("دادهٔ زنده",if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) "دریافت شده از Biquote" else "برای این نماد تأیید نشده")
                     MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
                     MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
-                    Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. برچسب BUY/SELL فقط طبقه‌بندی جهت‌دار آموزشی است؛ قدرت قواعد احتمال موفقیت نیست و هیچ سفارش یا معامله‌ای اجرا نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. برچسب جهت فقط توصیف آموزشی روند است؛ دستور خرید/فروش یا توصیه مالی نیست و هیچ سفارش یا معامله‌ای اجرا نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
             } else if(tab=="مکالمه") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
