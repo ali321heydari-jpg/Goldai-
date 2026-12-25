@@ -332,3 +332,17 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 ### 16.4 APK
 
 - Rebuilt after the coordinator: `PADRA-debug-2026-12-25-step8.apk`, 16,815,630 bytes, SHA-256 `b4dedc5c2e23dc8a1bef5bf1b5c0ce7ea7afb0aa2551d2a6764a65cdeea859f3`. UI behavior is identical to step7 — the coordinator is library-level pending session wiring.
+
+---
+
+## 17. Checkpoint — 2026-12-25 (session restart, token re-send needed, install-link policy)
+
+### 17.1 Token not recoverable after context reset — user action: re-send it
+
+- The assistant session was restarted (context compression). The PAT value existed only in the previous session's transient shell env — it was never written to disk (by design), so after the restart it is gone. A disk-wide scan for token patterns found only documentation prose, no secrets.
+- Remote state re-verified unauthenticated (`git ls-remote`): `feature/live-readonly-xau-chart` still at `2215b58`; all 4 local commits (`1ed1934`, `b2bf932`, `e9a7d3a`, `9952b2d`) plus this doc commit still unpushed. Unauthenticated REST is rate-limited from this sandbox (403), so branch heads via `ls-remote` are the reliable external check.
+- If the user only toggled `Contents: Read and write` on the existing fine-grained token, its value is unchanged — re-sending the same token lets the push test run immediately. If a new token was issued, send that instead (ideally also with `Pull requests: Read and write`).
+
+### 17.2 User instruction — no install links until the app is complete
+
+- The user asked to stop sending APK install links in every message; links are sent only once the app is complete/accepted. APKs remain in `download/` and are documented here by name + SHA-256 only (latest: `PADRA_debug_2026_12_25_step8.apk`). The message footer keeps the handoff doc link only.
