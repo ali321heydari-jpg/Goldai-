@@ -12,16 +12,33 @@ import java.time.Instant
  * Read-only XAU/USD market-data adapter.
  * Quotes are indicative MT5/CFD prices, not exchange-official spot prices.
  * Provider volume is not traded volume, so Candle.volume remains null.
+ *
+ * The HTTP fetch is injectable so provider responses can be unit-tested
+ * without a real network connection.
  */
 class BiquoteXauUsdRestAdapter(
     private val connectTimeoutMillis: Int = 8_000,
-    private val readTimeoutMillis: Int = 8_000
+    private val readTimeoutMillis: Int = 8_000,
+    private val injectedFetchJson: ((String) -> JSONObject)? = null
 ) : MarketDataRepository {
+
+    private val fetchJson: (String) -> JSONObject =
+        injectedFetchJson ?: { address -> fetchJsonOverHttp(address) }
+
+    /**
+     * Session/staleness context reported by the provider during the most recent
+     * quote poll. It is only set from provider-declared fields and is never guessed.
+     */
+    @Volatile
+    var lastQuoteFeedContext: QuoteFeedContext =
+        QuoteFeedContext(MarketSessionState.UNKNOWN, providerFlaggedStale = false, quoteAgeSeconds = null)
+        private set
 
     override suspend fun latestQuote(instrument: Instrument): Quote? {
         require(instrument == Instrument.XAU_USD) { "Biquote adapter supports XAU/USD only." }
         return withContext(Dispatchers.IO) {
-            val payload = getJson("https://biquote.io/api/XAUUSD")
+            val payload = fetchJson("https://biquote.io/api/XAUUSD")
+            lastQuoteFeedContext = parseFeedContext(payload)
             val timestamp = Instant.parse(payload.getString("timestamp")).toEpochMilli()
             Quote(
                 instrument = Instrument.XAU_USD,
@@ -64,7 +81,7 @@ class BiquoteXauUsdRestAdapter(
         val providerLimit = (limit * aggregationFactor).coerceAtMost(1_000)
 
         return withContext(Dispatchers.IO) {
-            val payload = getJson(
+            val payload = fetchJson(
                 "https://biquote.io/api/XAUUSD/ohlc?interval=$interval&limit=$providerLimit"
             )
             val bars = payload.getJSONArray("bars")
@@ -96,7 +113,17 @@ class BiquoteXauUsdRestAdapter(
         }
     }
 
-    private fun getJson(address: String): JSONObject {
+    private fun parseFeedContext(payload: JSONObject): QuoteFeedContext = QuoteFeedContext(
+        sessionState = when (payload.optString("marketState", "").trim().lowercase()) {
+            "open" -> MarketSessionState.OPEN
+            "closed" -> MarketSessionState.CLOSED
+            else -> MarketSessionState.UNKNOWN
+        },
+        providerFlaggedStale = payload.optBoolean("stale", false),
+        quoteAgeSeconds = payload.optLong("quoteAgeSeconds", -1L).takeIf { it >= 0L }
+    )
+
+    private fun fetchJsonOverHttp(address: String): JSONObject {
         val connection = URL(address).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"

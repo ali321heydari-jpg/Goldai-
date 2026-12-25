@@ -15,7 +15,14 @@ import com.goldai.analyst.analysis.DatasetTimestampBasis
 import com.goldai.analyst.market.Instrument
 import com.goldai.analyst.market.BiquoteXauUsdRestAdapter
 import com.goldai.analyst.market.Quote
+import com.goldai.analyst.market.QuoteFeedContext
 import com.goldai.analyst.market.PriceUnit
+import com.goldai.analyst.market.MarketSessionState
+import com.goldai.analyst.market.MarketDataQualityGate
+import com.goldai.analyst.market.MarketDataQualityStatus
+import com.goldai.analyst.market.MarketDatasetKey
+import com.goldai.analyst.market.MarketDatasetRegistry
+import com.goldai.analyst.market.MarketDatasetSnapshot
 import com.goldai.analyst.market.Timeframe as MarketTimeframe
 import com.goldai.analyst.media.FrameTimestamp
 import com.goldai.analyst.media.MediaAsset
@@ -108,6 +115,24 @@ private val demoCandles = demoCloses.mapIndexed { index, close ->
 }
 private val demoIndicators = IndicatorEngine.analyze(demoCandles)
 
+private fun marketSessionLabel(session: MarketSessionState): String = when (session) {
+    MarketSessionState.OPEN -> "باز (طبق اعلام منبع)"
+    MarketSessionState.CLOSED -> "بسته (طبق اعلام منبع)"
+    MarketSessionState.UNKNOWN -> "نامشخص"
+}
+
+private fun liveXauAcceptedStatus(
+    quote: Quote?,
+    feed: QuoteFeedContext,
+    snapshot: MarketDatasetSnapshot,
+    receivedAtMillis: Long
+): String {
+    val clock = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+    val quotePart = if (quote != null) "قیمت لحظه‌ای معتبر" else "قیمت لحظه‌ای معتبر نیست و نمایش داده نمی‌شود"
+    val agePart = feed.quoteAgeSeconds?.let { " • سن اعلامی قیمت: $it ثانیه" } ?: ""
+    return "داده پذیرفته شد • منبع: ${snapshot.source} • ${marketSessionLabel(feed.sessionState)} • $quotePart$agePart • آخرین دریافت: ${clock.format(java.util.Date(receivedAtMillis))}"
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -123,6 +148,9 @@ class MainActivity : ComponentActivity() {
     var liveXauQuote by remember { mutableStateOf<Quote?>(null) }
     var liveXauCandles by remember { mutableStateOf<List<Candle>>(emptyList()) }
     var liveXauStatus by remember { mutableStateOf("در حال آماده‌سازی اتصال دادهٔ اونس…") }
+    var liveXauSession by remember { mutableStateOf(MarketSessionState.UNKNOWN) }
+    var liveXauPollDelaySeconds by remember { mutableStateOf(30L) }
+    val marketRegistry = remember { MarketDatasetRegistry() }
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
@@ -322,26 +350,54 @@ class MainActivity : ComponentActivity() {
             return@LaunchedEffect
         }
         val repository = BiquoteXauUsdRestAdapter()
+        val datasetKey = MarketDatasetKey(Instrument.XAU_USD, providerTimeframe)
+        val successDelayMillis = 30_000L
+        val closedMarketDelayMillis = 120_000L
+        val backoffCeilingMillis = 480_000L
+        var pollDelayMillis = successDelayMillis
         while (true) {
             liveXauStatus = "در حال دریافت قیمت و کندل‌های بسته‌شدهٔ XAU/USD…"
             try {
                 val quote = repository.latestQuote(Instrument.XAU_USD)
                 val candles = repository.candles(Instrument.XAU_USD, providerTimeframe, 180)
-                if (quote != null && candles.isNotEmpty()) {
-                    liveXauQuote = quote
-                    liveXauCandles = candles
-                    liveXauStatus = "داده دریافت شد • منبع: ${quote.source} • آخرین دریافت: ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(quote.receivedAtMillis))}"
+                val feed = repository.lastQuoteFeedContext
+                liveXauSession = feed.sessionState
+                if (candles.isNotEmpty()) {
+                    val receivedAt = System.currentTimeMillis()
+                    val write = marketRegistry.replace(
+                        key = datasetKey,
+                        candles = candles,
+                        source = quote?.source ?: "biquote",
+                        observedAtMillis = candles.last().timestampMillis,
+                        receivedAtMillis = receivedAt,
+                        nowMillis = receivedAt,
+                        allCandlesClosed = true
+                    )
+                    if (write.accepted && write.snapshot != null) {
+                        liveXauQuote = quote
+                        liveXauCandles = write.snapshot.candles
+                        pollDelayMillis =
+                            if (feed.sessionState == MarketSessionState.CLOSED) closedMarketDelayMillis
+                            else successDelayMillis
+                        liveXauStatus = liveXauAcceptedStatus(quote, feed, write.snapshot, receivedAt)
+                    } else {
+                        liveXauQuote = null
+                        pollDelayMillis = minOf(pollDelayMillis * 2, backoffCeilingMillis)
+                        liveXauStatus = "پاسخ منبع اعتبارسنجی نشد (${write.status.name})؛ آخرین دادهٔ پذیرفته‌شده حفظ می‌شود و کهنه بودن آن در وضعیت داده مشخص است."
+                    }
                 } else {
                     liveXauQuote = null
-                    liveXauCandles = emptyList()
-                    liveXauStatus = "منبع پاسخ داد اما قیمت یا کندل معتبر برنگرداند؛ دادهٔ قبلی پاک شد."
+                    pollDelayMillis = minOf(pollDelayMillis * 2, backoffCeilingMillis)
+                    liveXauStatus = "منبع پاسخ داد اما کندل بسته‌شدهٔ معتبر برنگرداند؛ آخرین دادهٔ پذیرفته‌شده حفظ می‌شود."
                 }
             } catch (error: Exception) {
                 liveXauQuote = null
-                liveXauCandles = emptyList()
-                liveXauStatus = "اتصال اونس ناموفق؛ دادهٔ قبلی برای جلوگیری از نمایش قیمت کهنه پاک شد: ${error.message ?: "خطای شبکه"}"
+                liveXauSession = MarketSessionState.UNKNOWN
+                pollDelayMillis = minOf(pollDelayMillis * 2, backoffCeilingMillis)
+                liveXauStatus = "اتصال اونس ناموفق بود؛ آخرین دادهٔ پذیرفته‌شده حفظ می‌شود و در وضعیت داده به‌صورت کهنه برچسب می‌خورد: ${error.message ?: "خطای شبکه"}"
             }
-            kotlinx.coroutines.delay(30_000L)
+            liveXauPollDelaySeconds = pollDelayMillis / 1_000L
+            kotlinx.coroutines.delay(pollDelayMillis)
         }
     }
 
@@ -437,6 +493,16 @@ class MainActivity : ComponentActivity() {
     val chartIndicators = IndicatorEngine.analyze(chartCandles)
     val chartAdvancedIndicators = com.goldai.analyst.analysis.AdvancedIndicatorEngine.analyze(chartCandles)
     val last = chartCandles.lastOrNull()?.close ?: demoCloses.last()
+    val selectedAnalysisTimeframe = when (timeframe) {
+        "۱ دقیقه" -> MarketTimeframe.M1
+        "۵ دقیقه" -> MarketTimeframe.M5
+        "۱۰ دقیقه" -> MarketTimeframe.M10
+        "۱۵ دقیقه" -> MarketTimeframe.M15
+        "۳۰ دقیقه" -> MarketTimeframe.M30
+        "۱ ساعت" -> MarketTimeframe.H1
+        "۲ ساعت" -> MarketTimeframe.H2
+        else -> MarketTimeframe.M5
+    }
     val analysisCandles = when {
         market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> liveXauCandles
         csvCandlesConfirmedClosed && !csvImportedCandles.isNullOrEmpty() -> csvImportedCandles!!
@@ -444,24 +510,26 @@ class MainActivity : ComponentActivity() {
     }
     val analysisDataAsOf = analysisCandles.lastOrNull()?.timestampMillis
     val offlineAnalysis = if (analysisCandles.isNotEmpty() && analysisDataAsOf != null) {
-        val selectedTimeframe = when (timeframe) {
-            "۱ دقیقه" -> MarketTimeframe.M1
-            "۵ دقیقه" -> MarketTimeframe.M5
-            "۱۰ دقیقه" -> MarketTimeframe.M10
-            "۱۵ دقیقه" -> MarketTimeframe.M15
-            "۳۰ دقیقه" -> MarketTimeframe.M30
-            "۱ ساعت" -> MarketTimeframe.H1
-            "۲ ساعت" -> MarketTimeframe.H2
-            else -> MarketTimeframe.M5
-        }
         OfflineTechnicalAnalysisEngine.analyze(
             closedCandles = analysisCandles,
-            timeframe = selectedTimeframe,
+            timeframe = selectedAnalysisTimeframe,
             nowMillis = System.currentTimeMillis(),
             dataAsOfMillis = analysisDataAsOf,
             maxDataAgeMillis = maxOf(
                 OfflineTechnicalAnalysisEngine.DEFAULT_MAX_DATA_AGE_MILLIS,
-                selectedTimeframe.durationMillis * 2
+                selectedAnalysisTimeframe.durationMillis * 2
+            )
+        )
+    } else null
+    val liveDataQuality = if (analysisCandles.isNotEmpty()) {
+        MarketDataQualityGate.evaluate(
+            candles = analysisCandles,
+            timeframe = selectedAnalysisTimeframe,
+            nowMillis = System.currentTimeMillis(),
+            minimumCandles = OfflineTechnicalAnalysisEngine.MIN_CANDLES,
+            maxLatestCandleAgeMillis = maxOf(
+                OfflineTechnicalAnalysisEngine.DEFAULT_MAX_DATA_AGE_MILLIS,
+                selectedAnalysisTimeframe.durationMillis * 2
             )
         )
     } else null
@@ -597,7 +665,7 @@ class MainActivity : ComponentActivity() {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
                 listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { selectedMarket -> FilterChip(selected=market==selectedMarket,onClick={market=selectedMarket; csvImportedCandles=csvDatasetsByMarket[selectedMarket]; importedCandleCount=csvDatasetsByMarket[selectedMarket]?.size ?: 0; importedLatestAt=csvDatasetsByMarket[selectedMarket]?.lastOrNull()?.timestampMillis; csvDiagnostics=csvDatasetsByMarket[selectedMarket]?.let { CandleDatasetDiagnosticsEngine.inspect(it) }; csvAnalysis=null; csvStatus=if(csvDatasetsByMarket[selectedMarket]==null) "برای این نماد هنوز فایل تاریخی جداگانه وارد نشده است." else "دادهٔ تاریخی ذخیره‌شدهٔ همین نماد بارگذاری شد."},label={Text(selectedMarket)}) }
                 Text((if (csvImportedCandles == null) "قیمت نمونهٔ Demo: " else "آخرین قیمت فایل: ") + "%.2f".format(last),fontSize=25.sp,fontWeight=FontWeight.Bold)
-                Text(when { market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> "منبع: Biquote • دریافت دوره‌ای دادهٔ اونس"; market == "مظنه آب‌شده" -> "منبع نمودار: صفحهٔ HivaEx؛ کندل خام هنوز دریافت نمی‌شود"; else -> if (csvImportedCandles != null) "منبع: فایل تاریخی محلی" else "منبع: Demo • دادهٔ ساختگی، نه قیمت بازار" },color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
+                Text(when { market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> "منبع: Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)} • دریافت دوره‌ای هوشمند"; market == "اونس جهانی XAU/USD" -> "منبع: Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)} • هنوز دادهٔ معتبر پذیرفته نشده"; market == "مظنه آب‌شده" -> "منبع نمودار: صفحهٔ HivaEx؛ کندل خام هنوز دریافت نمی‌شود"; else -> if (csvImportedCandles != null) "منبع: فایل تاریخی محلی" else "منبع: Demo • دادهٔ ساختگی، نه قیمت بازار" },color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
             } } }
             if(tab=="نمودار") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -788,10 +856,13 @@ class MainActivity : ComponentActivity() {
                         liveXauQuote?.let { quote ->
                             MetricRow("قیمت لحظه‌ای XAU/USD", "${"%.2f".format(quote.value)} USD/oz")
                         }
+                        MetricRow("وضعیت بازار (اعلام منبع)", marketSessionLabel(liveXauSession))
+                        MetricRow("فاصلهٔ فعلی دریافت داده", "${liveXauPollDelaySeconds} ثانیه")
                         CandleChart(liveXauCandles)
                         Text(liveXauStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
-                        Text("منبع قیمت اونس: Biquote (قیمت شاخصی MT5/CFD، نه نرخ رسمی بازار نقدی). به‌روزرسانی دوره‌ای ۳۰ ثانیه‌ای؛ کندل باز حذف می‌شود.",fontSize=10.sp,color=MaterialTheme.colorScheme.tertiary)
+                        Text("منبع قیمت اونس: Biquote (قیمت شاخصی MT5/CFD، نه نرخ رسمی بازار نقدی). به‌روزرسانی دوره‌ای ۳۰ ثانیه‌ای؛ در خطای شبکه افزایش تدریجی تا ۴۸۰ ثانیه و در بازار بسته ۱۲۰ ثانیه. کندل باز حذف می‌شود.",fontSize=10.sp,color=MaterialTheme.colorScheme.tertiary)
                     } else if (market == "اونس جهانی XAU/USD") {
+                        MetricRow("وضعیت بازار (اعلام منبع)", marketSessionLabel(liveXauSession))
                         Text(liveXauStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
                         Text("تا دریافت پاسخ معتبر منبع، دادهٔ ساختگی به‌جای قیمت زنده نمایش داده نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     } else {
@@ -826,6 +897,14 @@ class MainActivity : ComponentActivity() {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("تحلیل و شواهد آموزشی",fontWeight=FontWeight.Bold)
                     Text("موتور تحلیل محلی PADRA",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    MetricRow("وضعیت بازار (اعلام منبع)",if (market == "اونس جهانی XAU/USD") marketSessionLabel(liveXauSession) else "—")
+                    MetricRow("گیت کیفیت دادهٔ ورودی",when (liveDataQuality?.status) {
+                        MarketDataQualityStatus.READY -> "آماده"
+                        MarketDataQualityStatus.WARNING -> "آماده با هشدار"
+                        MarketDataQualityStatus.BLOCKED -> "مسدود"
+                        null -> "بدون دادهٔ ارزیابی‌پذیر"
+                    })
+                    liveDataQuality?.reasons?.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary) }
                     if (analysisCandles.isEmpty()) {
                         Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(12.dp)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -890,7 +969,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Divider()
-                    MetricRow("دادهٔ زنده",if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) "دریافت شده از Biquote" else "برای این نماد تأیید نشده")
+                    MetricRow("دادهٔ زنده",if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) "دریافت شده از Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)}" else "برای این نماد تأیید نشده")
                     MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
                     MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
                     Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. برچسب جهت فقط توصیف آموزشی روند است؛ دستور خرید/فروش یا توصیه مالی نیست و هیچ سفارش یا معامله‌ای اجرا نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)

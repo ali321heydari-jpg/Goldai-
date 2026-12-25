@@ -54,6 +54,26 @@ enum class QuoteFreshness {
     INVALID
 }
 
+/**
+ * Trading-session state exactly as the provider reports it.
+ * It is never inferred from data silence or from the app's own clock.
+ */
+enum class MarketSessionState {
+    OPEN,
+    CLOSED,
+    UNKNOWN
+}
+
+/**
+ * Provider-reported feed context accompanying a quote poll.
+ * It only carries provider-declared fields; the app never guesses a session state.
+ */
+data class QuoteFeedContext(
+    val sessionState: MarketSessionState,
+    val providerFlaggedStale: Boolean,
+    val quoteAgeSeconds: Long?
+)
+
 /** Freshness is explicit and calculated by the caller using a documented threshold. */
 fun Quote.freshnessAt(
     nowMillis: Long,

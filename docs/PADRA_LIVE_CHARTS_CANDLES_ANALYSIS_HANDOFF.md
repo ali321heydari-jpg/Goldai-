@@ -1,6 +1,6 @@
 # PADRA — Live Charts, Candle Data & Technical Analysis Handoff
 
-Last updated: 2026-12-22
+Last updated: 2026-12-25
 
 > This document is the canonical continuation note for every future PADRA chat or coding session. Read it before proposing changes or asking the user to restate requirements.
 
@@ -36,8 +36,8 @@ A WebView showing a provider's page is only a visual fallback; it does not satis
 ### 2.1 XAU/USD
 
 - The current PR #7 branch implements a read-only Biquote REST adapter.
-- It requests the quote and closed OHLC candles, and the dashboard polling loop is configured for 30-second refresh while XAU/USD is selected.
-- Supported provider intervals in the current adapter: 1m, 5m, 15m, 30m, 1h, 1d. The UI mapping currently exposes 1m, 5m, 15m, 30m and 1h.
+- It requests the quote and closed OHLC candles, and the dashboard polling loop refreshes every 30 seconds while XAU/USD is selected. Since 2026-12-25 the loop is session-aware and uses adaptive delays: 30 s after a successful poll, 120 s while the provider reports the market closed, and exponential backoff up to 480 s after failures. The provider-reported `marketState` field (open/closed) is surfaced in the UI as `MarketSessionState`; it is never inferred locally.
+- Supported provider intervals in the current adapter: 1m, 5m, 15m, 30m, 1h, 1d. The UI mapping exposes 1m, 5m, 10m (derived from complete 5m candles), 15m, 30m, 1h and 2h (derived from complete 1h candles). This supersedes the older interval list recorded on 2026-12-22.
 - Provider quote is described by the adapter as indicative MT5/CFD pricing, not exchange-official spot pricing. Provider volume is not represented as traded volume.
 - Verify real network responses, units, timestamps, staleness, candle ordering, gaps, reconnects, rate limits and UI rendering on an installed build before declaring the feed operational.
 - Never silently substitute demo data or label delayed/stale/unavailable data as live.
@@ -206,3 +206,48 @@ The goal is to complete PADRA and continuously improve its quality, reliability,
 - Keep this handoff and the project status documentation current after meaningful changes, including decisions, rationale, files changed, tests run and remaining blockers.
 
 These rules are intended to give the development agent broad freedom to find better solutions while protecting the user's existing work, data, credentials and control over consequential changes.
+
+## 13. Implementation checkpoint — 2026-12-25 (registry wiring, session state, HivaEx contract discovery)
+
+### 13.1 CI verification of the previous code commits
+
+- Commit `301c8d0` (enable live XAU 10m and 2h timeframes) and commit `f1dba4f` (keep analysis labels descriptive and educational) both passed GitHub Actions "build" check runs, verified through the GitHub check-runs API on 2026-12-25. The handoff previously recorded CI only up to `db0927e`; both later code commits are now verified green.
+
+### 13.2 HivaEx data-contract investigation (first verified contract shape)
+
+The public JavaScript bundle served at `https://hivaex.ir/mazaneh/assets/index-BmlbYmi6.js` was analyzed from outside. This establishes the real technical contract of the HivaEx mazaneh chart app for the first time:
+
+- The chart is a self-hosted **TradingView Charting Library** integration (not a picture or a plain page).
+- OHLC history endpoint: `GET https://hivaex.ir/mazaneh/api/{code}-bars/?resolution={R}&from={unix}&to={unix}` where `{code}` is one of `mazaneh`, `ounce`, `xag`. Format follows the TradingView UDF bars shape (an array of bars). A live probe on 2026-12-25 returned HTTP 401 `{"detail":"Authentication credentials were not provided."}` (Django REST Framework style), so the endpoint exists but **requires a Bearer JWT from a HivaEx session** (the SPA stores `access`/`refresh` tokens and sends `Authorization: Bearer ...`).
+- Live WebSocket paths used by the SPA: `/ws/{code}/live-bars/` and `/ws/{code}/trading/`, plus `/ws/notification/`. Anonymous WebSocket availability was not confirmed.
+- Instruments exposed by the SPA: `mazaneh/usd` (chartName `mazanehusd`), `ounce/gold` (`ouncegold`), `xag/usd` (`xagusd`).
+- Supported resolutions in the SPA datafeed: `1S, 5S, 15S, 30S, 1, 3, 5, 15, 30, 45, 60, 120, 180, 240, 1D, 1W, 1M`.
+- The page title hints the mazaneh quote is derived from **PAXG** (title `مظنه(PAXG 0.107)`); the exact conversion formula still needs verification.
+
+**Consequence:** the mazaneh ingestion blocker is no longer an unknown technical contract; it is an authorization/product decision. The exact same contract analysis does NOT authorize PADRA to call these authenticated endpoints. Options (a) user token held server-side, (b) Talasanj documented API as a fallback (quotes/minute points, not OHLC), (c) keep WebView display-only — remain open and require explicit user approval before any adapter is written. This finding supersedes the older statement that "no API contract has been identified", but the feed is still NOT verified end-to-end and nothing is claimed as connected.
+
+### 13.3 Live-path implementation: dataset registry, quality gate, session state, adaptive polling
+
+Commits in this checkpoint change `MainActivity.kt`, `BiquoteXauUsdRestAdapter.kt`, `MarketDataContracts.kt`, `app/build.gradle.kts` and add `BiquoteXauUsdRestAdapterTest.kt`:
+
+- `MarketDataContracts.kt` now defines `MarketSessionState` (OPEN/CLOSED/UNKNOWN) and `QuoteFeedContext`. Both carry only provider-declared fields; nothing is inferred from silence or the device clock.
+- `BiquoteXauUsdRestAdapter` exposes `lastQuoteFeedContext` parsed from the provider `marketState`, `stale` and `quoteAgeSeconds` fields. The HTTP fetch is injectable so provider responses are unit-testable offline.
+- The live XAU/USD polling loop now writes every validated closed-candle set into the previously unused `MarketDatasetRegistry` under `MarketDatasetKey(XAU_USD, selected timeframe)`. Rejected or failed responses no longer wipe the last accepted snapshot; the retained snapshot is always shown with an explicit freshness/session status. This matches the documented data-quality contract (preserve the last accepted snapshot when a new response is invalid) and intentionally replaces the older wipe-on-failure behavior.
+- A stale provider quote never displays; the quote row hides while the session status row explains the state.
+- The analysis tab now runs `MarketDataQualityGate.evaluate` over the exact analysed dataset (same freshness threshold as `OfflineTechnicalAnalysisEngine`, minimum 50 candles) and shows READY / WARNING / BLOCKED plus reasons above the analysis result.
+- Adaptive polling: 30 s on success, 120 s while the provider reports the market closed, exponential doubling up to 480 s on failures; the current interval is displayed in the chart panel.
+- `app/build.gradle.kts` adds `testImplementation("org.json:json:20240303")` so adapter tests can use real JSON parsing instead of the throwing android.jar stubs.
+
+### 13.4 Verification evidence for this checkpoint
+
+- Backend Node tests: 30/30 passed locally (`node --experimental-strip-types --test worker.test.mjs image-input.test.mjs image-route.test.mjs android-security-boundary.test.mjs`).
+- Android unit tests: 232/232 passed locally via Gradle `testDebugUnitTest` (Gradle 8.9, SDK 35), including 9 new adapter tests covering quote parsing, session-state mapping, stale suppression, open-bar filtering, duplicate/invalid rejection and M10/H2 derived-bucket requests.
+- `assembleDebug` succeeded locally: APK `app-debug.apk`, 16,656,132 bytes, SHA-256 `8161d9e59e022231e5fb8e468e0edf9fe3c20e50edb2ba10c3d3e08ff0eed89c`. This is a local sandbox build, not yet a CI artifact; CI on the pushed commit must also pass before it is treated as build-verified in the canonical sense.
+- No physical-device verification has been performed yet. The market was closed during this checkpoint (weekend), so live open-market behaviour is still unverified.
+
+### 13.5 Remaining blockers (unchanged)
+
+- Physical-device acceptance of the live Biquote feed while the market is open.
+- User decision on the HivaEx authorization path (options a/b/c in 13.2) before any mazaneh adapter is written.
+- Deployed gateway, trusted JWT issuer, server-side provider credentials, connected AI/media UI, release signing and a release application ID.
+- PR #7 remains open, draft and unmerged; do not merge without explicit approval.
