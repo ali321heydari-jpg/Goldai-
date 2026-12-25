@@ -190,3 +190,19 @@ PR #7: https://github.com/ali321heydari-jpg/Goldai-/pull/7
 - XAU/USD technical analysis still uses validated closed candles from the existing Biquote adapter, not candle data extracted from the HivaEx WebView. HivaEx remains display-only because no authorized public raw OHLC contract has been verified. Mazaneh live candles therefore do not yet enter the analysis engine.
 - The OpenAI/Gemini online analysis connection remains inactive pending a deployed authenticated gateway and a trusted session/JWT issuer. The local deterministic analysis engine is the only verified analysis path in this checkpoint.
 - CI for this new commit has not yet been observed. No physical-device test or provider end-to-end test has been performed. Do not describe this change as a verified APK or live HivaEx candle integration.
+
+## 12. Development autonomy and improvement policy — 2026-12-25
+
+The goal is to complete PADRA and continuously improve its quality, reliability, usability and technical capabilities. Future coding agents should use engineering judgment and must not treat the current implementation or architecture as permanently fixed.
+
+- Explore better technical approaches, architectures, libraries, services and AI models when they offer a clear benefit.
+- Propose and evaluate new capabilities and improvements instead of limiting ideas to the current implementation.
+- Prefer the most suitable reliable and maintainable solution; explain meaningful trade-offs before choosing between materially different approaches.
+- Preserve working functionality and project history. Do not restart the project or discard existing work merely for convenience.
+- Make routine, reversible improvements and add or update tests where appropriate.
+- Before destructive changes, deleting or replacing user data, exposing secrets, changing access/security settings, incurring costs, or making a major architectural migration, explain the impact and obtain the user's approval.
+- Respect applicable law, provider terms, platform requirements, privacy, security and the user's explicitly stated product scope.
+- Never claim a capability is complete or verified without evidence from code, tests or an end-to-end check.
+- Keep this handoff and the project status documentation current after meaningful changes, including decisions, rationale, files changed, tests run and remaining blockers.
+
+These rules are intended to give the development agent broad freedom to find better solutions while protecting the user's existing work, data, credentials and control over consequential changes.
