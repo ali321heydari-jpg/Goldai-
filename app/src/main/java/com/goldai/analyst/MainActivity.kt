@@ -24,6 +24,12 @@ import com.goldai.analyst.market.MarketDatasetKey
 import com.goldai.analyst.market.MarketDatasetRegistry
 import com.goldai.analyst.market.MarketDatasetSnapshot
 import com.goldai.analyst.market.Timeframe as MarketTimeframe
+import com.goldai.analyst.signal.AlertDecision
+import com.goldai.analyst.signal.AlertDeduplicator
+import com.goldai.analyst.signal.AlertEvent
+import com.goldai.analyst.signal.SignalAvailability
+import com.goldai.analyst.signal.SignalReport
+import com.goldai.analyst.signal.SignalReportFactory
 import com.goldai.analyst.media.FrameTimestamp
 import com.goldai.analyst.media.MediaAsset
 import com.goldai.analyst.media.MediaAnalysisRequest
@@ -151,6 +157,9 @@ class MainActivity : ComponentActivity() {
     var liveXauSession by remember { mutableStateOf(MarketSessionState.UNKNOWN) }
     var liveXauPollDelaySeconds by remember { mutableStateOf(30L) }
     val marketRegistry = remember { MarketDatasetRegistry() }
+    val alertDeduplicator = remember { AlertDeduplicator() }
+    var lastSignalReport by remember { mutableStateOf<SignalReport?>(null) }
+    var lastAlertEvent by remember { mutableStateOf<AlertEvent?>(null) }
     var market by remember { mutableStateOf("اونس جهانی XAU/USD") }
     var timeframe by remember { mutableStateOf("۵ دقیقه") }
     var tab by remember { mutableStateOf("نمودار") }
@@ -533,6 +542,29 @@ class MainActivity : ComponentActivity() {
             )
         )
     } else null
+    LaunchedEffect(analysisCandles, market, selectedAnalysisTimeframe) {
+        val selectedInstrument = when (market) {
+            "طلای ۱۸ عیار" -> Instrument.GOLD_18K_IRAN
+            "مظنه آب‌شده" -> Instrument.MELTED_GOLD_IRAN
+            else -> Instrument.XAU_USD
+        }
+        val datasetSource = when {
+            analysisCandles.isEmpty() -> "—"
+            market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> liveXauQuote?.source ?: "Biquote"
+            else -> "CSV محلی"
+        }
+        val report = SignalReportFactory.build(
+            instrument = selectedInstrument,
+            timeframe = selectedAnalysisTimeframe,
+            analysis = offlineAnalysis,
+            quality = liveDataQuality,
+            datasetSource = datasetSource,
+            datasetObservedAtMillis = analysisDataAsOf,
+            nowMillis = System.currentTimeMillis()
+        )
+        lastSignalReport = report
+        lastAlertEvent = alertDeduplicator.evaluate(report, System.currentTimeMillis())
+    }
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
         bottomBar={NavigationBar { listOf("نمودار","تحلیل","مکالمه","درباره").forEach { item ->
@@ -973,6 +1005,43 @@ class MainActivity : ComponentActivity() {
                     MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
                     MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
                     Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. برچسب جهت فقط توصیف آموزشی روند است؛ دستور خرید/فروش یا توصیه مالی نیست و هیچ سفارش یا معامله‌ای اجرا نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                } } }
+                item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("سیگنال اطلاع‌رسانی آموزشی",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    Text("این لایه فقط اطلاع‌رسان نسخه‌دار خروجی تحلیل است؛ به هیچ سرویس معاملاتی متصل نیست و هرگز سفارش ایجاد نمی‌کند. هشدار تازه فقط هنگام تغییر سناریو ثبت می‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    val evt = lastAlertEvent
+                    val rep = lastSignalReport
+                    if (evt == null || rep == null) {
+                        Text("هنوز ارزیابی سیگنال انجام نشده است.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                    } else {
+                        MetricRow("وضعیت سیگنال",SignalReportFactory.availabilityLabel(evt.availability))
+                        MetricRow("جهت آموزشی",SignalReportFactory.directionLabel(evt.direction))
+                        if (evt.availability != SignalAvailability.UNAVAILABLE) MetricRow("قدرت قواعد (غیر احتمالی)","%.0f%%".format(rep.strength * 100.0))
+                        MetricRow("تصمیم هشدار",AlertDeduplicator.decisionLabel(evt.decision))
+                        Text(evt.summary,fontSize=12.sp,color=MaterialTheme.colorScheme.primary)
+                        MetricRow("کلید حذف تکرار",evt.deduplicationKey)
+                        MetricRow("شناسهٔ اسنپ‌شات داده",rep.datasetSnapshotId)
+                        if (rep.abstentionReasons.isNotEmpty()) {
+                            Text("دلایل عدم ارائه",fontWeight=FontWeight.SemiBold)
+                            rep.abstentionReasons.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary) }
+                        }
+                        if (rep.confirmConditions.isNotEmpty()) {
+                            Text("شرایط تأیید",fontWeight=FontWeight.SemiBold)
+                            rep.confirmConditions.forEach { Text("• $it",fontSize=12.sp) }
+                        }
+                        if (rep.weakenConditions.isNotEmpty()) {
+                            Text("شرایط تضعیف",fontWeight=FontWeight.SemiBold)
+                            rep.weakenConditions.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary) }
+                        }
+                        if (rep.invalidateConditions.isNotEmpty()) {
+                            Text("شرایط ابطال",fontWeight=FontWeight.SemiBold)
+                            rep.invalidateConditions.forEach { Text("• $it",fontSize=12.sp,color=MaterialTheme.colorScheme.error) }
+                        }
+                        if (rep.contradictoryEvidence.isNotEmpty() && evt.availability != SignalAvailability.UNAVAILABLE) {
+                            Text("شواهد متناقض یا مقید",fontWeight=FontWeight.SemiBold)
+                            rep.contradictoryEvidence.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary) }
+                        }
+                    }
                 } } }
             } else if(tab=="مکالمه") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

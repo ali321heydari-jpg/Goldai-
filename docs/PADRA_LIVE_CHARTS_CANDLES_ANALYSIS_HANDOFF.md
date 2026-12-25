@@ -251,3 +251,33 @@ Commits in this checkpoint change `MainActivity.kt`, `BiquoteXauUsdRestAdapter.k
 - User decision on the HivaEx authorization path (options a/b/c in 13.2) before any mazaneh adapter is written.
 - Deployed gateway, trusted JWT issuer, server-side provider credentials, connected AI/media UI, release signing and a release application ID.
 - PR #7 remains open, draft and unmerged; do not merge without explicit approval.
+
+## 14. Implementation checkpoint — 2026-12-25 (versioned informational signal/alert layer, handoff step 7)
+
+This checkpoint implements handoff section 4 / implementation-order step 7 as pure, Android-free Kotlin in a new `signal` package (`SignalContracts.kt`, `SignalReportFactory.kt`, `AlertDeduplicator.kt`), plus a small read-only UI card in the analysis tab. No broker/notification-permission integration is claimed or added.
+
+### 14.1 Contract (SignalReport v1 + AlertEvent)
+
+- `SignalReport(contractVersion = 1)` carries every field required by handoff section 4: instrument, timeframe, `datasetSnapshotId` (`source@observedAtMillis`), generation time, `dataAsOfMillis`, `dataAgeSeconds`, availability (`AVAILABLE` / `UNCERTAIN` / `UNAVAILABLE`), directional classification (reuses `AnalysisDirection`), normalized `strength` in 0..1 with a documented non-probabilistic meaning constant, evidence summary, contradictory/qualifying evidence, explicit confirm / weaken / invalidate conditions, and abstention reasons.
+- `AlertEvent` carries the alert decision, a stable `deduplicationKey` (`signal-v1|INSTRUMENT|TIMEFRAME|AVAILABILITY|DIRECTION` — deliberately timestamp-free), a unique `alertEventId`, the evaluated-at timestamp and a Persian summary. Both types ship `validationErrors()` and reject invalid states (e.g. directional scenario without an invalidation condition, NOTIFY for an unavailable signal).
+
+### 14.2 Factory and deduplication semantics
+
+- `SignalReportFactory` maps only real engine fields: engine status `!= AVAILABLE` or gate `BLOCKED` → `UNAVAILABLE` with the actual warnings/reasons as abstention reasons; gate `WARNING` → `UNCERTAIN` with gate reasons appended to weaken conditions; otherwise directional/`WAIT` from the engine bias with `strength = ruleStrength`. Confirm/invalidate conditions are derived strictly from engine outputs (EMA alignment persistence, RSI band, latest structural break, nearest support/resistance closing rule, threshold drop). Nothing new is invented.
+- `AlertDeduplicator` notifies only when the scenario identity changes for the same instrument/timeframe. `UNAVAILABLE` and invalid reports are always suppressed and never update the last-notified key, so a data outage cannot cause a duplicate burst when data returns.
+
+### 14.3 Wiring and intentional limits
+
+- The analysis tab builds the report from the exact analysed dataset + quality gate result and renders a signal card (availability, direction, strength, alert decision, dedup key, dataset snapshot id, confirm/weaken/invalidate lists, abstention reasons). Suppressed duplicates remain visible as a decision — nothing is hidden.
+- OS-level notifications are intentionally NOT implemented: requesting `POST_NOTIFICATIONS` changes app permissions and requires the user's explicit approval per section 12. The layer is in-app only at this checkpoint.
+
+### 14.4 Verification evidence
+
+- Backend Node tests: 30/30 passed (`node --experimental-strip-types --test` from `backend/`).
+- Android unit tests: 262/262 passed (35 suites; 30 new signal tests: 12 contract validation, 11 factory mapping including stale/blocked/null inputs and dedup-key stability, 7 deduplicator semantics including outage-then-return and per-timeframe isolation). Gradle 8.9, SDK 35.
+- `assembleDebug` succeeded: APK 16,815,630 bytes, SHA-256 `6ce70ce310174c4bf0ed3dabeae05e9b65ac6268331bbc209dfa8055b140bf1a`. Local sandbox build; CI remains the canonical gate.
+
+### 14.5 State and remaining blockers
+
+- Commits `1ed1934` (registry wiring, section 13) and the signal-layer commit of this section are **local only — not yet pushed**; GitHub write access for the `feature/live-readonly-xau-chart` branch is pending user action. The handoff above documents them so no work is lost either way.
+- Unchanged: physical-device acceptance, HivaEx authorization decision (13.2 a/b/c), gateway/JWT/signing, PR #7 open draft unmerged (do not merge without explicit approval).
