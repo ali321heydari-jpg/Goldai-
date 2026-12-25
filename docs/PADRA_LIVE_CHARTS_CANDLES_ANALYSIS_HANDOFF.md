@@ -346,3 +346,21 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 ### 17.2 User instruction — no install links until the app is complete
 
 - The user asked to stop sending APK install links in every message; links are sent only once the app is complete/accepted. APKs remain in `download/` and are documented here by name + SHA-256 only (latest: `PADRA_debug_2026_12_25_step8.apk`). The message footer keeps the handoff doc link only.
+
+---
+
+## 18. Checkpoint — 2026-12-25 (multi-AI coordination requirements, GitHub visual guide delivered)
+
+### 18.1 User requirements for the analysis/coordination layer (consolidated)
+
+- **Three-AI coordination:** connect the two external AIs (OpenAI, Gemini) in the next steps; PADRA's own AI engine is to be built afterwards; the local analysis engine coordinates all three (`AiConsensusEngine`, `AiProviderContracts`, `AiResearchCoordinator` already exist as scaffolding to build on).
+- **Inputs:** live chart sources (HivaEx ounce + mazaneh once the support-ticket answer arrives — user will forward it; TradingView path per section 11) AND user-sent screenshots/videos. All three AIs analyze even image/video inputs.
+- **Outputs:** buy/sell signals with explicit take-profit and stop-loss levels — informational levels only, no order execution (unchanged fail-closed policy; gate still applies).
+- **Indicators:** render all indicators on charts, but signal generation uses ONLY the agreed set from PRODUCT_SPEC.md line 26 (EMA20/50, RSI14, ATR14, volume, VWAP where supported, volume/range profile); all key zones must be marked on the chart (MarketStructureEngine `ZoneKind`: SUPPORT, RESISTANCE, BULLISH_FVG, BEARISH_FVG, DnD, SUPPLY) and keep every ChatGPT-era requirement already recorded in the product docs.
+
+### 18.2 GitHub — visual guide delivered, two paths offered
+
+- User confirmed enabling "Only select repositories" on the token — correct step; the selected list must contain `ali321heydari-jpg/Goldai-`. The remaining gap is still `Contents: Read and write`.
+- Delivered `download/github_contents_permission_guide.png` (3120x1744, Persian-annotated GitHub settings mockup): path A = edit the fine-grained token at github.com/settings/personal-access-tokens (Contents → Read and write, Pull requests → Read and write, Update token; token value unchanged, user re-sends it); path B = classic token via github.com/settings/tokens/new?scopes=repo&description=PADRA%20push (user sends the new ghp_ token). Push of the 6 local commits + PR #7 update runs immediately after either.
+- Fine-grained PATs cannot modify their own permissions, so "take full access myself" resolves to: user sends the (same or classic) token once, then the assistant handles all GitHub operations autonomously.
+- Local commits now 6: `1ed1934`, `b2bf932`, `e9a7d3a`, `9952b2d`, `9100300`, this doc commit. Remote head unchanged at `2215b58`.
