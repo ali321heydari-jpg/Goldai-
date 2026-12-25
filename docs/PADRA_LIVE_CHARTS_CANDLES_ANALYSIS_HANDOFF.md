@@ -308,3 +308,27 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 ### 15.4 HivaEx authorization — update to 13.2
 
 - The user filed a support ticket with HivaEx and is awaiting the official answer on whether using one's own personal account token for third-party personal API access is allowed. A public web search found no indexed public terms page covering API use, so the ticket reply is the authoritative input for the option A/B/C decision. No HivaEx integration code is written while that decision is open.
+
+---
+
+## 16. Checkpoint — 2026-12-25 (media analysis pipeline audit, video-frame coordinator, APK step8)
+
+### 16.1 Photo analysis — full chain verified ready on both sides
+
+- Android: `PadraImageAnalysisGatewayClient` (HTTPS-only `/v1/analyze-image`, Bearer JWT from `GatewayAccessTokenProvider`, Base64 JSON payload, magic-byte signature checks, 2 MB image / 2.9 MB request caps) plus `MediaAnalysisContracts` plus the UI picker/preview/frame-extraction/validation button. Without a session everything fails closed; nothing is ever uploaded.
+- Backend: `image-input.ts` matches the client field-by-field (requestId, imageBase64, mime whitelist jpeg/png/webp, instrument/timeframe enums, note ≤ 1000 chars, 2 MB cap, MIME signature checks). Worker tests 30/30.
+- Conclusion: the user's original "analyze a chart screenshot" request is code-complete end-to-end. What remains is purely operational: deployed Worker URL + identity-provider JWT session + `OPENAI_API_KEY` / `GEMINI_API_KEY` / `PADRA_JWT_SECRET` (cost-bearing; explicit user approval required) + app configuration. No client code work remains for the single-image path.
+
+### 16.2 Video analysis — new pure-Kotlin frame coordinator
+
+- The backend currently supports single-image requests only, so video goes frame-by-frame through the image contract. New `media/VideoFrameImageAnalysis.kt`: `VideoFramePayload` → strictly sequential single-image requests (`PadraImageInput` per frame, `requestId = seed-f{index}`, note carries `frame_offset_ms`/asset/user note), per-frame failure isolation (a failed frame never aborts the rest), run cap 12 frames (dropped frames are counted and reported, never hidden), pre-flight error report, Persian summary, and label mapping helpers (`backendInstrumentFor`, `backendTimeframeCode` with `D1 → UNKNOWN`).
+- Deliberately NOT wired into the send button yet: no session source exists in the app. Wiring happens together with the sign-in flow once the deployment/identity-provider decision is made — no half-working UI, per the fail-closed policy.
+- Tests: 11 new JVM tests (cap/drop counting, sequential unique request ids, metadata notes, skip-without-call for empty/oversized frames, failure isolation, Persian summary, instrument/timeframe mappings). Full suite now **273 tests / 39 suites, 0 failures**.
+
+### 16.3 GitHub write access — unchanged blocker (user-side web-UI toggle)
+
+- Re-verified with the token via API: branch `feature/live-readonly-xau-chart` is NOT protected; PR #7 open/draft with head `2215b58`. So the only missing piece is the token's `Contents: Read and write` permission. Fine-grained PATs have no management API — a token cannot modify its own permissions — so the user must toggle it in the browser at https://github.com/settings/personal-access-tokens (token → Edit → Repository permissions → Contents: Read and write). Local commits are now 4: `1ed1934`, `b2bf932`, `e9a7d3a`, plus this doc commit; the push lands immediately after the toggle.
+
+### 16.4 APK
+
+- Rebuilt after the coordinator: `PADRA-debug-2026-12-25-step8.apk`, 16,815,630 bytes, SHA-256 `b4dedc5c2e23dc8a1bef5bf1b5c0ce7ea7afb0aa2551d2a6764a65cdeea859f3`. UI behavior is identical to step7 — the coordinator is library-level pending session wiring.
