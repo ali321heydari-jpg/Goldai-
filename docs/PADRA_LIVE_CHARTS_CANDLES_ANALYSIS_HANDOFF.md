@@ -281,3 +281,30 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 
 - Commits `1ed1934` (registry wiring, section 13) and the signal-layer commit of this section are **local only — not yet pushed**; GitHub write access for the `feature/live-readonly-xau-chart` branch is pending user action. The handoff above documents them so no work is lost either way.
 - Unchanged: physical-device acceptance, HivaEx authorization decision (13.2 a/b/c), gateway/JWT/signing, PR #7 open draft unmerged (do not merge without explicit approval).
+
+---
+
+## 15. Checkpoint — 2026-12-25 (GitHub token event, live provider probe, "no analysis" diagnosis)
+
+### 15.1 GitHub write access — still blocked, exact gap identified
+
+- The user issued a fine-grained PAT (prefix `github_pat_`, 93 chars). API verification: authenticates as `ali321heydari-jpg`; `GET /repos/ali321heydari-jpg/Goldai-` → 200. The token value is never written to disk or the repo — used transiently in shell env only, and never echoed.
+- `git push origin feature/live-readonly-xau-chart` → HTTP 403: `Permission to ali321heydari-jpg/Goldai-.git denied to ali321heydari-jpg`. Identity resolves correctly; the token simply lacks repository **Contents: Read and write**. Remote branch head remains `2215b58` (verified via `git ls-remote`).
+- Lesson recorded: the repo API's `permissions` object (`push: true`) reflects the user's collaborator/owner role, not the token's scopes; a git 403 is the ground truth for fine-grained token permissions.
+- Requested user action (no new token value needed — editing a fine-grained token keeps its value): token → Edit → Repository access must include `Goldai-` → Repository permissions → **Contents: Read and write** (and ideally **Pull requests: Read and write** for PR #7 updates). Once granted, push commits `1ed1934` + `b2bf932` + this doc commit immediately.
+
+### 15.2 Live provider probe (2026-12-25 ≈05:00 UTC / 08:30 Tehran — Friday, Christmas holiday)
+
+- `GET https://biquote.io/api/XAUUSD` → 200: mid ≈ 3636.67 USD/oz, `timestamp` = 2026-12-24T18:44:39Z (quote age ≈ 10.5 h), `marketState` = `closed`, `stale` flag present, `source` = ScoreCM.com.
+- OHLC endpoint currently accepts ONLY lowercase intervals — `1m, 5m, 15m, 30m, 1h, 4h, 1d`; `M30` → HTTP 400 with `validIntervals`. The adapter already maps `Timeframe` enum → lowercase strings (BiquoteXauUsdRestAdapter.kt lines 69-78), so **no code change is needed**; recorded in case the provider changes names again.
+- Newest 30m bar carries `isOpen: true`; newest CLOSED 30m bar = 2026-12-24T18:00:00Z. The adapter correctly drops open bars.
+
+### 15.3 Diagnosis of the user report "APK installed but there is no analysis"
+
+- Expected fail-closed behavior, not a defect. Gate limit is `max(15 min, 2×timeframe)` (`OfflineTechnicalAnalysisEngine.DEFAULT_MAX_DATA_AGE_MILLIS = 15 * 60_000`); for every offered intraday timeframe (≤ 2 h) the limit is ≤ 4 h, while the newest closed candle is ≈ 11 h old → `MarketDataQualityGate` = BLOCKED → engine unavailable → `SignalReportFactory` → `UNAVAILABLE` with the gate reasons as abstention reasons. The analysis tab therefore shows «وضعیت بازار: بازار بسته», «گیت کیفیت دادهٔ ورودی: مسدود», the reasons list, and a signal card with وضعیت سیگنال غیرقابل‌دسترس + دلایل عدم ارائه — no fabricated verdict.
+- Difference vs the old version: earlier builds analyzed demo/static data unconditionally; this branch only analyzes live candles that pass the quality gate (or a user-imported CSV confirmed closed) and explicitly explains abstention. That difference is the point of handoff sections 2-4.
+- Re-check plan once the source reopens after the holiday (source-declared state only, no guessing of hours): poller resumes → gate READY → analysis + signal appear. Verify on the physical device then.
+
+### 15.4 HivaEx authorization — update to 13.2
+
+- The user filed a support ticket with HivaEx and is awaiting the official answer on whether using one's own personal account token for third-party personal API access is allowed. A public web search found no indexed public terms page covering API use, so the ticket reply is the authoritative input for the option A/B/C decision. No HivaEx integration code is written while that decision is open.
