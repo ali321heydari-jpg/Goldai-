@@ -370,3 +370,19 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - Answered: never the account password (not needed, not stored, not used). The supported handover is a personal API token/key from the HivaEx account settings once the support-ticket authorization answer arrives (13.2 a/b/c decision still open, no integration code written before it).
 - If HivaEx exposes no token and only the website, the fallback is the user copying the chart/data endpoint URL their browser loads, plus explicit permission for personal-use reading; quality gate and source-declared-state rules apply as with any feed.
 - UI note: chat clients copy code-formatted URLs instead of opening them; links to the user are now sent as plain markdown links (both GitHub paths re-sent accordingly).
+
+---
+
+## 19. Checkpoint — 2026-12-26 (HivaEx verbal approval + re-probe, GitHub classic-token scope guidance)
+
+### 19.1 HivaEx: user reports verbal approval, but no key will be issued — re-probe confirms auth wall
+
+- User contacted HivaEx: permission granted verbally ("no problem"), but no API key/token will be sent. This answers the 13.2 a/b/c decision partially: personal use is tolerated, but there is no company-issued credential.
+- Re-probe 2026-12-26 (fresh fetch of `hivaex.ir/mazaneh/assets/index-BmlbYmi6.js`, 977,427 bytes): contract re-confirmed — `barsEndpoint: api/${n}-bars/`, WS paths `/ws/${n}/trading/` and `/ws/${n}/live-bars/`, resolutions include seconds (`1S,5S,15S,30S,1,3,5,15...`), currency Toman, TradingView UDF bars shape. localStorage keys `access_token`/`refresh_token` (JWT pair).
+- Live endpoint tests (unauthenticated): `mazaneh/api/mazaneh-bars/` → **401** `{"detail":"Authentication credentials were not provided."}` + `www-authenticate: Bearer realm="api"`, `allow: GET, HEAD, OPTIONS`; `mazaneh/api/status/` → 401; `mazaneh/api/quotes/` → 404; `mazaneh/api/ounce-bars/` → 404 (base path is per-symbol product page, not shared under `/mazaneh/api/`).
+- Conclusion: no anonymous path exists; bypassing auth is out of the question. The only viable credential is the user's OWN session JWT pair from their browser localStorage (`access_token` + `refresh_token` at `https://hivaex.ir`), given the verbal approval. Password is never requested, tokens are used transiently for adapter build/verification only, never stored in the repo/APK; the shipped app design is: user pastes their own token into app settings (secure storage) and the adapter refreshes access tokens via `api/user/api/auth/token/refresh/`. User can revoke anytime by logging out.
+- Setup instruction sent to user: desktop browser → F12 → Application → Local Storage → `https://hivaex.ir` → copy `access_token` + `refresh_token`; mobile fallback to be provided if no PC available.
+
+### 19.2 GitHub classic token — scope guidance delivered
+
+- User is on the classic-token creation page and asked which scopes to enable. Answer: **repo only** (auto-ticks repo:status / public_repo / repo_deployment sub-scopes); workflow optional and not needed yet; everything else unticked. Expiration "No expiration" recommended for friction-free personal use; revocable at any time from the tokens list. Then Generate token and send the `ghp_...` value; assistant pushes the 8 pending local commits and updates PR #7.
