@@ -27,7 +27,8 @@ class MediaAnalysisContractsTest {
     @Test fun rejectsUnsupportedMimeAndOversizedAssets() {
         assertNotNull(image().copy(mimeType = "video/mp4").validationError())
         assertNotNull(video().copy(mimeType = "application/octet-stream").validationError())
-        assertNotNull(image().copy(sizeBytes = 30L * 1024 * 1024).validationError())
+        assertNull(image().copy(sizeBytes = 2L * 1024 * 1024).validationError())
+        assertNotNull(image().copy(sizeBytes = 2L * 1024 * 1024 + 1L).validationError())
         assertNotNull(video().copy(sizeBytes = 200L * 1024 * 1024).validationError())
     }
 

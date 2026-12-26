@@ -133,3 +133,16 @@ PADRA's own model is considered implemented only when:
 ## Relationship to chart integrations
 
 The AI engine is independent of chart rendering. TradingView Widgets, Lightweight Charts and any future authorized Advanced Charts integration are presentation surfaces. All chart surfaces must consume the same canonical snapshot as the PADRA domain engine; screenshots are supplementary visual evidence, not the source of truth.
+
+
+## Additional first-party research capabilities approved — 2026-12-21
+
+Three connected capabilities are now part of the PADRA-owned intelligence roadmap:
+
+1. **PADRA Research Memory:** an append-only, provenance-aware ledger of canonical snapshots, deterministic feature snapshots, regime assessments, provider assessments, adjudication records and later outcomes. Historical assessments are never silently rewritten.
+2. **AI Adjudication Lab:** a comparison workspace for PADRA deterministic evidence, OpenAI and Gemini. It evaluates schema/timestamp validity, evidence grounding, disagreement, abstention, calibration (only after calibration is measured), latency and cost. Agreement is not treated as truth.
+3. **Market Regime Classifier:** the first narrow PADRA-owned model candidate. It classifies completed historical windows as trending, ranging, high volatility, low volatility or unclassified. The taxonomy must resolve overlap or support multilabel output; features must be past-only and evaluation must use chronological splits, embargo, walk-forward tests and an untouched temporal holdout.
+
+Detailed specification: `docs/PADRA_RESEARCH_INTELLIGENCE.md`.
+
+These are approved design additions, not implemented services or a trained model. First delivery sequence: version evidence schemas, create a local/replay research ledger, add adjudication fixtures, implement deterministic regime baselines, then consider training only after lawful data provenance and sample sufficiency are established.

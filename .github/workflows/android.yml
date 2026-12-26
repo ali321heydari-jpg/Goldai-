@@ -2,6 +2,8 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
+    branches: [ '**' ]
+  pull_request:
     branches: [ main ]
 permissions:
   contents: read
@@ -14,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run backend gateway and media validation tests
-        run: node --experimental-strip-types --test backend/worker.test.mjs backend/image-input.test.mjs backend/image-route.test.mjs
+        run: node --experimental-strip-types --test backend/worker.test.mjs backend/image-input.test.mjs backend/image-route.test.mjs backend/android-security-boundary.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

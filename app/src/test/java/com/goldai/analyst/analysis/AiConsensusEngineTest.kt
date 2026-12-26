@@ -62,4 +62,38 @@ class AiConsensusEngineTest {
         )
         assertEquals(DirectionalBias.BEARISH, result.bias)
     }
+
+    @Test fun unanimousBullishProvidersProduceResearchBias() {
+        val result = AiConsensusEngine.evaluate(
+            listOf(
+                assessment(AiProvider.OPENAI, DirectionalBias.BULLISH),
+                assessment(AiProvider.GEMINI, DirectionalBias.BULLISH)
+            ), 10_000L, 2_000L
+        )
+        assertEquals(DirectionalBias.BULLISH, result.bias)
+        assertEquals(1.0, result.agreementRatio, 0.0001)
+    }
+
+    @Test fun bullishAndNeutralProvidersMustAbstain() {
+        val result = AiConsensusEngine.evaluate(
+            listOf(
+                assessment(AiProvider.OPENAI, DirectionalBias.BULLISH),
+                assessment(AiProvider.GEMINI, DirectionalBias.NEUTRAL)
+            ), 10_000L, 2_000L
+        )
+        assertEquals(DirectionalBias.ABSTAIN, result.bias)
+        assertEquals(0.5, result.agreementRatio, 0.0001)
+    }
+
+    @Test fun duplicateProviderCannotIncreaseConsensusCoverage() {
+        val result = AiConsensusEngine.evaluate(
+            listOf(
+                assessment(AiProvider.OPENAI, DirectionalBias.BULLISH),
+                assessment(AiProvider.OPENAI, DirectionalBias.BULLISH),
+                assessment(AiProvider.GEMINI, DirectionalBias.BEARISH)
+            ), 10_000L, 2_000L
+        )
+        assertEquals(DirectionalBias.ABSTAIN, result.bias)
+        assertTrue(result.rejectedReasons.containsKey(AiProvider.OPENAI))
+    }
 }

@@ -1,0 +1,14 @@
+name = "padra-identity-issuer"
+main = "worker.ts"
+compatibility_date = "2026-12-21"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true
+
+# Secrets (set with `npx wrangler secret put`, never in this file):
+#   PADRA_DEVICE_KEY   - long-lived device credential the user pastes once into app settings; rotate to revoke.
+#   PADRA_JWT_SECRET   - SAME VALUE as the gateway worker's PADRA_JWT_SECRET (each worker keeps it in its own secret store).
+# Non-secret vars (set with `npx wrangler deploy` after adding [vars]):
+#   PADRA_JWT_ISSUER / PADRA_JWT_AUDIENCE - must match the gateway configuration.
