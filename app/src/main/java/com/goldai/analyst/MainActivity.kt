@@ -14,6 +14,18 @@ import com.goldai.analyst.analysis.DatasetVolumeMeaning
 import com.goldai.analyst.analysis.DatasetTimestampBasis
 import com.goldai.analyst.market.Instrument
 import com.goldai.analyst.market.BiquoteXauUsdRestAdapter
+import com.goldai.analyst.market.HivaExMazanehRestAdapter
+import com.goldai.analyst.market.HivaExAuthException
+import com.goldai.analyst.analysis.AiConsensusSignal
+import com.goldai.analyst.analysis.AiProviderMode
+import com.goldai.analyst.analysis.toProviderMode
+import com.goldai.analyst.analysis.AiResearchCoordinator
+import com.goldai.analyst.analysis.AiResearchRequestFactory
+import com.goldai.analyst.analysis.AiResearchRun
+import com.goldai.analyst.analysis.AiSignalIntegrator
+import com.goldai.analyst.analysis.GatewaySessionResult
+import com.goldai.analyst.analysis.IdentitySessionClient
+import com.goldai.analyst.analysis.PadraAiGatewayClient
 import com.goldai.analyst.market.Quote
 import com.goldai.analyst.market.QuoteFeedContext
 import com.goldai.analyst.market.PriceUnit
@@ -72,6 +84,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
@@ -127,6 +140,49 @@ private fun marketSessionLabel(session: MarketSessionState): String = when (sess
     MarketSessionState.UNKNOWN -> "نامشخص"
 }
 
+private fun formatAiPrice(instrument: Instrument, value: Double): String = when (instrument) {
+    Instrument.XAU_USD -> "%.2f دلار/اونس".format(value)
+    Instrument.MELTED_GOLD_IRAN -> "%.0f تومان/گرم".format(value)
+    else -> "%.0f ریال/گرم".format(value)
+}
+
+/**
+ * HivaEx session refresh, contract verified from the live dashboard bundle
+ * (2026-12-26): POST https://hivaex.ir/api/user/api/auth/token/refresh/ with
+ * {"refresh": ...} returns {"access", "refresh"}. This is session MAINTENANCE
+ * only — the strict read-only rule (handoff §20.2) is untouched: no order,
+ * portfolio or trading endpoint is ever called, and the mazaneh bars adapter
+ * still issues GET requests only.
+ */
+private fun refreshHivaexSession(refreshToken: String): Pair<String, String>? {
+    if (refreshToken.isBlank()) return null
+    return runCatching {
+        val connection = java.net.URL("https://hivaex.ir/api/user/api/auth/token/refresh/")
+            .openConnection() as java.net.HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 8_000
+            connection.readTimeout = 12_000
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("Accept", "application/json")
+            val payload = org.json.JSONObject().put("refresh", refreshToken).toString()
+            connection.setFixedLengthStreamingMode(payload.toByteArray(Charsets.UTF_8).size)
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            if (connection.responseCode !in 200..299) return null
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = org.json.JSONObject(body)
+            val access = json.optString("access").takeIf { it.isNotBlank() } ?: return null
+            val refresh = json.optString("refresh").takeIf { it.isNotBlank() } ?: refreshToken
+            access to refresh
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
+}
+
 private fun liveXauAcceptedStatus(
     quote: Quote?,
     feed: QuoteFeedContext,
@@ -156,6 +212,24 @@ class MainActivity : ComponentActivity() {
     var liveXauStatus by remember { mutableStateOf("در حال آماده‌سازی اتصال دادهٔ اونس…") }
     var liveXauSession by remember { mutableStateOf(MarketSessionState.UNKNOWN) }
     var liveXauPollDelaySeconds by remember { mutableStateOf(30L) }
+    // --- Connection settings (device-local only; nothing is committed to the repo or APK) ---
+    val connectionPrefs = remember { context.getSharedPreferences("padra_connection_settings", Context.MODE_PRIVATE) }
+    var hivaexAccessTokenDraft by remember { mutableStateOf(connectionPrefs.getString("hivaex_access_token", "") ?: "") }
+    var hivaexRefreshTokenDraft by remember { mutableStateOf(connectionPrefs.getString("hivaex_refresh_token", "") ?: "") }
+    var identityEndpointDraft by remember { mutableStateOf(connectionPrefs.getString("identity_endpoint", "") ?: "") }
+    var gatewayEndpointDraft by remember { mutableStateOf(connectionPrefs.getString("gateway_endpoint", "") ?: "") }
+    var identityDeviceKeyDraft by remember { mutableStateOf(connectionPrefs.getString("identity_device_key", "") ?: "") }
+    var connectionSettingsSavedAt by remember { mutableStateOf(0L) }
+    var connectionSettingsStatus by remember { mutableStateOf("تنظیمات اتصال هنوز ذخیره نشده است.") }
+    // --- Live HivaEx mazaneh candles (strictly read-only bars endpoints) ---
+    var liveMazanehCandles by remember { mutableStateOf<List<Candle>>(emptyList()) }
+    var liveMazanehQuote by remember { mutableStateOf<Quote?>(null) }
+    var liveMazanehStatus by remember { mutableStateOf("برای کندل زندهٔ مظنه، توکن نشست HivaEx را در «تنظیمات اتصال» ذخیره کن و بازار «مظنه آب‌شده» را انتخاب کن.") }
+    var liveMazanehPollDelaySeconds by remember { mutableStateOf(30L) }
+    // --- Three-AI coordinated analysis (local engine + OpenAI + Gemini via own gateway) ---
+    var aiSignal by remember { mutableStateOf<AiConsensusSignal?>(null) }
+    var aiStatus by remember { mutableStateOf("تحلیل چندمدلی هنوز اجرا نشده است.") }
+    var aiRunning by remember { mutableStateOf(false) }
     val marketRegistry = remember { MarketDatasetRegistry() }
     val alertDeduplicator = remember { AlertDeduplicator() }
     var lastSignalReport by remember { mutableStateOf<SignalReport?>(null) }
@@ -410,6 +484,89 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Live HivaEx mazaneh feed: strictly read-only bars polling with the user's own
+    // session token (never any order/portfolio/trading endpoint — standing rule §20.2).
+    val hivaexTokenConfigured = (connectionPrefs.getString("hivaex_access_token", "") ?: "").isNotBlank()
+    LaunchedEffect(hivaexTokenConfigured, connectionSettingsSavedAt, market, timeframe) {
+        if (!hivaexTokenConfigured) return@LaunchedEffect
+        if (market != "مظنه آب‌شده") return@LaunchedEffect
+        val providerTimeframe = when (timeframe) {
+            "۱ دقیقه" -> MarketTimeframe.M1
+            "۵ دقیقه" -> MarketTimeframe.M5
+            "۱۰ دقیقه" -> MarketTimeframe.M10
+            "۱۵ دقیقه" -> MarketTimeframe.M15
+            "۳۰ دقیقه" -> MarketTimeframe.M30
+            "۱ ساعت" -> MarketTimeframe.H1
+            "۲ ساعت" -> MarketTimeframe.H2
+            else -> null
+        }
+        if (providerTimeframe == null) {
+            liveMazanehStatus = "این تایم‌فریم برای مظنه پشتیبانی نمی‌شود؛ ۱ تا ۳۰ دقیقه یا ۱ و ۲ ساعت را انتخاب کن."
+            return@LaunchedEffect
+        }
+        val adapter = HivaExMazanehRestAdapter(
+            accessTokenProvider = { connectionPrefs.getString("hivaex_access_token", null) },
+            onSessionExpired = {
+                val renewed = refreshHivaexSession(connectionPrefs.getString("hivaex_refresh_token", "") ?: "")
+                if (renewed != null) {
+                    connectionPrefs.edit()
+                        .putString("hivaex_access_token", renewed.first)
+                        .putString("hivaex_refresh_token", renewed.second)
+                        .apply()
+                    renewed.first
+                } else null
+            }
+        )
+        val datasetKey = MarketDatasetKey(Instrument.MELTED_GOLD_IRAN, providerTimeframe)
+        val successDelayMillis = 30_000L
+        var pollDelayMillis = successDelayMillis
+        while (true) {
+            liveMazanehStatus = "در حال دریافت کندل‌های بسته‌شدهٔ مظنه از HivaEx (فقط‌خواندنی)…"
+            try {
+                val quote = adapter.latestQuote(Instrument.MELTED_GOLD_IRAN)
+                val candles = adapter.candles(Instrument.MELTED_GOLD_IRAN, providerTimeframe, 180)
+                if (candles.isNotEmpty()) {
+                    val receivedAt = System.currentTimeMillis()
+                    val write = marketRegistry.replace(
+                        key = datasetKey,
+                        candles = candles,
+                        source = "hivaex",
+                        observedAtMillis = candles.last().timestampMillis,
+                        receivedAtMillis = receivedAt,
+                        nowMillis = receivedAt,
+                        allCandlesClosed = true
+                    )
+                    if (write.accepted && write.snapshot != null) {
+                        liveMazanehQuote = quote
+                        liveMazanehCandles = write.snapshot.candles
+                        pollDelayMillis = successDelayMillis
+                        liveMazanehStatus = "کندل زندهٔ مظنه از HivaEx دریافت شد: " + write.snapshot.candles.size +
+                            " کندل بستهٔ " + providerTimeframe.displayName + " • آخرین قیمت: " +
+                            (quote?.value?.let { "%.0f تومان/گرم".format(it) } ?: "—") +
+                            " • دریافت بعدی هر " + (pollDelayMillis / 1_000L) + " ثانیه"
+                    } else {
+                        pollDelayMillis = minOf(pollDelayMillis * 2, 480_000L)
+                        liveMazanehStatus = "پاسخ HivaEx اعتبارسنجی نشد (" + write.status.name + ")؛ آخرین دادهٔ معتبر حفظ می‌شود."
+                    }
+                } else {
+                    pollDelayMillis = minOf(pollDelayMillis * 2, 480_000L)
+                    liveMazanehStatus = "HivaEx پاسخ داد اما کندل بستهٔ معتبر برنگرداند؛ آخرین دادهٔ معتبر حفظ می‌شود."
+                }
+            } catch (error: HivaExAuthException) {
+                pollDelayMillis = minOf(pollDelayMillis * 2, 480_000L)
+                liveMazanehStatus = "نشست HivaEx منقضی یا نامعتبر است و تازه‌سازی هم ناموفق بود؛ توکن‌های تازه را از Kiwi DevTools در «تنظیمات اتصال» ذخیره کن."
+            } catch (error: IllegalStateException) {
+                pollDelayMillis = minOf(pollDelayMillis * 2, 480_000L)
+                liveMazanehStatus = "توکن نشست HivaEx تنظیم نشده است؛ «تنظیمات اتصال» را کامل کن. (${error.message ?: ""})"
+            } catch (error: Exception) {
+                pollDelayMillis = minOf(pollDelayMillis * 2, 480_000L)
+                liveMazanehStatus = "دریافت مظنه ناموفق بود؛ تلاش بعدی با فاصلهٔ بیشتر: ${error.message ?: "خطای شبکه"}"
+            }
+            liveMazanehPollDelaySeconds = pollDelayMillis / 1_000L
+            kotlinx.coroutines.delay(pollDelayMillis)
+        }
+    }
+
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             val chosen = uris.take(12)
@@ -496,6 +653,7 @@ class MainActivity : ComponentActivity() {
 
     val chartCandles = when {
         market == "اونس جهانی XAU/USD" -> liveXauCandles
+        market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty() -> liveMazanehCandles
         csvImportedCandles != null -> csvImportedCandles!!
         else -> demoCandles
     }
@@ -514,6 +672,7 @@ class MainActivity : ComponentActivity() {
     }
     val analysisCandles = when {
         market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> liveXauCandles
+        market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty() -> liveMazanehCandles
         csvCandlesConfirmedClosed && !csvImportedCandles.isNullOrEmpty() -> csvImportedCandles!!
         else -> emptyList()
     }
@@ -551,6 +710,7 @@ class MainActivity : ComponentActivity() {
         val datasetSource = when {
             analysisCandles.isEmpty() -> "—"
             market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> liveXauQuote?.source ?: "Biquote"
+            market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty() -> "HivaEx (فقط‌خواندنی)"
             else -> "CSV محلی"
         }
         val report = SignalReportFactory.build(
@@ -564,6 +724,96 @@ class MainActivity : ComponentActivity() {
         )
         lastSignalReport = report
         lastAlertEvent = alertDeduplicator.evaluate(report, System.currentTimeMillis())
+    }
+
+    // Manual trigger for the coordinated three-source analysis. Runs only on closed
+    // candles, sends data ONLY to the user's own gateway, never to any broker.
+    val aiInstrument = when (market) {
+        "طلای ۱۸ عیار" -> Instrument.GOLD_18K_IRAN
+        "مظنه آب‌شده" -> Instrument.MELTED_GOLD_IRAN
+        else -> Instrument.XAU_USD
+    }
+    val runAiAnalysis: () -> Unit = {
+        if (!aiRunning) {
+            val gatewayUrl = (connectionPrefs.getString("gateway_endpoint", "") ?: "").trim()
+            val identityUrl = (connectionPrefs.getString("identity_endpoint", "") ?: "").trim()
+            val deviceKey = (connectionPrefs.getString("identity_device_key", "") ?: "").trim()
+            val candles = analysisCandles
+            val instrument = aiInstrument
+            val timeframeForRun = selectedAnalysisTimeframe
+            val localResult = offlineAnalysis
+            val sourceLabel = when {
+                market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> liveXauQuote?.source ?: "Biquote"
+                market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty() -> "HivaEx (فقط‌خواندنی)"
+                else -> "CSV محلی"
+            }
+            when {
+                gatewayUrl.isBlank() || identityUrl.isBlank() || deviceKey.isBlank() ->
+                    aiStatus = "برای تحلیل چندمدلی، نشانی سرویس نشست، نشانی درگاه و کلید دستگاه را در «تنظیمات اتصال» ذخیره کن."
+                candles.size < 50 ->
+                    aiStatus = "حداقل ۵۰ کندل بسته‌شده لازم است؛ دادهٔ زندهٔ مظنه/اونس یا CSV تأییدشده را آماده کن."
+                timeframeForRun !in listOf(MarketTimeframe.M1, MarketTimeframe.M5, MarketTimeframe.M10, MarketTimeframe.M15, MarketTimeframe.M30, MarketTimeframe.H1, MarketTimeframe.H2) ->
+                    aiStatus = "این تایم‌فریم در درگاه تحلیل پشتیبانی نمی‌شود."
+                else -> {
+                    aiRunning = true
+                    aiStatus = "در حال اجرای تحلیل هماهنگ سه‌منبعی (موتور محلی + OpenAI + Gemini)…"
+                    scope.launch {
+                        val outcome: Result<Pair<AiConsensusSignal, AiResearchRun>> = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val session = IdentitySessionClient(identityUrl, { deviceKey })
+                                    .fetchSessionToken(System.currentTimeMillis())
+                                when (session) {
+                                    is GatewaySessionResult.Failure ->
+                                        throw IllegalStateException(session.message)
+                                    is GatewaySessionResult.Success -> {
+                                        val built = AiResearchRequestFactory.build(
+                                            closedCandles = candles,
+                                            timeframe = timeframeForRun,
+                                            instrument = instrument,
+                                            source = sourceLabel,
+                                            nowMillis = System.currentTimeMillis()
+                                        ) ?: throw IllegalStateException(
+                                            "دادهٔ ورودی قرارداد درگاه را برآورده نمی‌کند (تعداد/ترتیب کندل یا اندیکاتورها)."
+                                        )
+                                        val coordinator = AiResearchCoordinator(
+                                            PadraAiGatewayClient(gatewayUrl, { session.token.accessToken })
+                                        )
+                                        val run = coordinator.analyze(built.input, built.request, System.currentTimeMillis())
+                                        val signal = AiSignalIntegrator.integrate(
+                                            instrument = instrument,
+                                            timeframe = timeframeForRun,
+                                            local = localResult,
+                                            consensus = run.consensus,
+                                            providerResponses = run.providerResponses,
+                                            providerFailures = run.providerFailures,
+                                            nowMillis = System.currentTimeMillis()
+                                        )
+                                        signal to run
+                                    }
+                                }
+                            }
+                        }
+                        aiRunning = false
+                        outcome.fold(
+                            onSuccess = { (signal, run) ->
+                                if (run.failure != null) {
+                                    aiStatus = "اجرای درگاه ناموفق بود: ${run.failure}"
+                                } else {
+                                    aiSignal = signal
+                                    aiStatus = if (signal.isValid)
+                                        "تحلیل چندمدلی اجرا شد؛ سیگنال نسخه‌دار زیر به‌روزرسانی شد."
+                                    else
+                                        "خروجی اعتبارسنجی قرارداد را رد کرد: " + signal.validationErrors().joinToString(" ")
+                                }
+                            },
+                            onFailure = { error ->
+                                aiStatus = "تحلیل چندمدلی ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
+                            }
+                        )
+                    }
+                }
+            }
+        }
     }
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
@@ -697,7 +947,40 @@ class MainActivity : ComponentActivity() {
                 Text("انتخاب بازار",fontWeight=FontWeight.SemiBold)
                 listOf("طلای ۱۸ عیار","مظنه آب‌شده","اونس جهانی XAU/USD").forEach { selectedMarket -> FilterChip(selected=market==selectedMarket,onClick={market=selectedMarket; csvImportedCandles=csvDatasetsByMarket[selectedMarket]; importedCandleCount=csvDatasetsByMarket[selectedMarket]?.size ?: 0; importedLatestAt=csvDatasetsByMarket[selectedMarket]?.lastOrNull()?.timestampMillis; csvDiagnostics=csvDatasetsByMarket[selectedMarket]?.let { CandleDatasetDiagnosticsEngine.inspect(it) }; csvAnalysis=null; csvStatus=if(csvDatasetsByMarket[selectedMarket]==null) "برای این نماد هنوز فایل تاریخی جداگانه وارد نشده است." else "دادهٔ تاریخی ذخیره‌شدهٔ همین نماد بارگذاری شد."},label={Text(selectedMarket)}) }
                 Text((if (csvImportedCandles == null) "قیمت نمونهٔ Demo: " else "آخرین قیمت فایل: ") + "%.2f".format(last),fontSize=25.sp,fontWeight=FontWeight.Bold)
-                Text(when { market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> "منبع: Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)} • دریافت دوره‌ای هوشمند"; market == "اونس جهانی XAU/USD" -> "منبع: Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)} • هنوز دادهٔ معتبر پذیرفته نشده"; market == "مظنه آب‌شده" -> "منبع نمودار: صفحهٔ HivaEx؛ کندل خام هنوز دریافت نمی‌شود"; else -> if (csvImportedCandles != null) "منبع: فایل تاریخی محلی" else "منبع: Demo • دادهٔ ساختگی، نه قیمت بازار" },color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
+                Text(when {
+                    market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> "منبع: Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)} • دریافت دوره‌ای هوشمند"
+                    market == "اونس جهانی XAU/USD" -> "منبع: Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)} • هنوز دادهٔ معتبر پذیرفته نشده"
+                    market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty() -> "منبع: HivaEx (فقط‌خواندنی، توکن خودت) • " + liveMazanehCandles.size + " کندل بسته • دریافت دوره‌ای هر " + liveMazanehPollDelaySeconds + " ثانیه"
+                    market == "مظنه آب‌شده" -> "منبع مظنه: HivaEx • برای کندل خام، توکن نشست را در «تنظیمات اتصال» ذخیره کن"
+                    else -> if (csvImportedCandles != null) "منبع: فایل تاریخی محلی" else "منبع: Demo • دادهٔ ساختگی، نه قیمت بازار"
+                },color=MaterialTheme.colorScheme.tertiary,fontSize=12.sp)
+            } } }
+            item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("تنظیمات اتصال زنده و درگاه هوش مصنوعی",fontWeight=FontWeight.Bold)
+                Text("توکن نشست HivaEx فقط روی همین دستگاه ذخیره می‌شود و فقط برای دریافت نمودار فقط‌خواندنی استفاده می‌شود؛ هیچ درخواست معاملاتی به هیچ صرافی زده نمی‌شود. کلید دستگاه و نشانی‌ها فقط به درگاه تحلیل خودت وصل می‌شوند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                OutlinedTextField(value=hivaexAccessTokenDraft,onValueChange={hivaexAccessTokenDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("توکن دسترسی HivaEx (access)")},placeholder={Text("eyJ… از Kiwi DevTools کپی کن")},visualTransformation=PasswordVisualTransformation(),minLines=1,maxLines=3)
+                OutlinedTextField(value=hivaexRefreshTokenDraft,onValueChange={hivaexRefreshTokenDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("توکن تازه‌سازی HivaEx (refresh، اختیاری)")},placeholder={Text("برای تمدید خودکار نشست")},visualTransformation=PasswordVisualTransformation(),minLines=1,maxLines=3)
+                OutlinedTextField(value=identityEndpointDraft,onValueChange={identityEndpointDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("نشانی سرویس نشست (https://…/v1/session)")},placeholder={Text("https://padra-identity.example.workers.dev/v1/session")},singleLine=true)
+                OutlinedTextField(value=gatewayEndpointDraft,onValueChange={gatewayEndpointDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("نشانی درگاه تحلیل (https://…/v1/analyze)")},placeholder={Text("https://padra-gold-ai-gateway.example.workers.dev/v1/analyze")},singleLine=true)
+                OutlinedTextField(value=identityDeviceKeyDraft,onValueChange={identityDeviceKeyDraft=it},modifier=Modifier.fillMaxWidth(),label={Text("کلید دستگاه درگاه")},placeholder={Text("کلید بلندِ که هنگام استقرار درگاه ساختی")},visualTransformation=PasswordVisualTransformation(),minLines=1,maxLines=3)
+                Button(onClick={
+                    connectionPrefs.edit()
+                        .putString("hivaex_access_token",hivaexAccessTokenDraft.trim())
+                        .putString("hivaex_refresh_token",hivaexRefreshTokenDraft.trim())
+                        .putString("identity_endpoint",identityEndpointDraft.trim())
+                        .putString("gateway_endpoint",gatewayEndpointDraft.trim())
+                        .putString("identity_device_key",identityDeviceKeyDraft.trim())
+                        .apply()
+                    connectionSettingsSavedAt = System.currentTimeMillis()
+                    connectionSettingsStatus = when {
+                        hivaexAccessTokenDraft.isBlank() -> "ذخیره شد؛ توکن HivaEx خالی است، کندل زندهٔ مظنه غیرفعال می‌ماند."
+                        else -> "ذخیره شد؛ دریافت کندل زندهٔ مظنه و تحلیل چندمدلی با این تنظیمات فعال می‌شود."
+                    }
+                    aiSignal = null
+                    aiStatus = "تنظیمات درگاه تغییر کرد؛ تحلیل چندمدلی را دوباره اجرا کن."
+                },modifier=Modifier.fillMaxWidth()) { Text("ذخیره تنظیمات اتصال") }
+                Text(connectionSettingsStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.primary)
+                Text("وضعیت فعلی: نشست HivaEx " + if (hivaexTokenConfigured) "ثبت شده ✔" else "ثبت نشده ✖" + " • درگاه تحلیل " + if ((connectionPrefs.getString("gateway_endpoint","") ?: "").isNotBlank() && (connectionPrefs.getString("identity_device_key","") ?: "").isNotBlank()) "ثبت شده ✔" else "ثبت نشده ✖",fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
             } } }
             if(tab=="نمودار") {
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -819,15 +1102,18 @@ class MainActivity : ComponentActivity() {
                     Text("برای هر نماد فایل تاریخی مستقل وارد کن؛ دادهٔ یک نماد با نماد دیگر جایگزین نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     Text("مظنه آب‌شده",fontWeight=FontWeight.SemiBold)
                     val mazanehCandles = csvDatasetsByMarket["مظنه آب‌شده"]
-                    if (mazanehCandles.isNullOrEmpty()) Text("دادهٔ تاریخی مظنه هنوز وارد نشده است.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(mazanehCandles)
+                    if (liveMazanehCandles.isNotEmpty()) {
+                        CandleChart(liveMazanehCandles)
+                        Text(liveMazanehStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.primary)
+                    } else if (mazanehCandles.isNullOrEmpty()) Text("دادهٔ تاریخی مظنه هنوز وارد نشده است؛ با ذخیرهٔ توکن نشست در «تنظیمات اتصال»، نمودار زنده اینجا نمایش داده می‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(mazanehCandles)
                     Text("اونس جهانی XAU/USD",fontWeight=FontWeight.SemiBold)
                     val ounceCandles = csvDatasetsByMarket["اونس جهانی XAU/USD"]
                     if (ounceCandles.isNullOrEmpty()) Text("دادهٔ تاریخی اونس هنوز وارد نشده است.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(ounceCandles)
-                    Text("این پنل از داده‌های تاریخی واردشده استفاده می‌کند. اتصال مستقیم و تأییدشدهٔ HivaX هنوز در دسترس نیست.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("این پنل با توکن نشست خودت، کندل‌های بسته‌شدهٔ زندهٔ مظنه را فقط‌خواندنی از HivaEx می‌گیرد؛ بدون توکن، دادهٔ تاریخی CSV نمایش داده می‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text("نمودار زنده HivaEx • مظنه",fontWeight=FontWeight.Bold)
-                    Text("نمایش مستقیم صفحهٔ HivaEx؛ دریافت کندل خام برای موتور تحلیل هنوز جداگانه لازم است.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("نمایش مستقیم صفحهٔ HivaEx؛ کندل خام مظنه جدا از این صفحه با توکن نشست (تنظیمات اتصال) دریافت و وارد موتور تحلیل می‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     AndroidView(
                         modifier = Modifier.fillMaxWidth().height(360.dp),
                         factory = { ctx ->
@@ -1001,8 +1287,64 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Divider()
-                    MetricRow("دادهٔ زنده",if (market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty()) "دریافت شده از Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)}" else "برای این نماد تأیید نشده")
-                    MetricRow("تحلیل OpenAI / Gemini","در انتظار نشست امن و اتصال UI")
+                    MetricRow("دادهٔ زنده",when {
+                        market == "اونس جهانی XAU/USD" && liveXauCandles.isNotEmpty() -> "دریافت شده از Biquote • وضعیت بازار: ${marketSessionLabel(liveXauSession)}"
+                        market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty() -> "دریافت شده از HivaEx (فقط‌خواندنی) • " + liveMazanehCandles.size + " کندل بستهٔ " + selectedAnalysisTimeframe.displayName
+                        else -> "برای این نماد تأیید نشده"
+                    })
+                    Divider()
+                    Text("تحلیل هماهنگ سه‌منبعی (موتور محلی PADRA + OpenAI + Gemini)",fontWeight=FontWeight.Bold,fontSize=18.sp)
+                    Text("با اجرای دکمه، فقط کندل‌های بسته‌شده و اندیکاتورهای توافق‌شده (EMA20/EMA50/RSI14/ATR14) به درگاه تحلیل خودت می‌رود؛ آرای مدل‌ها با موتور محلی جمع‌بندی و سیگنال نسخه‌دار با سطوح TP/SL اطلاع‌رسانی ساخته می‌شود. هیچ سفارشی به هیچ صرافی یا کارگزاری ارسال نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Button(onClick={runAiAnalysis()},enabled=!aiRunning && analysisCandles.size >= 50,modifier=Modifier.fillMaxWidth()) {
+                        Text(if (aiRunning) "در حال اجرای تحلیل چندمدلی…" else "اجرای تحلیل چندمدلی و ساخت سیگنال اطلاع‌رسانی")
+                    }
+                    Text(aiStatus,fontSize=12.sp,color=MaterialTheme.colorScheme.primary)
+                    aiSignal?.let { signal ->
+                        if (signal.isValid) {
+                            MetricRow("وضعیت سیگنال چندمدلی",when (signal.availability) {
+                                SignalAvailability.AVAILABLE -> "قابل ارائه"
+                                SignalAvailability.UNCERTAIN -> "قابل ارائه با اطمینان کم"
+                                SignalAvailability.UNAVAILABLE -> "غیرقابل ارائه"
+                            })
+                            MetricRow("جهت نهایی",AiSignalIntegrator.directionLabel(signal.direction))
+                            signal.consensusBias?.let { MetricRow("سوگیری اجماع مدل‌های بیرونی",AiSignalIntegrator.biasLabel(it)) }
+                            MetricRow("سوگیری موتور محلی",AiSignalIntegrator.biasLabel(signal.localBias))
+                            signal.agreementRatio?.let { MetricRow("نسبت توافق آرای","%.0f%%".format(it * 100.0)) }
+                            MetricRow("مدل‌های پذیرفته‌شده",if (signal.acceptedProviders.isEmpty()) "—" else signal.acceptedProviders.joinToString(" • ") { AiSignalIntegrator.providerLabel(it.toProviderMode()) })
+                            signal.referencePrice?.let { MetricRow("قیمت مرجع (آخرین بسته)",formatAiPrice(signal.instrument,it)) }
+                            if (signal.takeProfits.isNotEmpty()) {
+                                signal.takeProfits.forEachIndexed { index, level ->
+                                    MetricRow("هدف TP${index + 1}",formatAiPrice(signal.instrument,level))
+                                }
+                            }
+                            signal.stopLoss?.let { MetricRow("حد ضرر SL",formatAiPrice(signal.instrument,it)) }
+                            signal.levelsBasis?.let { Text(it,fontSize=10.sp,color=MaterialTheme.colorScheme.tertiary) }
+                            if (signal.votes.isNotEmpty()) {
+                                Text("آرای ارائه‌دهندگان",fontWeight=FontWeight.SemiBold)
+                                signal.votes.forEach { vote ->
+                                    Text("• " + AiSignalIntegrator.providerLabel(vote.provider) + " (" + vote.modelVersion + "): " + AiSignalIntegrator.biasLabel(vote.bias) + " • اطمینان " + "%.0f%%".format(vote.confidence * 100.0),fontSize=11.sp)
+                                }
+                            }
+                            if (signal.providerFailures.isNotEmpty()) {
+                                Text("ارائه‌دهندگان کنار گذاشته‌شده",fontWeight=FontWeight.SemiBold)
+                                signal.providerFailures.forEach { (provider, message) ->
+                                    Text("• " + AiSignalIntegrator.providerLabel(provider) + " — " + message,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
+                                }
+                            }
+                            if (signal.conflictingEvidence.isNotEmpty()) {
+                                Text("شواهد متضاد",fontWeight=FontWeight.SemiBold)
+                                signal.conflictingEvidence.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.error) }
+                            }
+                            if (signal.abstentionReasons.isNotEmpty()) {
+                                Text("دلایل صرف‌نظر",fontWeight=FontWeight.SemiBold)
+                                signal.abstentionReasons.forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary) }
+                            }
+                            Text(signal.rationale,fontSize=12.sp)
+                            Text(signal.disclaimer,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                        } else {
+                            signal.validationErrors().forEach { Text("• $it",fontSize=11.sp,color=MaterialTheme.colorScheme.error) }
+                        }
+                    }
                     MetricRow("اخبار و ارزش منصفانه","هنوز به منبع معتبر متصل نیست")
                     Text("ورودی: $market • تایم‌فریم: $timeframe • ${if (market == "اونس جهانی XAU/USD") "کندل‌های بسته‌شدهٔ دریافت‌شده از منبع زنده" else "CSV تاریخی تأییدشده"}. برچسب جهت فقط توصیف آموزشی روند است؛ دستور خرید/فروش یا توصیه مالی نیست و هیچ سفارش یا معامله‌ای اجرا نمی‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 } } }
@@ -1086,7 +1428,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     question.contains("داده") || question.contains("csv",ignoreCase=true) || question.contains("فایل") -> "در بخش نمودار، CSV با ستون‌های timestamp, open, high, low, close وارد کن و بسته بودن همهٔ کندل‌ها را تأیید کن."
                                     question.contains("صدا") || question.contains("میکروفون") -> "دکمهٔ میکروفون را بزن. متن تشخیص‌داده‌شده در کادر پیام قرار می‌گیرد و پیش از ارسال قابل ویرایش است."
-                                    question.contains("آنلاین") || question.contains("هوش مصنوعی") || question.contains("چرا") -> "اتصال مدل آنلاین هنوز فعال نشده است؛ سرویس امن HTTPS و نشست احراز هویت معتبر لازم است. این دستیار وانمود نمی‌کند به مدل آنلاین وصل است."
+                                    question.contains("آنلاین") || question.contains("هوش مصنوعی") || question.contains("چرا") -> "تحلیل چندمدلی (موتور محلی + OpenAI + Gemini) از تب «تحلیل» اجرا می‌شود؛ برای آن، توکن نشست HivaEx و نشانی/کلید درگاه را در «تنظیمات اتصال» ذخیره کن. این دستیار وانمود نمی‌کند چیزی وصل است که نیست."
                                     else -> "در نسخهٔ فعلی می‌توانم راهنمای ورود CSV، محدودیت‌های تحلیل محلی و خلاصهٔ گزارش موجود را پاسخ بدهم. برای خلاصهٔ گزارش بنویس «گزارش را توضیح بده»."
                                 }
                                 chatMessages = (chatMessages + ("شما" to question) + ("PADRA" to answer)).takeLast(100)

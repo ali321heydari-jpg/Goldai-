@@ -328,7 +328,10 @@ export default {
       return json({ status: ready ? "ready" : "not_ready", ready, checks }, ready ? 200 : 503, headers);
     }
     if (!["/v1/analyze", "/v1/analyze-image"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
-    if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
+    // CORS is a browser-only mechanism: browsers always attach an Origin header on
+    // cross-origin requests, so requests WITHOUT an Origin are native clients
+    // (the Android app), which are authenticated by the session JWT below anyway.
+    if (env.ALLOWED_ORIGIN && origin !== "" && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
     if (!(await verifySessionAuthorization(request, env))) return json({ error: "unauthorized" }, 401, headers);
     if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503, headers);
     const isImage = url.pathname === "/v1/analyze-image";

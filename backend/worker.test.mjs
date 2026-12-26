@@ -325,3 +325,22 @@ test("readiness endpoint fails closed when identity or provider configuration is
   assert.equal(payload.checks.jwtVerifierConfigured, false);
   assert.equal(payload.checks.geminiConfigured, false);
 });
+
+test("native clients without an Origin header are accepted (CORS is browser-only)", async () => {
+  const rawRequest = new Request("https://gateway.example/v1/analyze", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: makeToken() },
+    body: JSON.stringify(makeInput()),
+  });
+  const response = await worker.fetch(rawRequest, env);
+  assert.equal(response.status, 200);
+});
+
+test("browser origins other than ALLOWED_ORIGIN stay blocked", async () => {
+  const response = await worker.fetch(
+    request(JSON.stringify(makeInput()), { origin: "https://evil.example", authorization: makeToken() }),
+    env,
+  );
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "origin_not_allowed");
+});

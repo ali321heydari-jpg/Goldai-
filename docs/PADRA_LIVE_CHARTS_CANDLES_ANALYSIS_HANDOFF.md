@@ -460,3 +460,49 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
   - `parseBars` already accepted the live shape (bare array, full key names); KDocs now record the live-verified contract.
 - Tests rewritten against the live shape: tick aggregation + truncation rule, forming-minute emission on clock advance, real live M5 response as a regression fixture, resolution-map assertions (never request 120), M1 tick-window cap, H2 window arithmetic, H2 resampling + gap handling. Suite: **292 tests / 40 suites / 0 failures** (was 287).
 - Next unchanged: registry wiring of the adapter into the dataset registry (token injection from secure storage), WS `live-bars` client, mazaneh quote page. Token refresh flow (`api/user/api/auth/token/refresh/`) to be exercised when the access token expires (≈ 2026-12-27 07:07 Tehran).
+
+---
+
+## 23. Checkpoint — 2026-12-26 (THREE-AI COORDINATION WIRED END-TO-END: live candles → gateway → consensus → informational signal with TP/SL)
+
+### 23.1 User instruction and scope
+
+- User (Persian): "ادامه بده؛ هوش مصنوعی‌ها رو هم وصل کن تا تحلیل و سیگنال‌دهی هم انجام بشه" — continue, and connect the AIs so analysis AND signal generation happen. Scope of this checkpoint: the live market-data → AI-analysis → signal pipeline on Android (§18.1 consolidated requirements), plus the missing identity issuer that unblocked the gateway path. Media (image/video) gateway wiring is deliberately left for the next step.
+
+### 23.2 HivaEx live mazaneh feed — now wired into the app (read-only, with auto-refresh)
+
+- `HivaExMazanehRestAdapter` (§22.2 contract) is now driven by MainActivity: poll loop (30 s success cadence, doubling backoff to 8 min) fetches closed candles for the selected mazaneh timeframe and `latestQuote`, writes them into `MarketDatasetRegistry` under `(MELTED_GOLD_IRAN, timeframe)`, and feeds the chart, the local engine, the quality gate and the AI pipeline. Chart/analysis source precedence for «مظنه آب‌شده» is now: live HivaEx candles → confirmed CSV → Demo (Demo still never analyzed).
+- **Session refresh implemented** (contract verified from the live dashboard bundle this session): `POST https://hivaex.ir/api/user/api/auth/token/refresh/` with `{"refresh": …}` → `{"access","refresh"}`, wired to the adapter's `onSessionExpired` hook with rotation persistence. This is session MAINTENANCE on the user-auth endpoint that §19.1/§22.2 already planned — the §20.2 read-only trading rule is untouched: bars endpoints are GET-only and no order/portfolio/WS-trading path exists anywhere in the codebase.
+- Tokens live ONLY in device SharedPreferences (`padra_connection_settings`, masked inputs); nothing is committed to the repo or embedded in the APK.
+
+### 23.3 New pure-Kotlin analysis layer (all unit-tested, no Android runtime)
+
+- `AiResearchRequestFactory`: builds the paired `GatewayAnalysisInput` + `AiAnalysisRequest(MARKET_CONTEXT_REVIEW)` from closed candles — instrument allow-list (XAUUSD/GOLD18_IR/MELTED_GOLD_IR), gateway timeframes M1..H2 (D1 rejected), 50..500 strictly-ordered candles, indicator snapshot restricted to the agreed set keys `ema20/ema50/rsi14/atr14` from `IndicatorEngine`, single evidence item `dataset`. Fail-closed (null) on any violation.
+- `AiSignalIntegrator.integrate(...)`: merges the local engine (`OfflineTechnicalAnalysisResult`) with the recomputed gateway consensus (`AiConsensusEngine` semantics, strict majority, model confidence audit-only) into a new versioned contract `AiConsensusSignal v1`:
+  - Direction: consensus bias when actionable; local bias when the gateway is absent (app works vendor-free); **conflict between consensus and local engine degrades to WAIT + UNCERTAIN with the conflict recorded** — never picks a side.
+  - **TP/SL levels** (user requirement §18.1/§20.2): TP1 = 1.5×ATR14, TP2 = 3×ATR14, each capped just under nearest resistance (BUY) / floored just above nearest support (SELL) — caps can pull a target closer but never push it farther; SL = nearest structure ±0.25×ATR with a hard ≥1×ATR distance floor, fallback 1.5×ATR. Levels exist ONLY for BUY/SELL outcomes and only when ATR/close are available; otherwise honest WAIT + abstention reason. Remote models never supply prices — votes only.
+  - `validationErrors()` mirrors `SignalReport` invariants (ordering SL<close<TP etc.); Persian labels/disclaimers everywhere; informational-only language.
+- `IdentitySessionClient` (`analysis/IdentitySessionClient.kt`): POST `/v1/session` with the device key, HTTPS+path+no-query validation, JWT shape/scope/lifetime checks (≤ 900 s, `analysis:write`), fail-closed on expired or over-long tokens; injectable fetch + clock for JVM tests.
+
+### 23.4 Backend: identity issuer shipped + native-client CORS fix
+
+- New **`backend/identity/`** worker (second Cloudflare Worker, NO vendor keys): `POST /v1/session` validates a long-lived `PADRA_DEVICE_KEY` (constant-time compare, per-IP sliding-window rate limit) and mints HS256 session JWTs signed with `PADRA_JWT_SECRET` (same VALUE as the gateway, separate secret stores), iss/aud matching the gateway, `sub=padra-device-session`, TTL ≤ 900 s, scope `analysis:write`. This is the "separately operated identity provider" that `DEPLOYMENT.md` always required — the gateway itself still never issues tokens. 9 node tests; `npm test` now runs 41 tests, all green.
+- `backend/worker.ts` CORS: requests WITHOUT an `Origin` header (native Android) are no longer 403'd when `ALLOWED_ORIGIN` is set — CORS is browser-only and browsers always send Origin on cross-origin POSTs; non-matching browser origins stay blocked (+2 tests).
+- Deployment steps documented in `backend/DEPLOYMENT.md` §4b (`wrangler secret put PADRA_DEVICE_KEY / PADRA_JWT_SECRET`, own wrangler.toml).
+
+### 23.5 MainActivity integration
+
+- **«تنظیمات اتصال زنده و درگاه هوش مصنوعی» card** (نمودار tab): HivaEx access/refresh tokens, identity URL (`/v1/session`), gateway URL (`/v1/analyze`), device key — all masked, device-local, with a save button + live "what is configured" status.
+- **«تحلیل هماهنگ سه‌منبعی» panel** (تحلیل tab): manual trigger button (enabled only with ≥ 50 closed candles), replacing the old "در انتظار نشست امن و اتصال UI" placeholder. Renders: availability, final direction, consensus bias + agreement ratio, accepted providers, per-provider votes (model, bias, confidence), rejected providers with reasons, conflicting evidence, abstention reasons, reference price, TP1/TP2/SL formatted per instrument (تومان/گرم for mazaneh, دلار/اونس for XAU), levels basis note, rationale, and the standing disclaimer. Invalid output renders its validation errors instead of pretending success.
+- Chat assistant answer about "online AI" updated to point at the real flow (settings → run) instead of claiming nothing is connected.
+
+### 23.6 Verification
+
+- Android/JVM suite: **309 tests / 42 suites / 0 failures** (was 292/40; +17 new: AiSignalIntegratorTest 10 incl. level-math edge cases, IdentitySessionClientTest 6, request-factory cases). Backend: 41 tests green. A distant resistance can no longer inflate TP1 (min-cap semantics fixed by tests), SELL mirrors BUY exactly.
+- Not deployed from here (no Cloudflare credentials in the sandbox): until the two workers are deployed with provider secrets, the AI button degrades HONESTLY to local-engine-only signal (tested path), and once deployed it adds OpenAI+Gemini+PADRA-owned votes automatically. No APK install link (§17.2).
+
+### 23.7 Next steps
+
+1. Deploy gateway + identity workers (`backend/README.md`, `backend/DEPLOYMENT.md` §4b) with `OPENAI_API_KEY`/`GEMINI_API_KEY`/`PADRA_DEVICE_KEY`/`PADRA_JWT_SECRET`; then an authenticated end-to-end gateway probe with a synthetic candle fixture.
+2. Wire the media gateway client (screenshots/videos) the same way — `/v1/analyze-image` already exists server-side.
+3. WS `live-bars` client for sub-30 s mazaneh updates; mazaneh quote page polish; then the padra-owned third model endpoint when available.

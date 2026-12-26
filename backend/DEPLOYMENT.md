@@ -78,6 +78,31 @@ requests using non-sensitive test data. Then configure the Android app with the
 HTTPS Worker URL and integrate the provider's supported token acquisition and
 refresh flow. The app must fail closed when no valid session is available.
 
+## 4b. The bundled identity issuer (`backend/identity/`)
+
+The repository now ships the separately-operated identity provider this
+deployment guide always assumed. It is a SECOND Worker with NO vendor keys.
+
+Deploy (own wrangler project, own URL):
+
+```sh
+cd backend/identity
+npx wrangler secret put PADRA_DEVICE_KEY     # long-lived device credential; rotate to revoke
+npx wrangler secret put PADRA_JWT_SECRET     # SAME VALUE as the gateway worker's secret
+npx wrangler deploy
+# after first deploy, set the non-secret vars (must match the gateway):
+#   PADRA_JWT_ISSUER / PADRA_JWT_AUDIENCE in identity/wrangler.toml [vars]
+```
+
+Contract: `POST /v1/session` with `Authorization: Bearer <device key>` returns a
+HS256 session JWT (≤ 900 s, scope `analysis:write`, iss/aud matching the
+gateway). The Android app stores only: gateway URL, identity URL, device key,
+and the HivaEx session token — all device-local (SharedPreferences), none in
+the APK. Requests with an `Origin` header are only accepted from
+`ALLOWED_ORIGIN`; native app requests carry no Origin and are authenticated by
+the session JWT itself.
+
+
 ## 5. Production release gate
 
 A successful Worker deployment alone does not mean the product's online AI
