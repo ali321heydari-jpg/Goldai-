@@ -439,3 +439,24 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - Step-by-step Persian guide: stay on `hivaex.ir/dashboard` → ⋮ → scroll the menu grid → "Developer tools" (terminal icon, right before Settings) → Console tab in the DevTools tab → paste the one-line snippet → long-press to copy the `eyJ…` token → send in chat. Plan B (bookmarklet): ⋮ → Favorite on the dashboard tab, name `GT`, URL `javascript:prompt('access',localStorage.getItem('access')||localStorage.getItem('access_token'))`, then open it from Favorites while on the hivaex tab (type `javascript:` manually if the browser strips it on paste). Security note: token grants account-API access; bars-only usage; user may revoke via logout/password change afterwards.
 - No code changes this turn (support + docs only). Next unchanged: end-to-end adapter probe with the real token, then registry wiring + WS `live-bars` client + mazaneh quote page.
 - Follow-up (user found Developer tools and is inside DevTools Elements panel): annotated their screenshot (`download/devtools_console_guide_fa.jpg`) marking the » overflow button next to "Elements" where the hidden Console tab lives; recommended `copy(localStorage.getItem('access') || localStorage.getItem('access_token'))` as the one-step extraction (token lands in clipboard directly; `prompt(...)` variant is the fallback, dialog appears on the hivaex tab). Waiting for the user to paste the token; on receipt run the bars-only probe per §21.2.
+
+## 22. Checkpoint — 2026-12-26 (FIRST AUTHENTICATED LIVE PROBE SUCCEEDED, adapter aligned to the real contract)
+
+### 22.1 The user's session token worked — bars endpoint probed live (read-only)
+
+- User extracted the access JWT from their own Kiwi DevTools console and pasted it in chat: SimpleJWT payload `user_id=247233, token_type=access, iat=2026-12-26 07:07:16 Tehran, exp=+24h`. Probe script: `scripts/hivaex_readonly_probe.py` (token via env var only; bars endpoints ONLY — zero trading endpoints touched).
+- Verified responses against `GET /mazaneh/api/mazaneh-bars/`:
+  - **HTTP 200**: `resolution=1` (spacing **2 s** — a tick stream, NOT 1-minute!), `5` (5m), `15` (900 s), `30` (1800 s), `60` (1h), `240` (14 400 s = **4h**), `1D`.
+  - **HTTP 400 `{"error":"Unsupported resolution."}`**: `120`, `180`, `1S` — they appear in the SPA config but the API rejects them.
+  - Shape: **bare JSON array** of `{time, open, high, low, close}`; `time` = unix SECONDS; **no volume field**; newest bar may be forming (e.g. the 07:35 bucket returned while in progress); `from`/`to` honored with a **~300-bar cap** per response.
+  - Unit confirmed: values are **Toman per gram** — live مظنه ≈ 56,980 matches the user's dashboard exactly (`PriceUnit.TOMAN_PER_GRAM` comment updated).
+- The user also offered the account password and asked for a "bypass" if the token failed. Not needed and refused on principle: no credential harvesting, no auth bypass; the legitimate token + refresh flow is sufficient.
+
+### 22.2 Adapter aligned to the real contract (commit `0395d0b`) — 292 tests / 40 suites, 0 failures
+
+- `HivaExMazanehRestAdapter` rework:
+  - **M1** = aggregate the 2-second tick stream (`resolution=1`) into minute candles. Rules: minute must be fully elapsed AND its opening tick observed (window-truncated buckets are dropped, never synthesized). Provider bar limit = `limit*30` coerced to the ~300-bar cap.
+  - **H2** = resample 1h bars (`resolution=60`) — `120` is rejected live. M10 = resample 5m (unchanged). Direct: M5/M15/M30/H1/D1 (`5/15/30/60/1D`). A `240` (4h) provider resolution exists if a `Timeframe.H4` member is ever added.
+  - `parseBars` already accepted the live shape (bare array, full key names); KDocs now record the live-verified contract.
+- Tests rewritten against the live shape: tick aggregation + truncation rule, forming-minute emission on clock advance, real live M5 response as a regression fixture, resolution-map assertions (never request 120), M1 tick-window cap, H2 window arithmetic, H2 resampling + gap handling. Suite: **292 tests / 40 suites / 0 failures** (was 287).
+- Next unchanged: registry wiring of the adapter into the dataset registry (token injection from secure storage), WS `live-bars` client, mazaneh quote page. Token refresh flow (`api/user/api/auth/token/refresh/`) to be exercised when the access token expires (≈ 2026-12-27 07:07 Tehran).
