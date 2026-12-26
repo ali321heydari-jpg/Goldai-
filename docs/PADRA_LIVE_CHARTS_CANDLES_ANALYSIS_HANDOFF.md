@@ -364,3 +364,9 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - Delivered `download/github_contents_permission_guide.png` (3120x1744, Persian-annotated GitHub settings mockup): path A = edit the fine-grained token at github.com/settings/personal-access-tokens (Contents → Read and write, Pull requests → Read and write, Update token; token value unchanged, user re-sends it); path B = classic token via github.com/settings/tokens/new?scopes=repo&description=PADRA%20push (user sends the new ghp_ token). Push of the 6 local commits + PR #7 update runs immediately after either.
 - Fine-grained PATs cannot modify their own permissions, so "take full access myself" resolves to: user sends the (same or classic) token once, then the assistant handles all GitHub operations autonomously.
 - Local commits now 6: `1ed1934`, `b2bf932`, `e9a7d3a`, `9952b2d`, `9100300`, this doc commit. Remote head unchanged at `2215b58`.
+
+### 18.3 HivaEx access mechanism — user asked how to hand over account access (2026-12-25)
+
+- Answered: never the account password (not needed, not stored, not used). The supported handover is a personal API token/key from the HivaEx account settings once the support-ticket authorization answer arrives (13.2 a/b/c decision still open, no integration code written before it).
+- If HivaEx exposes no token and only the website, the fallback is the user copying the chart/data endpoint URL their browser loads, plus explicit permission for personal-use reading; quality gate and source-declared-state rules apply as with any feed.
+- UI note: chat clients copy code-formatted URLs instead of opening them; links to the user are now sent as plain markdown links (both GitHub paths re-sent accordingly).
