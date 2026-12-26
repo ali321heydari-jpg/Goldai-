@@ -26,7 +26,9 @@ enum class PriceUnit {
     IRR_PER_GRAM,
     IRR_PER_MITHQAL,
     USD_PER_TROY_OUNCE,
-    IRR_PER_USD
+    IRR_PER_USD,
+    /** HivaEx mazaneh chart declares its currency label as Toman (تومان); numeric semantics pending first authenticated end-to-end response. */
+    TOMAN_PER_GRAM
 }
 
 /** A normalized quote. Raw provider payloads must never cross this boundary. */
