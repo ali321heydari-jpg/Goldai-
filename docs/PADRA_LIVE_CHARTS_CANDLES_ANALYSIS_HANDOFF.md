@@ -499,6 +499,7 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 ### 23.6 Verification
 
 - Android/JVM suite: **309 tests / 42 suites / 0 failures** (was 292/40; +17 new: AiSignalIntegratorTest 10 incl. level-math edge cases, IdentitySessionClientTest 6, request-factory cases). Backend: 41 tests green. A distant resistance can no longer inflate TP1 (min-cap semantics fixed by tests), SELL mirrors BUY exactly.
+- Push: `d1eed44` landed on `feature/live-readonly-xau-chart` (remote head verified); PR #7 auto-updated, remains OPEN DRAFT. Traceability comment: pull/7#issuecomment-8085019778. Note: the classic token authenticates fine for git push but is rejected by the REST API with `Bearer`/`token` headers — `Authorization: Basic base64(user:token)` works (documented here for future API calls).
 - Not deployed from here (no Cloudflare credentials in the sandbox): until the two workers are deployed with provider secrets, the AI button degrades HONESTLY to local-engine-only signal (tested path), and once deployed it adds OpenAI+Gemini+PADRA-owned votes automatically. No APK install link (§17.2).
 
 ### 23.7 Next steps
