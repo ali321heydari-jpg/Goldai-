@@ -410,6 +410,32 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - Tests: 14 new JVM tests (parsing both shapes, forming-bar boundary, bearer header, verified resolutions, from/to window arithmetic, M10 resampling, fail-closed without token, exactly-once re-auth, instrument rejection, quote derivation). Full suite now **287 tests / 40 suites, 0 failures**.
 - Next: end-to-end verification with the user's real session tokens (mobile extraction instructions delivered — Kiwi Browser DevTools path), then registry wiring + WS `live-bars` client + mazaneh quote page.
 
-### 20.4 Mobile token extraction instructions (delivered to user)
+### 20.4 Mobile token extraction instructions (delivered to user — SUPERSEDED by §21, key names corrected there)
 
-- Kiwi Browser (Chromium with on-device DevTools): install → log in at hivaex.ir → menu ⋮ → Developer tools → Storage/Local storage → `https://hivaex.ir` → copy `access_token` + `refresh_token` → send in chat. Alternative: Eruda bookmarklet in Kiwi. Shipping UX will instead capture tokens on-device via in-app WebView login (no tokens ever sent to anyone).
+- Initial guidance told the user: Kiwi ⋮ → Developer tools → Local storage → copy `access_token`/`refresh_token`. The user could not find the menu item and asked for exact guidance. §21 verifies the menu item from Kiwi source and CORRECTS the localStorage key names (the dashboard SPA uses `access`/`refresh`, not `access_token`).
+
+## 21. Checkpoint — 2026-12-26 (Kiwi DevTools verified from source, HivaEx dashboard token keys corrected)
+
+### 21.1 Kiwi Browser "Developer tools" — verified against the browser's own source code
+
+- User sent a photo of their Kiwi menu (grid layout: Find / Desktop / Reload / Close Tab / New Tab / Favorite / Extensions / Full Page Save, Adblock row, Kiwi-login row) on `https://hivaex.ir/dashboard` (logged in: PAXG 0.107, انس، تتر، ترون visible) and asked me to find the option myself.
+- Verified in `kiwibrowser/src.next` (master, archived Jan 2025 = last Kiwi):
+  - `chrome/android/java/res/menu/main_menu.xml` line 163: `<item android:id="@+id/developer_tools_id" android:title="@string/main_menu_developer_tools" android:icon="@drawable/ic_devtools"/>` — positioned after the night-mode/auto-dark items and immediately BEFORE Settings (`preferences_id`) and Help.
+  - `chrome/android/java/res/values/strings.xml` line 29: exact label **"Developer tools"** (English UI; Persian locale would localize it).
+  - `chrome/android/java/src/.../app/ChromeActivity.java` line 2759: tapping it calls `AppMenuBridge.openDevTools(currentTab.getWebContents())` — no flag/gating; DevTools opens for the current tab as a separate tab (per r/kiwibrowser reports).
+- Practical guidance: the menu grid is scrollable — "Developer tools" sits near "Night mode" / "Settings" with a terminal-like `>_` icon. Fallback route if not found: bookmarklet via Favorite (below).
+
+### 21.2 HivaEx token keys — CORRECTED by inspecting the live bundles
+
+- Root dashboard SPA (`hivaex.ir/assets/index-B-D7oqfh.js`, 560,791 bytes, fetched live): login does `localStorage.setItem("access", …)` / `setItem("refresh", …)` / `setItem("user", …)` / `setItem("referral_code", …)`; reader `vn()` returns `localStorage.getItem("access")`. No `access_token` anywhere in the root bundle.
+- `/mazaneh` chart SPA (bundle from §19.1) uses `access_token` / `refresh_token`.
+- Both apps share origin `hivaex.ir` → same localStorage area; depending on where the user last logged in, either key set may be present. Extraction snippet handles both:
+  `prompt('access', localStorage.getItem('access') || localStorage.getItem('access_token'))`
+  (fallback if `copy()` is unavailable in Kiwi console; `copy(localStorage.getItem('access'))` is the one-tap alternative when defined.)
+- Adapter note: first authenticated probe should try the `access` JWT (dashboard issuer) and then the `access_token` JWT (mazaneh issuer) against `GET /mazaneh/api/mazaneh-bars/` read-only; whichever returns 200 wins. Bars-only, never trading endpoints (§20.2 rule).
+
+### 21.3 Delivered to user (this session)
+
+- Step-by-step Persian guide: stay on `hivaex.ir/dashboard` → ⋮ → scroll the menu grid → "Developer tools" (terminal icon, right before Settings) → Console tab in the DevTools tab → paste the one-line snippet → long-press to copy the `eyJ…` token → send in chat. Plan B (bookmarklet): ⋮ → Favorite on the dashboard tab, name `GT`, URL `javascript:prompt('access',localStorage.getItem('access')||localStorage.getItem('access_token'))`, then open it from Favorites while on the hivaex tab (type `javascript:` manually if the browser strips it on paste). Security note: token grants account-API access; bars-only usage; user may revoke via logout/password change afterwards.
+- No code changes this turn (support + docs only). Next unchanged: end-to-end adapter probe with the real token, then registry wiring + WS `live-bars` client + mazaneh quote page.
+- Follow-up (user found Developer tools and is inside DevTools Elements panel): annotated their screenshot (`download/devtools_console_guide_fa.jpg`) marking the » overflow button next to "Elements" where the hidden Console tab lives; recommended `copy(localStorage.getItem('access') || localStorage.getItem('access_token'))` as the one-step extraction (token lands in clipboard directly; `prompt(...)` variant is the fallback, dialog appears on the hivaex tab). Waiting for the user to paste the token; on receipt run the bars-only probe per §21.2.

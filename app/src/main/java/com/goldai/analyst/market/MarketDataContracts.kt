@@ -27,7 +27,7 @@ enum class PriceUnit {
     IRR_PER_MITHQAL,
     USD_PER_TROY_OUNCE,
     IRR_PER_USD,
-    /** HivaEx mazaneh chart declares its currency label as Toman (تومان); numeric semantics pending first authenticated end-to-end response. */
+    /** HivaEx mazaneh values are Toman per gram — live-verified 2026-12-26 (مظنه ≈ 56,980 matches the user's dashboard). */
     TOMAN_PER_GRAM
 }
 
