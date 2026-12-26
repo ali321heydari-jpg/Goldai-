@@ -386,3 +386,30 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 ### 19.2 GitHub classic token — scope guidance delivered
 
 - User is on the classic-token creation page and asked which scopes to enable. Answer: **repo only** (auto-ticks repo:status / public_repo / repo_deployment sub-scopes); workflow optional and not needed yet; everything else unticked. Expiration "No expiration" recommended for friction-free personal use; revocable at any time from the tokens list. Then Generate token and send the `ghp_...` value; assistant pushes the 8 pending local commits and updates PR #7.
+
+---
+
+## 20. Checkpoint — 2026-12-26 (push succeeded, HivaEx read-only adapter built, mobile token instructions)
+
+### 20.1 GitHub write access FIXED — batch push landed
+
+- The user's classic token (`ghp_`, 40 chars, repo scope) authenticates as `ali321heydari-jpg` with push permission. Batch push `2215b58..93c7743` landed: all 8 pending commits (registry wiring, signal layer, media coordinator, docs) are on `feature/live-readonly-xau-chart`. Remote head verified `93c7743`.
+- PR #7 auto-updated to head `93c7743`; remains OPEN DRAFT (do not merge without explicit owner approval). Traceability comment posted: pull/7#issuecomment-8082155625.
+- Environment rebuilt after sandbox recycle: Gradle 8.9 to `/home/z/tools/gradle-8.9`, Android SDK (platform-35, build-tools 35/34, platform-tools) to `/home/z/tools/android-sdk` (matches `local.properties` sdk.dir).
+
+### 20.2 New hard requirements from the user (2026-12-26) — recorded as standing rules
+
+- **STRICT READ-ONLY, account-safety first:** the app shows live charts and candle data only; HivaEx order/portfolio/trading endpoints (`api/order/*`, `api/portfolio/*`, `/ws/{n}/trading/`) are NEVER called, because the user must not risk HivaEx blocking their account. The adapter enforces GET-on-bars-only by construction.
+- **Signal quality:** technical analysis and signal generation must be excellent, with explicit take-profit and stop-loss levels; the engine may choose the strategies it deems suitable (strategy-selection layer) — still gate-governed and abstention-honest, no order execution.
+- Indicator/zone rules of 18.1 remain in force (agreed set: EMA20/50, RSI14, ATR14, volume, VWAP, volume/range profile; zones SUPPORT/RESISTANCE/FVG/SUPPLY marked).
+
+### 20.3 HivaEx mazaneh adapter — implemented and unit-tested (end-to-end pending session tokens)
+
+- New `HivaExMazanehRestAdapter` (commit `89a4ec3`): implements the verified contract of 19.1 — `GET {BASE}/api/mazaneh-bars/?resolution=…&from=…&to=…`, both UDF response shapes (bar array and parallel t/o/h/l/c(/v) history), forming-bar drop by elapsed-period arithmetic, single re-auth cycle on 401 (`onSessionExpired` hook, e.g. WebView re-login), fail-closed without a session token, M10 via resampler from provider 5m bars, H2/D1 direct (`120`, `1D`), quote derived from the newest closed 1-minute bar.
+- `PriceUnit.TOMAN_PER_GRAM` added (provider currency label is Toman); numeric semantics to be confirmed with the first authenticated response. No token in repo/APK; runtime injection only.
+- Tests: 14 new JVM tests (parsing both shapes, forming-bar boundary, bearer header, verified resolutions, from/to window arithmetic, M10 resampling, fail-closed without token, exactly-once re-auth, instrument rejection, quote derivation). Full suite now **287 tests / 40 suites, 0 failures**.
+- Next: end-to-end verification with the user's real session tokens (mobile extraction instructions delivered — Kiwi Browser DevTools path), then registry wiring + WS `live-bars` client + mazaneh quote page.
+
+### 20.4 Mobile token extraction instructions (delivered to user)
+
+- Kiwi Browser (Chromium with on-device DevTools): install → log in at hivaex.ir → menu ⋮ → Developer tools → Storage/Local storage → `https://hivaex.ir` → copy `access_token` + `refresh_token` → send in chat. Alternative: Eruda bookmarklet in Kiwi. Shipping UX will instead capture tokens on-device via in-app WebView login (no tokens ever sent to anyone).
