@@ -507,3 +507,28 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 1. Deploy gateway + identity workers (`backend/README.md`, `backend/DEPLOYMENT.md` §4b) with `OPENAI_API_KEY`/`GEMINI_API_KEY`/`PADRA_DEVICE_KEY`/`PADRA_JWT_SECRET`; then an authenticated end-to-end gateway probe with a synthetic candle fixture.
 2. Wire the media gateway client (screenshots/videos) the same way — `/v1/analyze-image` already exists server-side.
 3. WS `live-bars` client for sub-30 s mazaneh updates; mazaneh quote page polish; then the padra-owned third model endpoint when available.
+
+---
+
+## 24. Checkpoint — 2026-12-27 (adaptive-analysis architecture proposal REVIEWED, no code changed; HivaEx currently in maintenance)
+
+### 24.1 Scope of this checkpoint — evaluation only, by explicit user instruction
+
+- The user delivered a large advisory proposal ("PADRA – Proposed Adaptive Analysis Architecture": regime-driven strategy selection, modular analysis engines, signal-quality scoring with calibration, three-AI role split with a dedicated critic, standard signal report, backtesting module) explicitly marked: review together first, NOT an order to implement; no files/branches/commits/workflows/services may be modified because of it. They also re-stated the 5-phase product vision and asked that implemented-vs-operationally-connected be kept distinct and documented.
+- Accordingly: ZERO code, CI, branch, or deployment changes in this checkpoint. The only artifacts are the review document (§24.3) and this section.
+
+### 24.2 Live state observed today (read-only probes)
+
+- `GET /mazaneh/api/mazaneh-bars/` (resolutions 5/120/1D, expired token) and the same URL with NO token both return HTTP 200 with an HTML page «هیوا اکسچنج | در حال به‌روزرسانی» (identical 32,950 bytes) — the site is in a maintenance state as of 2026-12-27 ≈ 07:35 Tehran. This is a transient site state, not a contract change; the fail-closed adapter would reject this body. The §22.1 contract findings stand.
+- The user's access JWT expired at 2026-12-27 07:07:16 Tehran (24h lifetime confirmed). A fresh token is needed for the next probe — only after maintenance ends. The in-app refresh flow (§23.2) remains the permanent fix.
+
+### 24.3 Review deliverable
+
+- New doc: `docs/PADRA_ADAPTIVE_ANALYSIS_REVIEW.md` (Persian, for the user) — full repo inspection mapping every proposal item to EXISTS-WIRED / EXISTS-DORMANT / MISSING with file+line evidence, answers to the user's 8 questions, risks, proposed Phase-1 order A–H (A: one-line CI fix for `backend/identity/worker.test.mjs`; B: deploy both workers + first real end-to-end AI probe [user action: keys]; C: Room persistence incl. rejected-signal journal; D: wire the dormant evaluation chain [ForecastEvaluator/ResearchMemory/HistoricalReplayEngine]; E: wire MarketRegimeClassifier + gateway envelope v2; F: MTF alignment engine; G: Keystore migration; H: WS live-bars), postponements, and alternative designs (critic as separate gateway task instead of a third vote; calibration offline from journal exports; keep in-house indicators; no TA4J).
+- Two of the user's observations were verified against the repo and recorded: (1) `backend/identity/worker.test.mjs` is indeed NOT in the CI test line (`.github/workflows/android.yml` step "Run backend gateway and media validation tests" lists only worker/image-input/image-route/android-security-boundary); (2) tokens are stored in plain SharedPreferences — no Keystore/EncryptedSharedPreferences anywhere in `app/src/main`.
+- Dormant-but-tested components inventory (candidate for early wiring): `MarketRegimeClassifier`, `MarketRegimeEvaluation`+`ChronologicalRegimeSplitter`, `HistoricalReplayEngine` (correct backtest semantics: next-open entry, gap-through fills, fees/slippage, ambiguous touch → stop), `ForecastEvaluator`+metrics, `ResearchMemory` (in-memory), `IranianGoldFairValueEngine` (not imported by MainActivity).
+
+### 24.4 Next steps (awaiting user decisions on the review doc)
+
+- User reviews `PADRA_ADAPTIVE_ANALYSIS_REVIEW.md` (§4 lists 6 decisions: Phase-1 order, critic-as-task design, no 0–100 score before calibration, per-source weights with volume absent on mazaneh, splitting PR #7 into focused PRs, and readiness to provide Cloudflare/OpenAI/Gemini credentials).
+- No implementation until the user approves. PR #7 remains OPEN DRAFT, untouched. Install-link policy (§17.2) unchanged.
