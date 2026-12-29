@@ -840,6 +840,7 @@ Branch: `feature/padra-auto-refresh-chart-signal` (created from the previously r
 
 ## 34. Secondary live chart consistency — 2026-12-29
 
-- The second live HivaEx mazaneh chart panel now uses the same `LiveSignalChart` component as the primary chart, so its local analysis context is visible there too.
-- The analysis result is sourced from the selected live dataset and selected timeframe in the dashboard state; this UI change does not add a separate or competing analysis calculation.
-- This remains a local descriptive overlay, not an external-AI verdict or an execution signal. CI verification is pending for this follow-up commit.
+- The second live HivaEx mazaneh chart panel uses the same `LiveSignalChart` component as the primary chart.
+- A review found that reusing the primary dashboard's `offlineAnalysis` could show XAU/USD analysis over mazaneh candles whenever the primary market selection was XAU/USD. This mismatch is corrected: the secondary panel now computes `mazanehOfflineAnalysis` directly from `liveMazanehCandles`, using the selected analysis timeframe and the same freshness gate.
+- The primary chart continues to use `offlineAnalysis` from its selected market. The secondary chart's analysis is now instrument-consistent and remains local/descriptive, not an external-AI verdict or an execution signal.
+- CI verification is pending for the instrument-consistency fix; no live-device or live-provider end-to-end verification is claimed.
