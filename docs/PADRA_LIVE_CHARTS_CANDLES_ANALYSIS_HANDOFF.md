@@ -783,6 +783,7 @@ Both bugs were invisible in the JVM harnesses (they only compile the pure layers
 
 - `testDebugUnitTest` **BUILD SUCCESSFUL** (full Android unit suite, 22 tasks) and `assembleDebug` **BUILD SUCCESSFUL** (35 tasks).
 - Artifact: `app-debug.apk`, 16,836,414 bytes, **SHA-256 `978e5cae742137a0bbb8727f833d1b7b4f4771cc435ea60085dcb14dd8eb0320`** (applicationId com.goldai.analyst.test, versionName 0.1.1-test, debug-signed). Session copy kept as `PADRA-debug-0.1.1-test.apk`.
+- CI confirmation: with the compile fix commit `bdc9d8f` the workflow went GREEN for the first time ever — push run **#647** and PR run **#648** both `success`; Release `apk-647` published. Released APK SHA-256 `8b1515cc187e5b1b81ec86f1b650aa989b2600b183accc45b5c59a90442fadf2` (differs from the local build by debug-signing/zip metadata only; identical byte size; the release's own `.sha256` asset matches its APK).
 - Known-harmless warnings only (Compose `Divider` deprecations, actions Node 20 notices).
 
 ### 31.5 Install link (user request honored — with honest caveats)
