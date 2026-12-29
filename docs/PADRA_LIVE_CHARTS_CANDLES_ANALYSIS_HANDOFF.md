@@ -797,3 +797,31 @@ Both bugs were invisible in the JVM harnesses (they only compile the pure layers
 1. Room-backed `SignalJournalStore` (decision C) is now implementable IN-sandbox (SDK + ksp available) — no longer needs a future "SDK-capable session".
 2. Release signing + versioned versionName bumps when the user asks for a stable install line.
 3. Decision D calibration: HistoricalReplayEngine backtests of media strategies on stored candles → offline versioned weights (decision 3 completion).
+
+---
+
+## 32. Decision C COMPLETE — Room-backed signal journal + the "why my keys?" answer — 2026-12-29
+
+### 32.1 User question (archived verbatim) and the clear answer
+
+- User (Persian): «یعنی چی بخش تحلیل هوشمند به کلید من نیاز داره واضح بگو؟ ادامه بده» — asked for a CLEAR explanation of why smart analysis needs the user's keys, then continue.
+- Answer (now also a permanent repo doc, 32.2): the "smart" part runs vision/LLM models hosted by OpenAI/Google — paid APIs. Architecture keeps ALL paid keys as Cloudflare Worker SECRETS in the USER'S OWN account; the app holds only device-local connection settings (gateway URL, identity URL, device key); models return votes/observations, never prices; synthesis/SL/TP/lessons stay deterministic and local. WITHOUT keys (all working today): live feeds (Biquote/HivaEx), offline deterministic indicator/structure/regime analysis, journal + learning on whatever gets recorded. WITH keys: multi-model consensus + smart photo/video analysis → the full BUY/SELL/WAIT signal blocks with SL/TP. Gateway currently REQUIRES BOTH `OPENAI_API_KEY` and `GEMINI_API_KEY` (worker returns 503 `provider_credentials_missing` otherwise); defaults are the cheap `gpt-4o-mini` / `gemini-2.0-flash`.
+- New committed guide: `docs/PADRA_GATEWAY_SETUP_FA.md` — Persian step-by-step (workers, secrets, vars, device key, in-app «تنظیمات اتصال», cost transparency, security boundaries).
+
+### 32.2 Decision C executed — Room replaces JSON-only persistence
+
+- Gradle: KSP `2.0.21-1.0.28` (matches Kotlin 2.0.21), Room 2.6.1 (runtime/ktx/compiler-ksp), Robolectric 4.14.1 + androidx.test:core 1.6.1 for REAL JVM database tests; `unitTests.isIncludeAndroidResources = true`.
+- New `signal/SignalJournalRoom.kt`: `SignalJournalEntryEntity` (TEXT columns for enums; JSON TEXT columns for string lists — boring, debuggable schema), `SignalJournalDao` (insert IGNORE / byId / allOrdered / update / clearAll / count with indices on instrument/status/createdAtMillis), `PadraSignalJournalDatabase` v1, and `RoomSignalJournalStore : SignalJournalStore` — the SAME port the pure layer already used; mappers are total functions with tolerant enum fallbacks.
+- MainActivity wiring (§29.4 upgraded): Room store primary; ONE-TIME import of the legacy prefs JSON snapshot when the DB is empty; the JSON copy in prefs is kept updated as a portable export/backup; `runCatching` fallback to the in-memory store keeps the app functional if Room ever fails to open.
+- Tests: `SignalJournalRoomStoreTest` — 8 REAL database tests via Robolectric (append/dedupe, full-field round-trip incl. Persian strings, ordering, update semantics, unknown-id update rejection, reopen-durability across store instances, manager record→resolveWith→RESOLVED_TP1 integration, codec JSON import, empty-store agreement floor 0.5).
+
+### 32.3 Verification + environment notes
+
+- `testDebugUnitTest` **BUILD SUCCESSFUL — 380/380 tests green** (372 existing + 8 new Room/Robolectric) and `assembleDebug` **BUILD SUCCESSFUL**; APK 17,000,992 bytes (app-debug.apk).
+- Sandbox env fixes (recycle-proof recipe additions to §31.3): the sandbox JRE has NO jlink/javac — Room's generated Java sources now need a FULL JDK; downloaded Temurin JDK 17 to `<tools>/jdk-17.0.21.1+2` and set `JAVA_HOME` per invocation (NEVER commit org.gradle.java.home). repo.maven.apache.org 429-limits this IP and Gradle does NOT fail over on 429 — `settings.gradle.kts` now lists Google's official Central mirror BEFORE mavenCentral (same artifacts; helps CI too), and Robolectric's runtime fetcher is steered to the same mirror via `robolectric.dependency.repo.url` in testOptions.
+
+### 32.4 Next steps
+
+1. Decision D: HistoricalReplayEngine backtests of the named media strategies on stored candles → offline versioned weight config (completes decision 3; the journal Room DB is now the data source).
+2. Critic v2 + per-provider weights (decision 2) — blocked ONLY on the user's gateway keys (§32.1 guide above).
+3. Release signing + versionName bump when the user wants a stable install line.

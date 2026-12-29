@@ -40,6 +40,7 @@ import com.goldai.analyst.signal.AlertDecision
 import com.goldai.analyst.signal.AlertDeduplicator
 import com.goldai.analyst.signal.AlertEvent
 import com.goldai.analyst.signal.InMemorySignalJournalStore
+import com.goldai.analyst.signal.RoomSignalJournalStore
 import com.goldai.analyst.signal.SelfImprovementEngine
 import com.goldai.analyst.signal.SignalAvailability
 import com.goldai.analyst.signal.SignalJournalContracts
@@ -258,10 +259,16 @@ class MainActivity : ComponentActivity() {
     val chatPreferences = remember { context.getSharedPreferences("padra_local_chat", Context.MODE_PRIVATE) }
     // --- Self-improvement ledger (user requirement 2026-12-29): every signal recorded, later
     // --- resolved against closed candles, lessons tighten the agreement gate. Read-only.
+    // Storage: Room SQLite (approved decision C, §32) with a one-time import of the legacy
+    // JSON snapshot; the JSON copy in prefs is kept updated as a portable export/backup, and
+    // an in-memory fallback keeps the app functional if Room ever fails to open.
     val journalPrefs = remember { context.getSharedPreferences("padra_signal_journal", Context.MODE_PRIVATE) }
     val signalJournal = remember {
-        val manager = SignalJournalManager(InMemorySignalJournalStore(), { System.currentTimeMillis() })
-        manager.restoreFrom(journalPrefs.getString("journal_rows", "") ?: "")
+        val store = runCatching { RoomSignalJournalStore(context) }.getOrElse { InMemorySignalJournalStore() }
+        val manager = SignalJournalManager(store, { System.currentTimeMillis() })
+        if (store is RoomSignalJournalStore && store.isEmpty()) {
+            manager.restoreFrom(journalPrefs.getString("journal_rows", "") ?: "")
+        }
         manager
     }
     val persistJournal: () -> Unit = {
