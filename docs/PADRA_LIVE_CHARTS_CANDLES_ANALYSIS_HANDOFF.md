@@ -587,13 +587,14 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 
 - Compiled remnants (`tools/out/com/goldai/analyst/media/*.class`) prove the classes were built and their 13 JVM tests ran green in the harness, but the `.kt` sources themselves are not present in the working tree and in no commit. Lost: `ImagePayloadPreparer`, `PadraImageAssessmentFormatter`, their two test files, and the `MainActivity` wiring described in the draft.
 - What survives: the full design spec (below), the harness jars (`tools/jars`: kotlin-compiler-embeddable 2.1.0, stdlib, org.json, JUnit4), and the harness recipe (`tools/DebugFormatter.kt`).
+- **REBUILT 2026-12-29 — 13/13 JVM tests green.** Sources recreated against the recovered API (method/signature/string-constant recovery from the surviving `.class` files via constant-pool dump): `ImagePayloadPreparer` (quality ladder 90→20, honest-failure null, per-step encoder-exception tolerance, `MAX_IMAGES_PER_RUN = 3`, `MAX_IMAGE_PAYLOAD_BYTES = 2 MiB` matching `PadraImageInput.MAX_IMAGE_BYTES`, Persian-label→code mappings to the exact backend allow-lists with UNKNOWN fallback) and `PadraImageAssessmentFormatter` (Persian rendering of trend/instrument/timeframe/price/observations/levels/uncertainties/missingContext, confidence in Persian digits, always ends with the educational disclaimer, never emits buy/sell). Harness recipe now `scripts/build_media_rebuild.sh`; the compiler runtime needed two Maven-Central fetches that now persist in `tools/jars` (`trove4j-1.0.20200330.jar`, `annotations-13.0.jar`). `MainActivity` wiring re-done mirroring §23.5 `runAiAnalysis` (state `mediaAiRunning/Status/Reports`, `runImageAnalysis`: settings validation → session token → ladder encode → `PadraImageAnalysisGatewayClient.analyze` per image (≤3) → per-provider Persian report in the media card; card text no longer claims media AI is unconnected — video stays frame-extraction only, stated plainly). The Compose wiring remains compile-unverified until the next SDK-capable session (§26.3-2).
 - Rebuild plan (next autonomous session): recreate the pure classes exactly per the recorded design — `ImagePayloadPreparer.encodeToFit` JPEG quality ladder 90→20 with honest-failure `null` above 2 MB, `MAX_IMAGES_PER_RUN = 3`, Persian-UI-label → backend instrument/timeframe mapping with `UNKNOWN` fallback; `PadraImageAssessmentFormatter` Persian rendering of both provider assessments, tolerant of optional fields, always ends with the educational disclaimer, never emits buy/sell instructions; `MainActivity` wiring mirrors the §23.5 `runAiAnalysis` pattern; re-run the standalone JVM harness (no Gradle/Android SDK in this sandbox — §25.3 constraint of the draft stands).
 
 ### 26.3 Autonomous queue (user directive: carry all work forward)
 
 1. Rebuild the media-wiring layer + JVM harness verification (§26.2).
 2. Full `testDebugUnitTest` + APK rebuild as soon as a Gradle/Android-SDK-capable session is available; APK only if green; **no install link regardless** (§17.2 — APK filename + SHA-256 only).
-3. Review-doc decision A (one-line CI fix adding `backend/identity/worker.test.mjs` to the test line) — awaiting the user's approval per §24.4; nothing from the adaptive-architecture proposal is implemented until approved.
+3. Review-doc decisions §4 — **ALL APPROVED 2026-12-29 exactly as recommended (§27.1)**; A executed (§27.2); remaining queue per the approved order.
 
 ### 26.4 Record of the first SSH pushes
 
@@ -607,3 +608,23 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - Impact: **zero** — every commit was already on GitHub through the deploy-key pipeline. Recovery was two commands: `git fetch origin feature/live-readonly-xau-chart` + `git reset --hard FETCH_HEAD` → local HEAD back at `a4430b1`, review doc and §25–§26 restored byte-for-byte.
 - Standing lesson (add to every session-start checklist): after any session start, compare `git rev-parse HEAD` with `git ls-remote origin refs/heads/<branch>` BEFORE building on top; if they diverge, trust the remote and reset. ALSO re-check `git config core.sshCommand` + `remote.origin.url` — the stale snapshot reverted them to the HTTPS-era values and the first push after recovery failed with `cannot run ssh`. Recovery recipe: re-set `core.sshCommand` to the shim and `origin` to `ssh://git@github.com/ali321heydari-jpg/Goldai-.git`.
 - This recovery was recorded in commit `a4430b1..` (this push) — third successful SSH push of the day.
+
+---
+
+## 27. Checkpoint — all six review decisions approved and first two items EXECUTED — 2026-12-29
+
+### 27.1 User decisions (review doc §4) — approved exactly as recommended
+
+1. Phase-1 order A→B(parallel C)→C→D→E→F→G→H approved; G movable on request.
+2. Critic = separate `CRITICAL_REVIEW` gateway task (not a third vote), implemented after the first successful v1 probe together with the envelope v2 bump; its output can only lower confidence, never create direction.
+3. No 0–100 score until calibration: record signals+outcomes first (C/D), calibrate weights offline out-of-sample, inject as versioned config, only then display a score.
+4. Per-source weights: for volume-less live sources the volume criterion weight is 0 and the report states «بدون دادهٔ حجم»; volume-bearing sources/CSV activate it.
+5. Future features land as small focused PRs (persistence, MTF, regime, Keystore — one each); PR #7 stays the integration point of the current branch, untouched.
+6. Deploy keys (Cloudflare/OpenAI/Gemini): yes, as the LAST step; first probe runs with a small envelope (50 candles) and budget caps on the accounts.
+
+### 27.2 Executed under these decisions
+
+- **A (CI fix) DONE — commit `297f763`:** `backend/identity/worker.test.mjs` added to the CI test line; local full backend suite now **41 tests, 0 failures** (32 + 9 identity).
+- **Media-wiring rebuild DONE — 13/13 JVM tests green** (§26.2), `MainActivity.runImageAnalysis` wired mirroring the §23.5 pattern.
+- Next autonomous item per the approved order: **C — Room persistence** (live candles + signal journal incl. rejected signals and provider votes), then D wiring. B waits for the user's keys.
+- PR #7 remains OPEN DRAFT, untouched. Install-link policy unchanged.
