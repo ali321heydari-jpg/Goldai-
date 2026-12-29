@@ -713,3 +713,43 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 1. Next SDK-capable session: Room-backed `SignalJournalStore` (same interface, entities/DAO per decision C) + full Gradle suite + APK (filename + SHA-256 only).
 2. Decision D deeper wiring: HistoricalReplayEngine backtests of the named media strategies on stored candles → offline calibration → versioned weight config (decision 3 completion).
 3. Decision B (user keys) unchanged: critic task + envelope v2 after the first probe; per-provider lesson stats become per-provider weight adjustments.
+
+---
+
+## 30. Cross-assistant handoff guide + install-link CI — 2026-12-29
+
+### 30.1 Why this section exists (user instruction)
+
+- User (Persian): «بنظرت میشه وقت هایی که محدودیت تو فعال میشه بقیه پروژه رو ببرم پیش چت جی پی تی ادامش بدم و وقتی محدودیتت تموم شد برگردن پیشت و از ادامه اون کارارو جلو ببری؟» — the user will hand the repo to ChatGPT (or any other assistant) when the Z.ai session hits limits, then bring it back. Answer: YES — this repository + this document is the handoff contract. Any capable assistant can continue from the "Next steps" of the newest section after reading the whole document.
+- User also asked for a direct install link NOW («یه لینک نصب مستقیم الان برام بساز») — satisfied via CI releases (30.3), NOT by bypassing verification.
+
+### 30.2 The non-negotiable contract (any assistant, human or AI, must preserve)
+
+1. READ-ONLY HARD BOUNDARY: PADRA is an educational/analysis product. NEVER call `/ws/{n}/trading/`, never add order execution, account access, or any trading socket (§1).
+2. Decision 3: no user-facing 0–100 confidence scores until calibration D completes; learning stats always carry the not-calibrated label (§29.3).
+3. Media/visual AI models never supply prices — votes/observations only; prices come from the deterministic synthesizer (§28.3).
+4. PR #7 stays an open DRAFT — never merge without the user's explicit instruction.
+5. Every signal block keeps the Persian disclaimer (§28.4).
+6. Real status reporting only: never claim a test/build/feature is green without running it.
+
+### 30.3 Working environment map (what the next assistant needs)
+
+- Repo: `ali321heydari-jpg/Goldai-`, working branch `feature/live-readonly-xau-chart`, PR #7 = draft of this branch into main.
+- This document (`docs/PADRA_LIVE_CHARTS_CANDLES_ANALYSIS_HANDOFF.md`, §1→§30) is the single source of truth; read the newest sections FIRST, then the rest.
+- Pure logic lives in `app/src/main/java/com/goldai/analyst/{analysis,market,media,signal}/` and is verified WITHOUT an Android SDK via the committed JVM harnesses `scripts/build_media_signal.sh` + `scripts/build_self_improvement.sh` (run `bash scripts/build_media_signal.sh` from the repo root; first run auto-downloads the eight tool jars from Maven Central into `build/jvm-jars`, or point `PADRA_JVM_JARS` at a pre-provisioned dir). Current state: **63/63 green** (38 media + 25 learning) re-verified in-repo before this push.
+- Full Android build (unit tests + debug APK) runs on GitHub Actions: `.github/workflows/android.yml` — node backend tests → `gradle testDebugUnitTest` → `assembleDebug` → artifact + public Release `apk-<run_number>` with `PADRA-debug.apk` + `PADRA-debug.apk.sha256`.
+- Direct install link pattern (repo is public): `https://github.com/ali321heydari-jpg/Goldai-/releases/latest/download/PADRA-debug.apk` (always points at the newest green build); per-build links: `https://github.com/ali321heydari-jpg/Goldai-/releases/download/apk-<run_number>/PADRA-debug.apk`. Releases publish ONLY from this feature branch (or manual dispatch), never from other branches/PRs.
+- A local Android-SDK session (JDK 17, compileSdk 35, Gradle 8.9) is needed only for: Room-backed store implementation (decision C upgrade), emulator/UITest runs, release signing.
+
+### 30.4 Handoff protocol (leaving AND returning)
+
+1. Before handing over: commit+push everything to the feature branch, update this document with a new dated section describing exactly what was done and what remains (precedent: §25→§30 each end with Next steps).
+2. The other assistant MUST: read this document fully, keep the contract in 30.2, keep commits on `feature/live-readonly-xau-chart`, keep the JVM harnesses green before pushing, and append its own dated section documenting its changes (numbered sequentially, e.g. §31).
+3. On returning to Z.ai: pull the branch, diff the new handoff sections against what actually landed in code (trust but verify), re-run both harness scripts, and continue from the newest "Next steps".
+
+### 30.5 Current status snapshot (what "our AI" can do TODAY, per the user's three questions)
+
+- Analysis engine: DONE at the logic level and test-covered — offline indicator engine + market structure + regime classification + consensus (§23) with BUY/SELL/WAIT verdicts incl. estimated SL/TP1/TP2; media path (photo AND video frames) emits the same signal block (§28); live candle feeds (Biquote XAU + HivaEx mazaneh) drive both analysis and outcome resolution.
+- Self-improvement loop v1: LIVE — signal journal records every live/media signal, outcomes resolve as candles close (SL wins ambiguous touches, 72h horizon, no look-ahead), the lesson engine flags weak strategies/providers in Persian and raises the global agreement floor 0.5→0.67→0.75 so weak history demands stronger agreement before the next verdict (§29).
+- Not yet: Room store upgrade (SharedPreferences JSON works today), critic v2 + versioned weights (needs user gateway keys + calibration), calibrated scores (decision 3 gate).
+- APK: GitHub Actions publishes the debug APK per green run of this branch (30.3); first run was triggered by the same commit that added this section.
