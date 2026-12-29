@@ -1319,7 +1319,7 @@ class MainActivity : ComponentActivity() {
                     Text("مظنه آب‌شده",fontWeight=FontWeight.SemiBold)
                     val mazanehCandles = csvDatasetsByMarket["مظنه آب‌شده"]
                     if (liveMazanehCandles.isNotEmpty()) {
-                        CandleChart(liveMazanehCandles)
+                        LiveSignalChart(liveMazanehCandles, offlineAnalysis)
                         Text(liveMazanehStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.primary)
                     } else if (mazanehCandles.isNullOrEmpty()) Text("دادهٔ تاریخی مظنه هنوز وارد نشده است؛ با ذخیرهٔ توکن نشست در «تنظیمات اتصال»، نمودار زنده اینجا نمایش داده می‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(mazanehCandles)
                     Text("اونس جهانی XAU/USD",fontWeight=FontWeight.SemiBold)
