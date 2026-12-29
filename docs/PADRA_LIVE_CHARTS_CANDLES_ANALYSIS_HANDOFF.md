@@ -600,3 +600,10 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - First push attempt was rejected read-only; after the user re-added the key with Allow write access, the first SSH push **landed**: `0b07fcc` (§25–§26). The second push (this section) landed immediately after — pipeline repeatability proven.
 - Shim robustness gained along the way: a server-side rejection used to hang the shim until the caller's timeout (git exits without closing its stdin pipe); the stdin pump now polls the channel exit status and exits cleanly (~2.5 s for the rejected push).
 - PR #7 remains OPEN DRAFT, untouched. Install-link policy unchanged.
+
+### 26.5 Sandbox rollback incident — recovered FROM the remote in seconds (2026-12-27)
+
+- Between sessions the sandbox restored the repo working copy from a stale snapshot: local HEAD rolled back to `35d586d` and the objects of `55f3cb7`/`0b07fcc`/`a4430b1` were absent from the local object store, while everything OUTSIDE `.git` (scripts, secrets, download copies) stayed intact.
+- Impact: **zero** — every commit was already on GitHub through the deploy-key pipeline. Recovery was two commands: `git fetch origin feature/live-readonly-xau-chart` + `git reset --hard FETCH_HEAD` → local HEAD back at `a4430b1`, review doc and §25–§26 restored byte-for-byte.
+- Standing lesson (add to every session-start checklist): after any session start, compare `git rev-parse HEAD` with `git ls-remote origin refs/heads/<branch>` BEFORE building on top; if they diverge, trust the remote and reset. The first real crisis proved the credential-chain investment pays for itself.
+- This recovery was recorded in commit `a4430b1..` (this push) — third successful SSH push of the day.
