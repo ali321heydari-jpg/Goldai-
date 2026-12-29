@@ -3,13 +3,19 @@ import { validateImageAnalysisInput } from "./image-input.ts";
 export interface Env {
   OPENAI_API_KEY: string;
   GEMINI_API_KEY: string;
-  PADRA_GATEWAY_TOKEN: string;
+  PADRA_JWT_SECRET: string;
+  PADRA_JWT_ISSUER: string;
+  PADRA_JWT_AUDIENCE: string;
   ALLOWED_ORIGIN?: string;
   OPENAI_MODEL?: string;
   GEMINI_MODEL?: string;
+  PADRA_AI_ENDPOINT?: string;
+  PADRA_AI_API_KEY?: string;
+  PADRA_AI_MODEL?: string;
 }
 
 type AnalysisInput = {
+  requestId: string;
   instrument: "XAUUSD" | "GOLD18_IR" | "MELTED_GOLD_IR";
   timeframe: "M1" | "M5" | "M10" | "M15" | "M30" | "H1" | "H2";
   asOfMillis: number;
@@ -27,7 +33,7 @@ const json = (body: unknown, status = 200, extraHeaders?: Headers) => {
 };
 
 function validInput(x: any): x is AnalysisInput {
-  if (!x || !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR"].includes(x.instrument)) return false;
+  if (!x || typeof x.requestId !== "string" || !x.requestId.trim() || x.requestId.length > 128 || !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR"].includes(x.instrument)) return false;
   if (!["M1", "M5", "M10", "M15", "M30", "H1", "H2"].includes(x.timeframe)) return false;
   if (!Number.isSafeInteger(x.asOfMillis) || x.asOfMillis <= 0) return false;
   if (typeof x.source !== "string" || !x.source.trim() || Array.isArray(x.candles) === false) return false;
@@ -79,6 +85,56 @@ function validateAssessment(raw: any, input: AnalysisInput) {
     contradictions: raw.contradictions, invalidations: raw.invalidations, missingData: raw.missingData };
 }
 
+
+function decodeBase64Url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+}
+
+async function verifySessionAuthorization(request: Request, env: Env): Promise<boolean> {
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token || token.length > 8_192 || !env.PADRA_JWT_SECRET ||
+      new TextEncoder().encode(env.PADRA_JWT_SECRET).byteLength < 32 ||
+      !env.PADRA_JWT_ISSUER || !env.PADRA_JWT_AUDIENCE) return false;
+
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
+    if (header.alg !== "HS256" || header.typ !== "JWT") return false;
+    const key = await crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(env.PADRA_JWT_SECRET),
+      { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
+    );
+    const signed = new TextEncoder().encode(parts[0] + "." + parts[1]);
+    const validSignature = await crypto.subtle.verify(
+      "HMAC", key, decodeBase64Url(parts[2]), signed
+    );
+    if (!validSignature) return false;
+
+    const nowSeconds = Math.floor(Date.now() / 1_000);
+    const audience = claims.aud;
+    const audienceMatches = audience === env.PADRA_JWT_AUDIENCE ||
+      (Array.isArray(audience) && audience.includes(env.PADRA_JWT_AUDIENCE));
+    const scopes = typeof claims.scope === "string" ? claims.scope.split(/\s+/) :
+      Array.isArray(claims.scopes) ? claims.scopes : [];
+    return validSignature &&
+      claims.iss === env.PADRA_JWT_ISSUER &&
+      audienceMatches &&
+      typeof claims.sub === "string" && claims.sub.trim().length > 0 &&
+      Number.isSafeInteger(claims.iat) && claims.iat <= nowSeconds + 60 &&
+      Number.isSafeInteger(claims.exp) && claims.exp > nowSeconds &&
+      claims.exp > claims.iat && claims.exp - claims.iat <= 900 &&
+      (claims.nbf === undefined || (Number.isSafeInteger(claims.nbf) && claims.nbf <= nowSeconds)) &&
+      scopes.includes("analysis:write");
+  } catch {
+    return false;
+  }
+}
+
 const systemPrompt = `You are a cautious market-research assistant, not an execution agent.
 Analyze only supplied closed-candle data. Never invent prices, news, volume, indicators or timestamps.
 Return JSON: bias (BULLISH|BEARISH|NEUTRAL|ABSTAIN), confidence (0..1),
@@ -128,7 +184,7 @@ async function askOpenAI(env: Env, input: AnalysisInput) {
   const body: any = await response.json();
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("OpenAI returned no structured content");
-  return { provider: "OPENAI", assessment: validateAssessment(JSON.parse(content), input) };
+  return { provider: "OPENAI", modelVersion: env.OPENAI_MODEL || "gpt-4o-mini", assessment: validateAssessment(JSON.parse(content), input) };
 }
 
 async function askGemini(env: Env, input: AnalysisInput) {
@@ -143,7 +199,7 @@ async function askGemini(env: Env, input: AnalysisInput) {
   const body: any = await response.json();
   const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
   if (!content) throw new Error("Gemini returned no structured content");
-  return { provider: "GEMINI", assessment: validateAssessment(JSON.parse(content), input) };
+  return { provider: "GEMINI", modelVersion: model, assessment: validateAssessment(JSON.parse(content), input) };
 }
 
 async function askOpenAIImage(env: Env, input: any) {
@@ -163,7 +219,7 @@ async function askOpenAIImage(env: Env, input: any) {
   const body: any = await response.json();
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("OpenAI returned no image assessment");
-  return { provider: "OPENAI", assessment: validateImageAssessment(JSON.parse(content)) };
+  return { provider: "OPENAI", modelVersion: env.OPENAI_MODEL || "gpt-4o-mini", assessment: validateImageAssessment(JSON.parse(content)) };
 }
 
 async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
@@ -183,7 +239,65 @@ async function askGeminiImage(env: Env, input: any, bytes: Uint8Array) {
   const body: any = await response.json();
   const content = body.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("");
   if (!content) throw new Error("Gemini returned no image assessment");
-  return { provider: "GEMINI", assessment: validateImageAssessment(JSON.parse(content)) };
+  return { provider: "GEMINI", modelVersion: model, assessment: validateImageAssessment(JSON.parse(content)) };
+}
+
+
+/**
+ * PADRA-owned model gateway adapter. The endpoint must be operated by PADRA and
+ * host a separately versioned/tuned model; this is not an alias for either vendor.
+ * Missing endpoint/credential is reported as an unavailable third provider.
+ */
+async function askPadraAI(env: Env, input: AnalysisInput) {
+  const endpoint = env.PADRA_AI_ENDPOINT || "";
+  const key = env.PADRA_AI_API_KEY || "";
+  if (!endpoint || !key) throw new Error("PADRA local AI service is not configured.");
+  const url = new URL(endpoint);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("PADRA AI endpoint must be a clean HTTPS URL.");
+  }
+  const model = env.PADRA_AI_MODEL || "padra-gold-research-v1";
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ model, task: "GOLD_MARKET_EVIDENCE_REVIEW", input, responseFormat: "padra-assessment-v1" }),
+  });
+  if (!response.ok) throw new Error(`PADRA AI service HTTP ${response.status}`);
+  const body: any = await response.json();
+  const assessment = validateAssessment(body.assessment ?? body, input);
+  return { provider: "PADRA_LOCAL" as const, modelVersion: String(body.modelVersion || model), assessment };
+}
+
+type ProviderResult = { provider: "OPENAI" | "GEMINI" | "PADRA_LOCAL"; modelVersion: string; assessment: ReturnType<typeof validateAssessment> };
+
+function buildResearchConsensus(results: PromiseSettledResult<ProviderResult>[], input: AnalysisInput, generatedAtMillis: number) {
+  const providerNames = ["OPENAI", "GEMINI", "PADRA_LOCAL"] as const;
+  const providers = results.map((result, index) => {
+    if (result.status === "rejected") return {
+      requestId: input.requestId,
+      provider: providerNames[index] ?? "UNKNOWN",
+      error: result.reason instanceof Error ? result.reason.message : "provider_error"
+    };
+    const { provider, modelVersion, assessment } = result.value;
+    return { requestId: input.requestId, provider, modelVersion, bias: assessment.bias,
+      summary: assessment.evidence.map((item: any) => item.summary).join(" ") || "ارزیابی بدون شواهد جهت‌دار.",
+      evidenceIds: assessment.evidence.map((item: any) => item.id),
+      limitations: [...assessment.contradictions, ...assessment.invalidations, ...assessment.missingData],
+      generatedAtMillis, dataAsOfMillis: input.asOfMillis, confidence: assessment.confidence, evidence: assessment.evidence };
+  });
+  // Match Android AiConsensusEngine: neutral assessments count toward coverage
+  // and agreement, but can never create a directional consensus.
+  const eligible = providers.filter((p: any) => ["BULLISH", "BEARISH", "NEUTRAL"].includes(p.bias));
+  const bullish = eligible.filter((p: any) => p.bias === "BULLISH").length;
+  const bearish = eligible.filter((p: any) => p.bias === "BEARISH").length;
+  const neutral = eligible.filter((p: any) => p.bias === "NEUTRAL").length;
+  const total = eligible.length;
+  const agreementRatio = total === 0 ? 0 : Math.max(bullish, bearish, neutral) / total;
+  const bias = total >= 2 && bullish > total / 2 ? "BULLISH" : total >= 2 && bearish > total / 2 ? "BEARISH" : "ABSTAIN";
+  return { contractVersion: 1, requestId: input.requestId, generatedAtMillis, dataAsOfMillis: input.asOfMillis, providers,
+    consensus: { bias, acceptedProviders: eligible.map((p: any) => p.provider), agreementRatio,
+      rationale: bias === "ABSTAIN" ? "برای جمع‌بندی پژوهشی حداقل دو نظر جهت‌دار معتبر و همسو لازم است؛ اختلاف یا کمبود پاسخ به امتناع منجر می‌شود." : "نظر اکثریت سختِ ارائه‌دهندگان معتبر ثبت شد؛ این نتیجه صرفاً پژوهشی است." },
+    note: "این خروجی پژوهشی است، نه سیگنال یا دستور معامله. پاسخ مدل‌ها تا بررسی مستقل شواهد و زمان، غیرقابل‌اعتماد است." };
 }
 
 function cors(origin: string, allowed: string) {
@@ -203,9 +317,22 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") return json({ status: "ok" }, 200, headers);
+    if (url.pathname === "/health/ready" && request.method === "GET") {
+      const checks = {
+        jwtVerifierConfigured: Boolean(env.PADRA_JWT_SECRET && new TextEncoder().encode(env.PADRA_JWT_SECRET).byteLength >= 32 && env.PADRA_JWT_ISSUER && env.PADRA_JWT_AUDIENCE),
+        openAiConfigured: Boolean(env.OPENAI_API_KEY),
+        geminiConfigured: Boolean(env.GEMINI_API_KEY),
+        padraModelConfigured: Boolean(env.PADRA_AI_ENDPOINT && env.PADRA_AI_API_KEY),
+      };
+      const ready = checks.jwtVerifierConfigured && checks.openAiConfigured && checks.geminiConfigured;
+      return json({ status: ready ? "ready" : "not_ready", ready, checks }, ready ? 200 : 503, headers);
+    }
     if (!["/v1/analyze", "/v1/analyze-image"].includes(url.pathname) || request.method !== "POST") return json({ error: "not_found" }, 404, headers);
-    if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
-    if (!env.PADRA_GATEWAY_TOKEN || request.headers.get("authorization") !== `Bearer ${env.PADRA_GATEWAY_TOKEN}`) return json({ error: "unauthorized" }, 401, headers);
+    // CORS is a browser-only mechanism: browsers always attach an Origin header on
+    // cross-origin requests, so requests WITHOUT an Origin are native clients
+    // (the Android app), which are authenticated by the session JWT below anyway.
+    if (env.ALLOWED_ORIGIN && origin !== "" && origin !== env.ALLOWED_ORIGIN) return json({ error: "origin_not_allowed" }, 403, headers);
+    if (!(await verifySessionAuthorization(request, env))) return json({ error: "unauthorized" }, 401, headers);
     if (!env.OPENAI_API_KEY || !env.GEMINI_API_KEY) return json({ error: "provider_credentials_missing" }, 503, headers);
     const isImage = url.pathname === "/v1/analyze-image";
     const maxBody = isImage ? 2_900_000 : 256_000;
@@ -223,15 +350,29 @@ export default {
         askOpenAIImage(env, validated.input),
         askGeminiImage(env, validated.input, validated.bytes),
       ]);
-      const providers = results.map((r) => r.status === "fulfilled" ? r.value :
-        { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
-      return json({ providers, note: "Screenshot interpretation only; not a verified live market feed or trading signal. Provider output is untrusted until reviewed." }, 200, headers);
+      const providerNames = ["OPENAI", "GEMINI"] as const;
+      const generatedAtMillis = Date.now();
+      const providers = results.map((r, index) => r.status === "fulfilled" ? {
+        requestId: validated.input.requestId,
+        provider: r.value.provider,
+        modelVersion: r.value.modelVersion,
+        generatedAtMillis,
+        assessment: r.value.assessment,
+      } : {
+        requestId: validated.input.requestId,
+        provider: providerNames[index] ?? "UNKNOWN",
+        error: r.reason instanceof Error ? r.reason.message : "provider_error",
+      });
+      return json({
+        contractVersion: 1,
+        requestId: validated.input.requestId,
+        generatedAtMillis,
+        providers,
+        note: "Screenshot interpretation only; not a verified live market feed or trading signal. Provider output is untrusted until reviewed.",
+      }, 200, headers);
     }
     if (!validInput(input)) return json({ error: "invalid_or_insufficient_market_data" }, 422, headers);
-    const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input)]);
-    const providers = results.map((r) => r.status === "fulfilled" ? r.value :
-      { provider: "FAILED", error: r.reason instanceof Error ? r.reason.message : "provider_error" });
-    return json({ requestAsOfMillis: input.asOfMillis, providers,
-      note: "Provider opinions are independent research inputs. A deterministic validator must verify evidence and timestamps before any consensus or trading scenario is shown." }, 200, headers);
+    const results = await Promise.allSettled([askOpenAI(env, input), askGemini(env, input), askPadraAI(env, input)]);
+    return json(buildResearchConsensus(results, input, Date.now()), 200, headers);
   },
 };

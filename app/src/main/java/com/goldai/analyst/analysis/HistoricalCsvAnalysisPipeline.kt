@@ -65,6 +65,13 @@ object HistoricalCsvAnalysisPipeline {
             nowMillis = latest,
             maxLatestCandleAgeMillis = 0L
         )
+        val volumeProfile = FixedRangeVolumeProfileCalculator.calculate(
+            candles = candles,
+            rangeStartMillis = candles.first().timestampMillis,
+            rangeEndMillis = latest,
+            numberOfRows = 24,
+            valueAreaPercent = 0.70
+        )
         val report = TechnicalAnalysisEngine.buildReport(
             reportId = "historical-csv-$latest",
             instrument = instrument.name,
@@ -74,6 +81,7 @@ object HistoricalCsvAnalysisPipeline {
             latestClose = candles.last().close,
             indicators = indicators,
             quality = quality,
+            volumeProfile = volumeProfile,
             closedCandles = candles
         )
         val controlRoom = AnalysisControlRoomEngine.review(report, auditedDiagnostics)

@@ -1,0 +1,8 @@
+name = "padra-gold-ai-gateway"
+main = "worker.ts"
+compatibility_date = "2026-12-21"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true

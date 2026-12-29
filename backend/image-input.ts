@@ -1,6 +1,7 @@
 export type ImageMime = "image/jpeg" | "image/png" | "image/webp";
 
 export type ImageAnalysisInput = {
+  requestId: string;
   imageBase64: string;
   mimeType: ImageMime;
   instrument?: "XAUUSD" | "GOLD18_IR" | "MELTED_GOLD_IR" | "UNKNOWN";
@@ -44,7 +45,8 @@ export function validateImageAnalysisInput(value: unknown):
   | { ok: false; reason: "invalid_schema" | "invalid_base64" | "unsupported_mime" | "mime_signature_mismatch" } {
   if (!value || typeof value !== "object") return { ok: false, reason: "invalid_schema" };
   const x = value as Record<string, unknown>;
-  if (typeof x.imageBase64 !== "string" ||
+  if (typeof x.requestId !== "string" || !x.requestId.trim() || x.requestId.length > 128 ||
+      typeof x.imageBase64 !== "string" ||
       !["image/jpeg", "image/png", "image/webp"].includes(String(x.mimeType)) ||
       (x.instrument !== undefined && !["XAUUSD", "GOLD18_IR", "MELTED_GOLD_IR", "UNKNOWN"].includes(String(x.instrument))) ||
       (x.timeframe !== undefined && !["M1", "M5", "M10", "M15", "M30", "H1", "H2", "UNKNOWN"].includes(String(x.timeframe))) ||
@@ -58,6 +60,7 @@ export function validateImageAnalysisInput(value: unknown):
   return {
     ok: true,
     input: {
+      requestId: x.requestId,
       imageBase64: x.imageBase64,
       mimeType,
       ...(x.instrument ? { instrument: x.instrument as ImageAnalysisInput["instrument"] } : {}),

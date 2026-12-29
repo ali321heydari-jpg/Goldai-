@@ -53,6 +53,22 @@ class OfflineTechnicalAnalysisEngineTest {
         assertFalse(result.isAvailable)
     }
 
+    @Test fun usesCallerProvidedFreshnessWindowForHigherTimeframes() {
+        val data = candles()
+        val asOf = data.last().timestampMillis
+        val maxAge = Timeframe.M30.durationMillis * 2
+
+        val withinWindow = OfflineTechnicalAnalysisEngine.analyze(
+            data, Timeframe.M30, asOf + 45 * 60_000L, asOf, maxAge
+        )
+        assertTrue(withinWindow.isAvailable)
+
+        val outsideWindow = OfflineTechnicalAnalysisEngine.analyze(
+            data, Timeframe.M30, asOf + maxAge + 1L, asOf, maxAge
+        )
+        assertEquals(OfflineAnalysisStatus.STALE_DATA, outsideWindow.status)
+    }
+
     @Test fun invalidOrUnorderedCandlesAreRejected() {
         val data = candles().toMutableList()
         data[10] = data[10].copy(high = -1.0)

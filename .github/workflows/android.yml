@@ -2,9 +2,11 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
+    branches: [ '**' ]
+  pull_request:
     branches: [ main ]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run backend gateway and media validation tests
-        run: node --experimental-strip-types --test backend/worker.test.mjs backend/image-input.test.mjs backend/image-route.test.mjs
+        run: node --experimental-strip-types --test backend/worker.test.mjs backend/identity/worker.test.mjs backend/image-input.test.mjs backend/image-route.test.mjs backend/android-security-boundary.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,8 +28,35 @@ jobs:
         run: gradle --no-daemon testDebugUnitTest
       - name: Assemble debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Stage installable APK with SHA-256
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk PADRA-debug.apk
+          sha256sum PADRA-debug.apk > PADRA-debug.apk.sha256
+          cat PADRA-debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: Padra-Gold-AI-Analyst-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            PADRA-debug.apk
+            PADRA-debug.apk.sha256
           if-no-files-found: error
+      - name: Publish release with direct install link (feature branch / manual only)
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/live-readonly-xau-chart'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: PADRA debug build ${{ github.run_number }}
+          body: |
+            Debug build of PADRA (Gold AI Analyst) — automated by GitHub Actions.
+
+            نصب: فایل `PADRA-debug.apk` را دانلود و نصب کنید (اجازه «منابع ناشناس» در تنظیمات اندروید لازم است).
+
+            هشدار مهم: این نسخه فقط آموزشی و تحلیلی است — بدون هیچ امکان معامله‌گذاری. سیگنال‌ها و حد سود/ضرر estimates اطلاع‌رسانی هستند و توصیه مالی نیستند. آمار «یادگیری» هنوز کالیبره نشده است.
+
+            Direct download: https://github.com/ali321heydari-jpg/Goldai-/releases/download/apk-${{ github.run_number }}/PADRA-debug.apk
+            SHA-256: see `PADRA-debug.apk.sha256` asset.
+          files: |
+            PADRA-debug.apk
+            PADRA-debug.apk.sha256
+          make_latest: "true"
+          fail_on_unmatched_files: true

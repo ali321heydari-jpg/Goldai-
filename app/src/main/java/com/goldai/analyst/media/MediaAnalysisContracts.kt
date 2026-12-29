@@ -22,7 +22,7 @@ data class MediaAsset(
     val frameTimestamps: List<FrameTimestamp> = emptyList()
 ) {
     fun validationError(
-        maxImageBytes: Long = 20L * 1024 * 1024,
+        maxImageBytes: Long = 2L * 1024 * 1024,
         maxVideoBytes: Long = 150L * 1024 * 1024,
         maxFrames: Int = 12
     ): String? {

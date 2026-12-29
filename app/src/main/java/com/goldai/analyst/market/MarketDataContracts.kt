@@ -26,7 +26,9 @@ enum class PriceUnit {
     IRR_PER_GRAM,
     IRR_PER_MITHQAL,
     USD_PER_TROY_OUNCE,
-    IRR_PER_USD
+    IRR_PER_USD,
+    /** HivaEx mazaneh values are Toman per gram — live-verified 2026-12-26 (مظنه ≈ 56,980 matches the user's dashboard). */
+    TOMAN_PER_GRAM
 }
 
 /** A normalized quote. Raw provider payloads must never cross this boundary. */
@@ -53,6 +55,26 @@ enum class QuoteFreshness {
     STALE,
     INVALID
 }
+
+/**
+ * Trading-session state exactly as the provider reports it.
+ * It is never inferred from data silence or from the app's own clock.
+ */
+enum class MarketSessionState {
+    OPEN,
+    CLOSED,
+    UNKNOWN
+}
+
+/**
+ * Provider-reported feed context accompanying a quote poll.
+ * It only carries provider-declared fields; the app never guesses a session state.
+ */
+data class QuoteFeedContext(
+    val sessionState: MarketSessionState,
+    val providerFlaggedStale: Boolean,
+    val quoteAgeSeconds: Long?
+)
 
 /** Freshness is explicit and calculated by the caller using a documented threshold. */
 fun Quote.freshnessAt(

@@ -108,4 +108,47 @@ class AdvancedIndicatorEngineTest {
         assertNull(result.obv)
         assertTrue(result.warnings.isNotEmpty())
     }
+
+    @Test fun macdReturnsFiniteLineSignalAndHistogram() {
+        val result = AdvancedIndicatorEngine.macd((0 until 80).map { 100.0 + it * 0.4 + kotlin.math.sin(it * 0.7) })
+        assertNotNull(result)
+        assertTrue(result!!.line.isFinite())
+        assertTrue(result.signal.isFinite())
+        assertEquals(result.line - result.signal, result.histogram, 1e-9)
+        assertNull(AdvancedIndicatorEngine.macd(List(30) { 100.0 }))
+    }
+
+    @Test fun stochasticRsiIsBoundedAndRequiresHistory() {
+        val result = AdvancedIndicatorEngine.stochasticRsi((0 until 80).map { 100.0 + it * 0.2 + kotlin.math.sin(it * 0.8) })
+        assertNotNull(result)
+        assertTrue(result!!.first in 0.0..100.0)
+        assertTrue(result.second in 0.0..100.0)
+        assertNull(AdvancedIndicatorEngine.stochasticRsi(List(20) { 100.0 }))
+    }
+
+    @Test fun mfiAndRelativeVolumeRequireRealVolume() {
+        val input = (0 until 40).map { i ->
+            val close = 100.0 + i * 0.5 + kotlin.math.sin(i.toDouble())
+            Candle(i * 60_000L, close - 0.2, close + 1.0, close - 1.0, close, 10.0 + i)
+        }
+        assertNotNull(AdvancedIndicatorEngine.moneyFlowIndex(input))
+        assertNotNull(AdvancedIndicatorEngine.relativeVolumeRatio(input))
+        assertTrue(AdvancedIndicatorEngine.moneyFlowIndex(input)!! in 0.0..100.0)
+        assertNull(AdvancedIndicatorEngine.moneyFlowIndex(input.map { it.copy(volume = null) }))
+        assertNull(AdvancedIndicatorEngine.relativeVolumeRatio(input.map { it.copy(volume = null) }))
+    }
+
+
+    @Test fun mixVolumePressureIsBoundedAndRequiresValidVolume() {
+        val rising = (0 until 40).map { i ->
+            val close = 100.0 + i * 0.4
+            Candle(i * 60_000L, close - 0.2, close + 0.5, close - 0.5, close, 100.0 + i)
+        }
+        val value = AdvancedIndicatorEngine.mixVolumePressure(rising)
+        assertNotNull(value)
+        assertTrue(value!! in -100.0..100.0)
+        assertNull(AdvancedIndicatorEngine.mixVolumePressure(rising.map { it.copy(volume = null) }))
+        assertNull(AdvancedIndicatorEngine.mixVolumePressure(rising.take(10)))
+    }
+
 }
