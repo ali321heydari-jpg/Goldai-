@@ -753,3 +753,46 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - Self-improvement loop v1: LIVE — signal journal records every live/media signal, outcomes resolve as candles close (SL wins ambiguous touches, 72h horizon, no look-ahead), the lesson engine flags weak strategies/providers in Persian and raises the global agreement floor 0.5→0.67→0.75 so weak history demands stronger agreement before the next verdict (§29).
 - Not yet: Room store upgrade (SharedPreferences JSON works today), critic v2 + versioned weights (needs user gateway keys + calibration), calibrated scores (decision 3 gate).
 - APK: GitHub Actions publishes the debug APK per green run of this branch (30.3); first run was triggered by the same commit that added this section.
+
+---
+
+## 31. SDK session achieved — historical CI failure root-caused and FIXED, first verified APK — 2026-12-29
+
+### 31.1 Trigger (user instruction)
+
+- User asked for a direct install link NOW («یه لینک نصب مستقیم الان برام بساز و بفرست»). While wiring the release step (§30.3) it surfaced that the `Build Android APK` workflow had NEVER succeeded — every run failed at `testDebugUnitTest`. The user's demand became the excuse to finally stand up a real Android SDK session inside the sandbox and root-cause it.
+
+### 31.2 Root cause of ALL historical CI failures — two MainActivity compile bugs
+
+Reproduced locally with a real SDK; Kotlin failed in `:app:compileDebugKotlin`:
+
+1. `MainActivity.kt:861` — `v.provider.toProviderMode()` with an unresolved receiver: `AiConsensusSignal.votes` elements are `AiProviderVoteView` whose `provider` is ALREADY `AiProviderMode`; `toProviderMode()` is an extension on `AiProvider` only. Fix: call `AiSignalIntegrator.providerLabel(v.provider)` directly. (Line 1521 was correct because `acceptedProviders` IS `List<AiProvider>`.)
+2. `MainActivity.kt:915` — `ImagePayloadPreparer.encodeToFit { quality -> ... }`: trailing-lambda syntax binds to the LAST parameter, but the last parameter is `qualities: List<Int>` while the function type `encoder` is FIRST. Fix: `encodeToFit(encoder = { quality -> ... })`.
+
+Both bugs were invisible in the JVM harnesses (they only compile the pure layers) and invisible to CI (log access needs admin). Lesson: ANY change to MainActivity must be compile-verified in an SDK session before push — see 31.3.
+
+### 31.3 Re-provisionable SDK session recipe (sandbox recycle-proof)
+
+1. `curl -fsSL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip` and `curl -fsSL -o gradle-8.9-bin.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip` (both worked in-sandbox, ~280 MB total).
+2. Unzip cmdline-tools to `<tools>/android-sdk/cmdline-tools/latest`; `yes | sdkmanager --licenses`; `sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"` (AGP auto-installed `build-tools;34.0.0` itself). ~460 MB.
+3. Unzip Gradle 8.9 (CI parity — AGP 8.7.3 minimum).
+4. `echo "sdk.dir=<abs path>/android-sdk" > local.properties` (gitignored) or export `ANDROID_HOME`.
+5. Run `/path/gradle-8.9/bin/gradle --no-daemon testDebugUnitTest assembleDebug --console=plain`. Sandbox JDK 21 works (CI uses Temurin 17).
+
+### 31.4 Verification (first fully verified APK of this feature line)
+
+- `testDebugUnitTest` **BUILD SUCCESSFUL** (full Android unit suite, 22 tasks) and `assembleDebug` **BUILD SUCCESSFUL** (35 tasks).
+- Artifact: `app-debug.apk`, 16,836,414 bytes, **SHA-256 `978e5cae742137a0bbb8727f833d1b7b4f4771cc435ea60085dcb14dd8eb0320`** (applicationId com.goldai.analyst.test, versionName 0.1.1-test, debug-signed). Session copy kept as `PADRA-debug-0.1.1-test.apk`.
+- Known-harmless warnings only (Compose `Divider` deprecations, actions Node 20 notices).
+
+### 31.5 Install link (user request honored — with honest caveats)
+
+- CI on this branch now publishes a public GitHub Release per green run (tag `apk-<run_number>`, asset `PADRA-debug.apk` + `.sha256`); stable direct link: `https://github.com/ali321heydari-jpg/Goldai-/releases/latest/download/PADRA-debug.apk`.
+- Caveats stated to the user: DEBUG build (install via «منابع ناشناس»), educational read-only product, no trading of any kind, learning stats carry the not-calibrated label (§29.3). This supersedes the old filename+SHA-256-only policy: the user explicitly requested the link and the build is now compile+test verified end to end.
+- The commit that fixes the two compile bugs is what makes CI green for the FIRST time; run 646 (pre-fix) is the historical proof of the failure.
+
+### 31.6 Next steps
+
+1. Room-backed `SignalJournalStore` (decision C) is now implementable IN-sandbox (SDK + ksp available) — no longer needs a future "SDK-capable session".
+2. Release signing + versioned versionName bumps when the user asks for a stable install line.
+3. Decision D calibration: HistoricalReplayEngine backtests of media strategies on stored candles → offline versioned weights (decision 3 completion).

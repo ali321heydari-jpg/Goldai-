@@ -858,7 +858,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         providers = signal.acceptedProviders.map { it.name },
                                         providerSummary = signal.votes.joinToString(" • ") { v ->
-                                            AiSignalIntegrator.providerLabel(v.provider.toProviderMode()) + ": " + AiSignalIntegrator.biasLabel(v.bias)
+                                            AiSignalIntegrator.providerLabel(v.provider) + ": " + AiSignalIntegrator.biasLabel(v.bias)
                                         },
                                         evidence = listOf(signal.rationale),
                                         abstentionReasons = signal.abstentionReasons,
@@ -912,10 +912,10 @@ class MainActivity : ComponentActivity() {
                                 val client = PadraImageAnalysisGatewayClient(gatewayUrl, { token })
                                 sources.take(ImagePayloadPreparer.MAX_IMAGES_PER_RUN).forEachIndexed { index, bitmap ->
                                     out.add(unitNoun + " " + (index + 1) + ":")
-                                    val encoded = ImagePayloadPreparer.encodeToFit { quality ->
+                                    val encoded = ImagePayloadPreparer.encodeToFit(encoder = { quality ->
                                         val bos = java.io.ByteArrayOutputStream()
                                         if (bitmap.compress(Bitmap.CompressFormat.JPEG, quality, bos)) bos.toByteArray() else ByteArray(0)
-                                    }
+                                    })
                                     if (encoded == null) {
                                         out.add("ارسال انجام نشد: حتی با کمترین کیفیت داخل سقف ۲ مگابایت جا نشد.")
                                         return@forEachIndexed
