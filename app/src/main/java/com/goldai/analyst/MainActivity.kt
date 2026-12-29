@@ -522,10 +522,22 @@ class MainActivity : ComponentActivity() {
 
     // Live HivaEx mazaneh feed: strictly read-only bars polling with the user's own
     // session token (never any order/portfolio/trading endpoint — standing rule §20.2).
-    val hivaexTokenConfigured = (connectionPrefs.getString("hivaex_access_token", "") ?: "").isNotBlank()
+    val hivaexTokenConfigured = (connectionPrefs.getString("hivaex_access_token", "") ?: "").isNotBlank() || (connectionPrefs.getString("hivaex_refresh_token", "") ?: "").isNotBlank()
     LaunchedEffect(hivaexTokenConfigured, connectionSettingsSavedAt, market, timeframe) {
         if (!hivaexTokenConfigured) return@LaunchedEffect
         if (market != "مظنه آب‌شده") return@LaunchedEffect
+        // Restore the access session from a saved refresh token after app restart.
+        // The existing HivaEx read-only candle adapter and polling remain unchanged.
+        val currentAccessToken = (connectionPrefs.getString("hivaex_access_token", "") ?: "").trim()
+        if (currentAccessToken.isBlank()) {
+            val refreshToken = (connectionPrefs.getString("hivaex_refresh_token", "") ?: "").trim()
+            val renewed = withContext(Dispatchers.IO) { refreshHivaexSession(refreshToken) }
+            if (renewed == null) {
+                liveMazanehStatus = "نشست HivaEx ذخیره‌شده قابل تازه‌سازی نیست؛ توکن نشست را در تنظیمات اتصال دوباره ذخیره کن."
+                return@LaunchedEffect
+            }
+            connectionPrefs.edit().putString("hivaex_access_token", renewed.first).putString("hivaex_refresh_token", renewed.second).apply()
+        }
         val providerTimeframe = when (timeframe) {
             "۱ دقیقه" -> MarketTimeframe.M1
             "۵ دقیقه" -> MarketTimeframe.M5
@@ -721,6 +733,21 @@ class MainActivity : ComponentActivity() {
             timeframe = selectedAnalysisTimeframe,
             nowMillis = System.currentTimeMillis(),
             dataAsOfMillis = analysisDataAsOf,
+            maxDataAgeMillis = maxOf(
+                OfflineTechnicalAnalysisEngine.DEFAULT_MAX_DATA_AGE_MILLIS,
+                selectedAnalysisTimeframe.durationMillis * 2
+            )
+        )
+    } else null
+    // The simultaneous mazaneh panel must always analyze its own HivaEx candles,
+    // independently of the market selected in the primary dashboard.
+    val mazanehAnalysisDataAsOf = liveMazanehCandles.lastOrNull()?.timestampMillis
+    val mazanehOfflineAnalysis = if (liveMazanehCandles.isNotEmpty() && mazanehAnalysisDataAsOf != null) {
+        OfflineTechnicalAnalysisEngine.analyze(
+            closedCandles = liveMazanehCandles,
+            timeframe = selectedAnalysisTimeframe,
+            nowMillis = System.currentTimeMillis(),
+            dataAsOfMillis = mazanehAnalysisDataAsOf,
             maxDataAgeMillis = maxOf(
                 OfflineTechnicalAnalysisEngine.DEFAULT_MAX_DATA_AGE_MILLIS,
                 selectedAnalysisTimeframe.durationMillis * 2
@@ -1307,7 +1334,7 @@ class MainActivity : ComponentActivity() {
                     Text("مظنه آب‌شده",fontWeight=FontWeight.SemiBold)
                     val mazanehCandles = csvDatasetsByMarket["مظنه آب‌شده"]
                     if (liveMazanehCandles.isNotEmpty()) {
-                        CandleChart(liveMazanehCandles)
+                        LiveSignalChart(liveMazanehCandles, mazanehOfflineAnalysis)
                         Text(liveMazanehStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.primary)
                     } else if (mazanehCandles.isNullOrEmpty()) Text("دادهٔ تاریخی مظنه هنوز وارد نشده است؛ با ذخیرهٔ توکن نشست در «تنظیمات اتصال»، نمودار زنده اینجا نمایش داده می‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(mazanehCandles)
                     Text("اونس جهانی XAU/USD",fontWeight=FontWeight.SemiBold)
@@ -1380,7 +1407,7 @@ class MainActivity : ComponentActivity() {
                         }
                         MetricRow("وضعیت بازار (اعلام منبع)", marketSessionLabel(liveXauSession))
                         MetricRow("فاصلهٔ فعلی دریافت داده", "${liveXauPollDelaySeconds} ثانیه")
-                        CandleChart(liveXauCandles)
+                        LiveSignalChart(liveXauCandles, offlineAnalysis)
                         Text(liveXauStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                         Text("منبع قیمت اونس: Biquote (قیمت شاخصی MT5/CFD، نه نرخ رسمی بازار نقدی). به‌روزرسانی دوره‌ای ۳۰ ثانیه‌ای؛ در خطای شبکه افزایش تدریجی تا ۴۸۰ ثانیه و در بازار بسته ۱۲۰ ثانیه. کندل باز حذف می‌شود.",fontSize=10.sp,color=MaterialTheme.colorScheme.tertiary)
                     } else if (market == "اونس جهانی XAU/USD") {
@@ -1388,8 +1415,13 @@ class MainActivity : ComponentActivity() {
                         Text(liveXauStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.tertiary)
                         Text("تا دریافت پاسخ معتبر منبع، دادهٔ ساختگی به‌جای قیمت زنده نمایش داده نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
                     } else {
-                        CandleChart(chartCandles)
-                        Text(if (csvImportedCandles == null) "نمودار کندلی با دادهٔ ساختگی Demo نمایش داده می‌شود؛ این داده قیمت بازار نیست." else "نمودار از ${chartCandles.size} کندل فایل تاریخی واردشده ساخته شده است. تایم‌فریم انتخابی به‌تنهایی داده را بازنمونه‌گیری نمی‌کند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                        if (market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty()) {
+                            LiveSignalChart(chartCandles, offlineAnalysis)
+                            Text(liveMazanehStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                        } else {
+                            CandleChart(chartCandles)
+                            Text(if (csvImportedCandles == null) "نمودار کندلی با دادهٔ ساختگی Demo نمایش داده می‌شود؛ این داده قیمت بازار نیست." else "نمودار از ${chartCandles.size} کندل فایل تاریخی واردشده ساخته شده است. تایم‌فریم انتخابی به‌تنهایی داده را بازنمونه‌گیری نمی‌کند.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                        }
                     }
                 } } }
                 item { Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1726,6 +1758,43 @@ class MainActivity : ComponentActivity() {
                 topLeft = Offset(centerX - bodyWidth / 2f, bodyTop),
                 size = Size(bodyWidth, bodyHeight)
             )
+        }
+    }
+}
+
+@Composable private fun LiveSignalChart(
+    candles: List<Candle>,
+    analysis: com.goldai.analyst.analysis.OfflineAnalysisResult?
+) {
+    Box {
+        CandleChart(candles)
+        val current = analysis?.takeIf { it.isAvailable }
+        if (current != null) {
+            val direction = when (current.bias) {
+                OfflineDirectionalBias.BULLISH -> "صعودی"
+                OfflineDirectionalBias.BEARISH -> "نزولی"
+                OfflineDirectionalBias.NEUTRAL -> "خنثی / انتظار"
+            }
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Column(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("تحلیل محلی: $direction", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("قدرت قواعد: ${"%.0f%%".format(current.ruleStrength * 100.0)}", fontSize = 10.sp)
+                    current.nearestSupport?.let { Text("حمایت تقریبی: ${"%.2f".format(it)}", fontSize = 10.sp, color = Color(0xFF26A69A)) }
+                    current.nearestResistance?.let { Text("مقاومت تقریبی: ${"%.2f".format(it)}", fontSize = 10.sp, color = Color(0xFFEF5350)) }
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("تحلیل محلی در انتظار دادهٔ کافی و تازه است", modifier = Modifier.padding(8.dp), fontSize = 10.sp)
+            }
         }
     }
 }

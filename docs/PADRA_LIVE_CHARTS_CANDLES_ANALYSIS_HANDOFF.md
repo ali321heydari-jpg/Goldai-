@@ -825,3 +825,22 @@ Both bugs were invisible in the JVM harnesses (they only compile the pure layers
 1. Decision D: HistoricalReplayEngine backtests of the named media strategies on stored candles → offline versioned weight config (completes decision 3; the journal Room DB is now the data source).
 2. Critic v2 + per-provider weights (decision 2) — blocked ONLY on the user's gateway keys (§32.1 guide above).
 3. Release signing + versionName bump when the user wants a stable install line.
+
+## 33. Follow-up implementation checkpoint — 2026-12-29
+
+Branch: `feature/padra-auto-refresh-chart-signal` (created from the previously reviewed head `e0d7143115212583ca6d2d5a929a38b9d43afae2`).
+
+- HivaEx startup now accepts either a saved access token or a saved refresh token as a reason to start session restoration. If the access token is missing after an app restart, the app calls the existing HivaEx refresh-token endpoint once and stores the rotated pair before starting the existing read-only candle polling loop.
+- The existing HivaEx adapter, GET-only market-data endpoint, token-authenticated read-only behavior, and polling loop are preserved. No HivaEx integration is removed or replaced. A valid refresh token is still required; no login bypass is introduced.
+- The live XAU/USD and live HivaEx mazaneh chart views now show an overlay from the existing local offline analysis result when that result is available and passes freshness/quality checks: descriptive direction, rule-strength context, and approximate support/resistance. If the local engine cannot produce a current result, the overlay says it is waiting for sufficient fresh data.
+- The local analysis and signal-report pipeline already recalculates from selected validated candle data. This change surfaces its current output on the live chart; it does not claim that the external three-provider AI runs automatically.
+- Cloud image analysis still depends on the separately deployed authenticated gateway and configured provider credentials. A no-cost on-device vision model is not yet integrated; do not describe cloud image analysis as available until the gateway is configured and end-to-end tested.
+- CI must verify this branch before build/test success is claimed. No live-device or live-provider end-to-end verification is claimed by this checkpoint.
+
+
+## 34. Secondary live chart consistency — 2026-12-29
+
+- The second live HivaEx mazaneh chart panel uses the same `LiveSignalChart` component as the primary chart.
+- A review found that reusing the primary dashboard's `offlineAnalysis` could show XAU/USD analysis over mazaneh candles whenever the primary market selection was XAU/USD. This mismatch is corrected: the secondary panel now computes `mazanehOfflineAnalysis` directly from `liveMazanehCandles`, using the selected analysis timeframe and the same freshness gate.
+- The primary chart continues to use `offlineAnalysis` from its selected market. The secondary chart's analysis is now instrument-consistent and remains local/descriptive, not an external-AI verdict or an execution signal.
+- CI verification is pending for the instrument-consistency fix; no live-device or live-provider end-to-end verification is claimed.
