@@ -5,14 +5,19 @@ import kotlin.math.roundToInt
 
 /**
  * Pure, Android-free Persian renderer for the two provider assessments returned by the
- * /v1/analyze-image gateway contract. It is tolerant of every optional field and always ends
- * with the standing educational disclaimer. It never emits buy/sell instructions, entries,
- * stop-loss or take-profit — the disclaimer states this explicitly on every output.
+ * /v1/analyze-image gateway contract, plus the aggregated informational signal block produced
+ * by [MediaSignalSynthesizer]. It is tolerant of every optional field and always ends with the
+ * standing disclaimer. Per the user's explicit instruction (2026-12-29) the output DOES carry
+ * a buy/sell/wait verdict with stop-loss and take-profit ESTIMATES read from the picture —
+ * always labelled informational, estimate-grade, execution-free; the disclaimer states this
+ * explicitly on every output. The read-only hard boundary (no orders, no trading socket) is
+ * untouched.
  */
 object PadraImageAssessmentFormatter {
 
     private const val DISCLAIMER =
-        "خوانش تصویری است: قیمت زنده، قطعیت بسته‌شدن کندل‌ها و شرایط کلان را اثبات نمی‌کند و سیگنال خرید/فروش یا حد سود/ضرر نیست."
+        "این سیگنال فقط آموزشی و اطلاع‌رسانی است: از روی تصویر برآورد شده، قیمت زنده را اثبات نمی‌کند، " +
+            "سفارشی ثبت نمی‌کند و باید پیش از هر تصمیم با دادهٔ زنده، تایم‌فریم بالاتر و مدیریت ریسک تأیید شود."
 
     private const val PRICE_NOT_READABLE = "قیمت خوانایی در تصویر یافت نشد."
 
@@ -92,6 +97,70 @@ object PadraImageAssessmentFormatter {
         return (0 until array.length())
             .mapNotNull { index -> array.optString(index).trim().takeIf { it.isNotBlank() } }
             .take(cap)
+    }
+
+    /** Unit label per instrument code for level rendering (empty → unit omitted). */
+    fun unitLabel(instrumentCode: String): String = when (instrumentCode) {
+        "XAUUSD" -> "دلار/اونس"
+        "GOLD18_IR", "MELTED_GOLD_IR" -> "تومان/گرم"
+        else -> ""
+    }
+
+    /** Formats one price with Persian digits, Persian separators and the instrument unit. */
+    fun formatPrice(value: Double, unit: String): String {
+        val ascii = String.format(java.util.Locale.US, "%,.2f", value)
+        val persian = buildString {
+            ascii.forEach { ch ->
+                when (ch) {
+                    in '0'..'9' -> append(('۰' + (ch - '0')))
+                    ',' -> append('٬')
+                    '.' -> append('٫')
+                    else -> append(ch)
+                }
+            }
+        }
+        return if (unit.isBlank()) persian else "$persian $unit"
+    }
+
+    /**
+     * Renders the aggregated media signal (verdict + strategy + entry/SL/TP estimates) as the
+     * FIRST block of the media report. Invalid results render their validation errors instead
+     * of pretending success; the disclaimer closes every block.
+     */
+    fun formatSignalBlock(
+        result: com.goldai.analyst.media.MediaSignalSynthesizer.MediaSignalResult,
+        instrumentCode: String
+    ): List<String> {
+        val lines = mutableListOf<String>()
+        lines.add("── سیگنال اطلاع‌رسانی جمع‌بندی‌شده ──")
+        lines.add("جهت نهایی: " + MediaSignalSynthesizer.persianDirection(result.direction))
+        lines.add("استراتژی: " + result.strategyLabel)
+        lines.add("هم‌خوانی منابع: " + result.agreementSummary)
+        val unit = unitLabel(instrumentCode)
+        val errors = result.validationErrors()
+        if (errors.isNotEmpty()) {
+            lines.add("سیگنال معتبر نیست و نمایش داده نمی‌شود:")
+            errors.forEach { lines.add("! $it") }
+            lines.add(DISCLAIMER)
+            return lines
+        }
+        result.referencePrice?.let { lines.add("قیمت مرجع (ورود فرضی): " + formatPrice(it, unit)) }
+        if (result.direction == MediaSignalSynthesizer.MediaSignalDirection.BUY ||
+            result.direction == MediaSignalSynthesizer.MediaSignalDirection.SELL
+        ) {
+            result.stopLoss?.let { lines.add("حد ضرر: " + formatPrice(it, unit)) }
+            result.takeProfit1?.let { lines.add("حد سود اول: " + formatPrice(it, unit)) }
+            result.takeProfit2?.let { lines.add("حد سود دوم: " + formatPrice(it, unit)) }
+            result.riskRewardRatio?.let {
+                lines.add("نسبت سود به ضرر: " + toPersianDigits(String.format(java.util.Locale.US, "%.2f", it)))
+            }
+            lines.add("مبنای سطوح: " + result.levelsBasis)
+        }
+        result.evidence.take(6).forEach { lines.add("• $it") }
+        result.conflictingEvidence.take(3).forEach { lines.add("! تعارض: $it") }
+        result.abstentionReasons.take(4).forEach { lines.add("— دلیل صرف‌نظر: $it") }
+        lines.add(DISCLAIMER)
+        return lines
     }
 
     /** Renders possibleLevels objects as single Persian lines with confidence in Persian digits. */

@@ -628,3 +628,46 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 - **Media-wiring rebuild DONE — 13/13 JVM tests green** (§26.2), `MainActivity.runImageAnalysis` wired mirroring the §23.5 pattern.
 - Next autonomous item per the approved order: **C — Room persistence** (live candles + signal journal incl. rejected signals and provider votes), then D wiring. B waits for the user's keys.
 - PR #7 remains OPEN DRAFT, untouched. Install-link policy unchanged.
+
+---
+
+## 28. Checkpoint — MANDATORY SIGNALS ON ALL THREE MEDIA (buy/sell/wait + SL/TP) — 2026-12-29
+
+### 28.1 User instruction (verbatim) and scope
+
+- User (Persian): «چه روی چارت زنده چه فیلم چه عکس حتما تحلیل تکنیکال بشه از اندیکاتور ها استفاده بشه و از بهترین استراتژی های روز ترید دنیا استفاده بشه و سیگنال خرید یا فروش یا صبر کردن بده به همراه حد سود و ضرر حتما» — on live chart AND video AND photo: technical analysis is mandatory, indicators must be used, the best current trading strategies must be used, and a BUY / SELL / WAIT signal with take-profit and stop-loss levels must be given.
+- Scope found against the repo: the LIVE-CHART path already delivers exactly this (§23: candles → local engine + three-AI consensus → AiConsensusSignal v1 with TP1/TP2/SL, Persian labels, validation invariants). The gap was the MEDIA paths: the rebuilt image layer (§26.2/§27) explicitly refused verdicts/levels, and video was frame-extraction only. This checkpoint closes that gap for photo AND video while leaving the candle path untouched.
+
+### 28.2 EXPLICIT SUPERSESSION of the old "never emits signals" spec — hard boundary UNCHANGED
+
+- The §26.2 formatter rule «never emits buy/sell instructions, entries, stop-loss or take-profit» and its old disclaimer (…سیگنال خرید/فروش یا حد سود/ضرر نیست…) are SUPERSEDED BY THIS EXPLICIT USER INSTRUCTION. The media output now carries an informational verdict trio (خرید/فروش/انتظار) with estimate-grade SL/TP levels read from the picture, and the disclaimer states: informational/educational only, image-derived, no live-price proof, no order is placed, must be confirmed with live data + higher timeframe + risk management.
+- THE HARD BOUNDARY IS ABSOLUTE AND UNTOUCHED: no `/ws/{n}/trading/` call, no order execution, no account access, no trade automation anywhere. Signals are analysis text — the §20.2 read-only rule stands. Decision 3 (no 0–100 score before calibration) is also untouched: the verdict is a three-state classification with evidence + invalidation reasons, never a fabricated precision score; calibration later attaches calibrated weights to THIS signal ledger (C/D work).
+
+### 28.3 New pure layer — `MediaSignalSynthesizer` (media/MediaSignalSynthesizer.kt)
+
+- Deterministic, Android-free, mirrors §23 semantics. Input: the structured provider assessments of one image (or one video frame) — trend votes, visiblePriceText, possibleLevels.
+- Tolerant numeric parser `parsePriceText`: Persian/Arabic digits, ٫/٬ separators, commas, currency symbols, labels like «حمایت ۲۳۳۸»; first number wins; null otherwise (a price is never fabricated).
+- Verdict per image: provider trend votes; UP-vs-DOWN conflict → WAIT with the conflict recorded (never picks a side — §23 rule); no readable reference price → WAIT; no valid assessment → WAIT.
+- NAMED STRATEGIES (the "best strategies" requirement, regime-based canonical set): «ادامهٔ روند صعودی/نزولی پس از اصلاح» (trend continuation after pullback), «شکست مقاومت/حمایت» (breakout, detected from a level within 0.5% on the winning side), «برگشت از سقف/کف محدوده (برگشت میانگین)» (range-edge mean reversion, actionable only in the 25% edge bands), otherwise WAIT («انتظار در میانهٔ محدوده» / «انتظار ساختار واضح‌تر»).
+- LEVEL MATH (BUY; SELL is an exact mirror — SL on the losing side, targets on the winning side): SL = nearest seen support − 0.25% buffer, floored at 0.4% distance, abstention if the nearest support sits > 4% away (fallback SL = 1% of reference when no level seen); TP1/TP2 = nearest valid resistances (targets closer than 10% of risk rejected as noise), else 1.5R / 3R fallbacks (R = risk) — matching §23's ATR multiples in R-units since an image has no ATR. Risk gate: TP1 must keep RR ≥ 0.5 or the unit abstains honestly with the computed ratio stated.
+- CROSS-IMAGE/FRAME AGGREGATION: any BUY-vs-SELL split → WAIT; actionable direction must be the MAJORITY of valid units (else «فقط X از Y منبع شرایط اقدام داد»); levels = median (true midpoint for even counts) of agreeing units; agreement summary in Persian digits.
+- `MediaSignalResult.validationErrors()` mirrors the §23 AiConsensusSignal invariants (SL<ref<TP1≤TP2 for BUY, mirrored for SELL, WAIT/UNAVAILABLE must carry abstention reasons); invalid aggregates degrade to WAIT instead of pretending success.
+- Persian digits everywhere in user-facing strings (`persianDigits`), ASCII only inside numeric fields the formatter re-renders.
+
+### 28.4 Formatter + MainActivity wiring
+
+- `PadraImageAssessmentFormatter.formatSignalBlock(result, instrumentCode)`: renders the signal block FIRST in the media report — جهت نهایی / استراتژی / هم‌خوانی منابع / قیمت مرجع (ورود فرضی) / حد ضرر / حد سود اول و دوم / نسبت سود به ضرر / مبنای سطوح / شواهد / تعارض / دلایل صرف‌نظر — with prices in Persian digits + instrument unit (دلار/اونس، تومان/گرم per code). Invalid results render their validation errors; disclaimer closes every block. Old disclaimer text replaced everywhere.
+- `MainActivity`: the send loop refactored into `runMediaAnalysis(sources, unitNoun, emptyMessage)`; it now COLLECTS per-image provider assessments, synthesizes one unit per image/frame, aggregates, and PREPENDS the signal block to the report. Photo button unchanged in behavior; NEW «تحلیل و سیگنال فریم‌های ویدئو» button sends extracted video frames through the SAME path (max 3 inputs per run, 2 MiB ladder per input); frames with no valid assessment are honestly excluded from aggregation with a report line. Completion status no longer claims "سیگنال نیست" — it announces the informational signal with estimated SL/TP at the top of the report.
+- Compose wiring remains compile-unverified in this sandbox (no SDK — standing constraint); the pure layer it calls is fully tested.
+
+### 28.5 Verification
+
+- Standalone JVM harness rebuilt after the sandbox recycle had wiped `tools/jars` — all eight jars re-downloaded from Maven Central (kotlin-compiler-embeddable 2.1.0, stdlib 2.1.0, json-20240303, junit-4.13.2, hamcrest-core-1.3, trove4j, annotations-13.0, kotlinx-coroutines-core-jvm-1.8.1); recipe in `scripts/build_media_signal.sh`.
+- **37/37 tests green** in one compile+run: ImagePayloadPreparerTest 5 + MediaSignalSynthesizerTest 17 (parsing, BUY/SELL exact math incl. 2332.125/2367.875 mirrors, breakout naming, RR gate, 4% SL cap, range-edge reversion with corrected SL floor semantics and cross-range targets, conflict→WAIT, aggregation majorities/medians, validation invariants) + PadraImageAssessmentFormatterTest 15 (signal block rendering, Persian-digit pricing, WAIT and invalid blocks, unit labels, old-format regressions re-pinned to the new disclaimer).
+- Two real defects caught and fixed during testing: rangeUnit had inverted SL floor semantics (min/max swapped) and TP2 pointing at the near edge instead of the far edge; directionalUnit initially fed SELL from the wrong side lists — now BUY/SELL are exact mirrors by construction and by tests.
+
+### 28.6 Next steps
+
+1. Next autonomous item per the approved order remains **C — Room persistence** (live candles + signal journal incl. media-signal rows so calibration D can later score THIS ledger).
+2. When the user provides keys (decision 6/B): first gateway probe with the small 50-candle envelope, then critic task + envelope v2 per approved decision 2; the media AI narrative gains indicator commentary on top of the deterministic synthesizer (models still never supply prices — votes/observations only).
+3. Full Gradle suite + APK at the next SDK-capable session (install-link policy unchanged: filename + SHA-256 only).

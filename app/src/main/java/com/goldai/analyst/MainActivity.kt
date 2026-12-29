@@ -47,10 +47,12 @@ import com.goldai.analyst.media.ImagePayloadPreparer
 import com.goldai.analyst.media.MediaAsset
 import com.goldai.analyst.media.MediaAnalysisRequest
 import com.goldai.analyst.media.MediaKind
+import com.goldai.analyst.media.MediaSignalSynthesizer
 import com.goldai.analyst.media.PadraImageAssessmentFormatter
 import com.goldai.analyst.media.PadraImageAnalysisGatewayClient
 import com.goldai.analyst.media.PadraImageGatewayResult
 import com.goldai.analyst.media.PadraImageInput
+import org.json.JSONObject
 import com.goldai.analyst.market.Timeframe
 
 import android.os.Bundle
@@ -824,28 +826,27 @@ class MainActivity : ComponentActivity() {
         }
     }
     // --- Smart image analysis: screenshots of charts go to the user's own gateway, read-only. ---
-    val runImageAnalysis: () -> Unit = {
+    val runMediaAnalysis: (List<Bitmap>, String, String) -> Unit = { sources, unitNoun, emptyMessage ->
         if (!mediaAiRunning) {
             val gatewayUrl = (connectionPrefs.getString("gateway_endpoint", "") ?: "").trim()
             val identityUrl = (connectionPrefs.getString("identity_endpoint", "") ?: "").trim()
             val deviceKey = (connectionPrefs.getString("identity_device_key", "") ?: "").trim()
-            val images = previewBitmaps
             val instrumentCode = ImagePayloadPreparer.instrumentCode(market)
             val timeframeCode = ImagePayloadPreparer.timeframeCode(timeframe)
             val note = analysisNote.trim().takeIf { it.isNotBlank() }?.take(1_000)
             when {
                 gatewayUrl.isBlank() || identityUrl.isBlank() || deviceKey.isBlank() ->
-                    mediaAiStatus = "برای تحلیل هوشمند تصاویر، نشانی سرویس نشست، نشانی درگاه و کلید دستگاه را در «تنظیمات اتصال» ذخیره کن."
-                images.isEmpty() ->
-                    mediaAiStatus = "ابتدا عکس نمودار را انتخاب کن تا برای تحلیل ارسال شود."
+                    mediaAiStatus = "برای تحلیل هوشمند، نشانی سرویس نشست، نشانی درگاه و کلید دستگاه را در «تنظیمات اتصال» ذخیره کن."
+                sources.isEmpty() -> mediaAiStatus = emptyMessage
                 else -> {
                     mediaAiRunning = true
                     mediaAiReports = emptyList()
-                    val sendCount = images.size.coerceAtMost(ImagePayloadPreparer.MAX_IMAGES_PER_RUN)
-                    mediaAiStatus = "در حال ارسال " + sendCount + " تصویر به درگاه تحلیل…"
+                    val sendCount = sources.size.coerceAtMost(ImagePayloadPreparer.MAX_IMAGES_PER_RUN)
+                    mediaAiStatus = "در حال ارسال " + sendCount + " " + unitNoun + " به درگاه تحلیل…"
                     scope.launch {
                         val report: List<String> = withContext(Dispatchers.IO) {
                             val out = mutableListOf<String>()
+                            val collectedUnits = mutableListOf<List<JSONObject>>()
                             runCatching {
                                 val session = IdentitySessionClient(identityUrl, { deviceKey })
                                     .fetchSessionToken(System.currentTimeMillis())
@@ -854,14 +855,14 @@ class MainActivity : ComponentActivity() {
                                     is GatewaySessionResult.Failure -> throw IllegalStateException(session.message)
                                 }
                                 val client = PadraImageAnalysisGatewayClient(gatewayUrl, { token })
-                                images.take(ImagePayloadPreparer.MAX_IMAGES_PER_RUN).forEachIndexed { index, bitmap ->
-                                    out.add("تصویر " + (index + 1) + ":")
+                                sources.take(ImagePayloadPreparer.MAX_IMAGES_PER_RUN).forEachIndexed { index, bitmap ->
+                                    out.add(unitNoun + " " + (index + 1) + ":")
                                     val encoded = ImagePayloadPreparer.encodeToFit { quality ->
                                         val bos = java.io.ByteArrayOutputStream()
                                         if (bitmap.compress(Bitmap.CompressFormat.JPEG, quality, bos)) bos.toByteArray() else ByteArray(0)
                                     }
                                     if (encoded == null) {
-                                        out.add("ارسال انجام نشد: تصویر حتی با کمترین کیفیت داخل سقف ۲ مگابایت جا نشد.")
+                                        out.add("ارسال انجام نشد: حتی با کمترین کیفیت داخل سقف ۲ مگابایت جا نشد.")
                                         return@forEachIndexed
                                     }
                                     val input = PadraImageInput(
@@ -878,6 +879,7 @@ class MainActivity : ComponentActivity() {
                                         is PadraImageGatewayResult.Failure ->
                                             out.add("خطا: " + result.message)
                                         is PadraImageGatewayResult.Success -> {
+                                            val unitAssessments = result.response.providers.mapNotNull { it.assessment }
                                             result.response.providers.forEach { provider ->
                                                 out.addAll(
                                                     PadraImageAssessmentFormatter.format(
@@ -889,11 +891,18 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
                                             if (result.response.note.isNotBlank()) out.add("یادداشت درگاه: " + result.response.note)
+                                            if (unitAssessments.isNotEmpty()) collectedUnits.add(unitAssessments)
+                                            else out.add("ارزیابی معتبری از این " + unitNoun + " دریافت نشد؛ از جمع‌بندی سیگنال کنار گذاشته شد.")
                                         }
                                     }
                                 }
+                                if (collectedUnits.isNotEmpty()) {
+                                    val units = collectedUnits.map { MediaSignalSynthesizer.synthesizeUnit(it) }
+                                    val signal = MediaSignalSynthesizer.aggregate(units)
+                                    out.addAll(0, PadraImageAssessmentFormatter.formatSignalBlock(signal, instrumentCode))
+                                }
                             }.onFailure { error ->
-                                out.add("تحلیل تصاویر ناموفق بود: " + (error.message ?: "خطای ناشناخته"))
+                                out.add("تحلیل ناموفق بود: " + (error.message ?: "خطای ناشناخته"))
                             }
                             out
                         }
@@ -902,12 +911,14 @@ class MainActivity : ComponentActivity() {
                         mediaAiStatus = if (report.isEmpty())
                             "پاسخی از درگاه دریافت نشد."
                         else
-                            "تحلیل تصاویر کامل شد؛ گزارش زیر اطلاع‌رسانی آموزشی است و سیگنال خرید/فروش نیست."
+                            "تحلیل کامل شد؛ سیگنال اطلاع‌رسانی آموزشی با حد سود/ضرر برآوردی در بالای گزارش است."
                     }
                 }
             }
         }
     }
+    val runImageAnalysis: () -> Unit = { runMediaAnalysis(previewBitmaps, "تصویر", "ابتدا عکس نمودار را انتخاب کن تا برای تحلیل ارسال شود.") }
+    val runVideoAnalysis: () -> Unit = { runMediaAnalysis(videoFrames, "فریم", "ابتدا ویدئو انتخاب کن تا فریم‌های آن استخراج شود.") }
     Scaffold(
         topBar={CenterAlignedTopAppBar(title={Text("Padra Gold AI Analyst",fontWeight=FontWeight.Bold)})},
         bottomBar={NavigationBar { listOf("نمودار","تحلیل","مکالمه","درباره").forEach { item ->
@@ -948,7 +959,10 @@ class MainActivity : ComponentActivity() {
                 Text(mediaStatus, fontSize=12.sp, color=MaterialTheme.colorScheme.primary)
                 previewBitmaps.forEachIndexed { index, bmp -> Image(bitmap=bmp.asImageBitmap(),contentDescription="پیش‌نمایش نمودار " + (index + 1),modifier=Modifier.fillMaxWidth().heightIn(max=220.dp)) }
                 Button(onClick={runImageAnalysis()},enabled=!mediaAiRunning && previewBitmaps.isNotEmpty(),modifier=Modifier.fillMaxWidth()) {
-                    Text(if (mediaAiRunning) "در حال تحلیل تصاویر…" else "تحلیل هوشمند تصاویر (حداکثر " + ImagePayloadPreparer.MAX_IMAGES_PER_RUN + " تصویر)")
+                    Text(if (mediaAiRunning) "در حال تحلیل تصاویر…" else "تحلیل و سیگنال تصاویر (حداکثر " + ImagePayloadPreparer.MAX_IMAGES_PER_RUN + " تصویر)")
+                }
+                Button(onClick={runVideoAnalysis()},enabled=!mediaAiRunning && videoFrames.isNotEmpty(),modifier=Modifier.fillMaxWidth()) {
+                    Text(if (mediaAiRunning) "در حال تحلیل فریم‌های ویدئو…" else "تحلیل و سیگنال فریم‌های ویدئو (حداکثر " + ImagePayloadPreparer.MAX_IMAGES_PER_RUN + " فریم)")
                 }
                 Text(mediaAiStatus, fontSize=12.sp, color=MaterialTheme.colorScheme.primary)
                 if (mediaAiReports.isNotEmpty()) {
@@ -967,7 +981,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                Text("تصاویر انتخابی به درگاه تحلیل تصویر خودت ارسال می‌شوند (حداکثر " + ImagePayloadPreparer.MAX_IMAGES_PER_RUN + " تصویر، سقف هر تصویر ۲ مگابایت)؛ ویدئو فقط فریم استخراج می‌کند و تحلیل خودکار ویدئو متصل نیست؛ ورودی گفتاری از سرویس‌های گفتار دستگاه استفاده می‌کند.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
+                Text("تصاویر و فریم‌های ویدئو با همان مسیر تصویری ارسال و جمع‌بندی می‌شوند: تحلیل تکنیکال، استراتژی و سیگنال اطلاع‌رسانی خرید/فروش/انتظار با حد سود و ضرر برآوردی (حداکثر " + ImagePayloadPreparer.MAX_IMAGES_PER_RUN + " ورودی در هر اجرا، سقف هر ورودی ۲ مگابایت)؛ ورودی گفتاری از سرویس‌های گفتار دستگاه استفاده می‌کند.", fontSize=11.sp, color=MaterialTheme.colorScheme.secondary)
                 Divider()
                 Text("خلاصه درخواست تحلیل",fontWeight=FontWeight.SemiBold)
                 Text("بازار: " + market + " • تایم‌فریم: " + timeframe,fontSize=12.sp)

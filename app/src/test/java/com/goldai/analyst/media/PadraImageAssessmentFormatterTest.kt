@@ -9,7 +9,8 @@ import org.junit.Test
 class PadraImageAssessmentFormatterTest {
 
     private val disclaimer =
-        "خوانش تصویری است: قیمت زنده، قطعیت بسته‌شدن کندل‌ها و شرایط کلان را اثبات نمی‌کند و سیگنال خرید/فروش یا حد سود/ضرر نیست."
+        "این سیگنال فقط آموزشی و اطلاع‌رسانی است: از روی تصویر برآورد شده، قیمت زنده را اثبات نمی‌کند، " +
+            "سفارشی ثبت نمی‌کند و باید پیش از هر تصمیم با دادهٔ زنده، تایم‌فریم بالاتر و مدیریت ریسک تأیید شود."
 
     private fun fullAssessment(): JSONObject {
         val levels = JSONArray()
@@ -113,5 +114,71 @@ class PadraImageAssessmentFormatterTest {
         assertTrue(lines.contains("قیمت خوانایی در تصویر یافت نشد."))
         assertTrue(lines.none { it.startsWith("سطح احتمالی") || it.startsWith("؟") || it.startsWith("—") })
         assertEquals(disclaimer, lines.last())
+    }
+
+    // ---------- signal block (informational BUY/SELL/WAIT with SL/TP estimates) ----------
+
+    private fun buyResult(): MediaSignalSynthesizer.MediaSignalResult {
+        val unit = MediaSignalSynthesizer.synthesizeUnit(
+            listOf(
+                JSONObject().put("trend", "UP").put("visiblePriceText", "2350.00")
+                    .put(
+                        "possibleLevels", JSONArray()
+                            .put(JSONObject().put("label", "حمایت").put("priceText", "2338.00"))
+                            .put(JSONObject().put("label", "مقاومت").put("priceText", "2366.00"))
+                            .put(JSONObject().put("label", "مقاومت").put("priceText", "2380.00"))
+                    )
+            )
+        )
+        return MediaSignalSynthesizer.aggregate(listOf(unit))
+    }
+
+    @Test
+    fun `signal block renders buy verdict with sl and tp in persian digits`() {
+        val lines = PadraImageAssessmentFormatter.formatSignalBlock(buyResult(), "XAUUSD")
+        assertTrue(lines.contains("── سیگنال اطلاع‌رسانی جمع‌بندی‌شده ──"))
+        assertTrue(lines.contains("جهت نهایی: خرید"))
+        assertTrue(lines.contains("استراتژی: ادامهٔ روند صعودی پس از اصلاح"))
+        assertTrue(lines.any { it.startsWith("قیمت مرجع (ورود فرضی): ۲٬۳۵۰٫۰۰ دلار/اونس") })
+        assertTrue(lines.any { it.startsWith("حد ضرر: ۲٬۳۳۲٫۱۳") })
+        assertTrue(lines.any { it.startsWith("حد سود اول: ۲٬۳۶۶٫۰۰") })
+        assertTrue(lines.any { it.startsWith("حد سود دوم: ۲٬۳۸۰٫۰۰") })
+        assertTrue(lines.any { it.startsWith("نسبت سود به ضرر: ۰") })
+        assertTrue(lines.none { it.startsWith("حد ضرر: 2") || it.startsWith("حد سود اول: 2") || it.startsWith("قیمت مرجع: 2") })
+        assertEquals(disclaimer, lines.last())
+    }
+
+    @Test
+    fun `signal block for wait shows abstention reasons without levels`() {
+        val waiting = MediaSignalSynthesizer.synthesizeUnit(listOf(JSONObject().put("trend", "UNCLEAR")))
+        val result = MediaSignalSynthesizer.aggregate(listOf(waiting))
+        val lines = PadraImageAssessmentFormatter.formatSignalBlock(result, "GOLD18_IR")
+        assertTrue(lines.contains("جهت نهایی: انتظار"))
+        assertTrue(lines.any { it.startsWith("— دلیل صرف‌نظر: ") })
+        assertTrue(lines.none { it.startsWith("حد ضرر:") })
+        assertEquals(disclaimer, lines.last())
+    }
+
+    @Test
+    fun `signal block renders validation errors instead of invalid levels`() {
+        val broken = MediaSignalSynthesizer.MediaSignalResult(
+            direction = MediaSignalSynthesizer.MediaSignalDirection.BUY,
+            strategyLabel = "تست", referencePrice = 100.0, stopLoss = 101.0,
+            takeProfit1 = 102.0, takeProfit2 = 103.0, riskRewardRatio = 1.0,
+            levelsBasis = "تست", agreementSummary = "تست", evidence = emptyList(),
+            conflictingEvidence = emptyList(), abstentionReasons = emptyList(),
+            unitCount = 1, actionableCount = 1, disclaimer = MediaSignalSynthesizer.DISCLAIMER
+        )
+        val lines = PadraImageAssessmentFormatter.formatSignalBlock(broken, "XAUUSD")
+        assertTrue(lines.any { it.contains("سیگنال معتبر نیست") })
+        assertTrue(lines.none { it.startsWith("حد ضرر:") })
+        assertEquals(disclaimer, lines.last())
+    }
+
+    @Test
+    fun `unit labels follow the instrument code`() {
+        assertEquals("دلار/اونس", PadraImageAssessmentFormatter.unitLabel("XAUUSD"))
+        assertEquals("تومان/گرم", PadraImageAssessmentFormatter.unitLabel("MELTED_GOLD_IR"))
+        assertEquals("", PadraImageAssessmentFormatter.unitLabel("UNKNOWN"))
     }
 }
