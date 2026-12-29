@@ -739,6 +739,21 @@ class MainActivity : ComponentActivity() {
             )
         )
     } else null
+    // The simultaneous mazaneh panel must always analyze its own HivaEx candles,
+    // independently of the market selected in the primary dashboard.
+    val mazanehAnalysisDataAsOf = liveMazanehCandles.lastOrNull()?.timestampMillis
+    val mazanehOfflineAnalysis = if (liveMazanehCandles.isNotEmpty() && mazanehAnalysisDataAsOf != null) {
+        OfflineTechnicalAnalysisEngine.analyze(
+            closedCandles = liveMazanehCandles,
+            timeframe = selectedAnalysisTimeframe,
+            nowMillis = System.currentTimeMillis(),
+            dataAsOfMillis = mazanehAnalysisDataAsOf,
+            maxDataAgeMillis = maxOf(
+                OfflineTechnicalAnalysisEngine.DEFAULT_MAX_DATA_AGE_MILLIS,
+                selectedAnalysisTimeframe.durationMillis * 2
+            )
+        )
+    } else null
     val liveDataQuality = if (analysisCandles.isNotEmpty()) {
         MarketDataQualityGate.evaluate(
             candles = analysisCandles,
@@ -1319,7 +1334,7 @@ class MainActivity : ComponentActivity() {
                     Text("مظنه آب‌شده",fontWeight=FontWeight.SemiBold)
                     val mazanehCandles = csvDatasetsByMarket["مظنه آب‌شده"]
                     if (liveMazanehCandles.isNotEmpty()) {
-                        LiveSignalChart(liveMazanehCandles, offlineAnalysis)
+                        LiveSignalChart(liveMazanehCandles, mazanehOfflineAnalysis)
                         Text(liveMazanehStatus,fontSize=11.sp,color=MaterialTheme.colorScheme.primary)
                     } else if (mazanehCandles.isNullOrEmpty()) Text("دادهٔ تاریخی مظنه هنوز وارد نشده است؛ با ذخیرهٔ توکن نشست در «تنظیمات اتصال»، نمودار زنده اینجا نمایش داده می‌شود.",fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) else CandleChart(mazanehCandles)
                     Text("اونس جهانی XAU/USD",fontWeight=FontWeight.SemiBold)
