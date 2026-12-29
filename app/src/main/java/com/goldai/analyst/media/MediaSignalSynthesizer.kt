@@ -43,6 +43,9 @@ object MediaSignalSynthesizer {
     const val TP1_R: Double = 1.5
     const val TP2_R: Double = 3.0
 
+    /** Default actionable-majority floor; raised by the self-improvement engine when strategies underperform. */
+    const val DEFAULT_AGREEMENT_FLOOR: Double = 0.5
+
     const val DISCLAIMER =
         "این سیگنال فقط آموزشی و اطلاع‌رسانی است: از روی تصویر برآورد شده، قیمت زنده را اثبات نمی‌کند، " +
             "سفارشی ثبت نمی‌کند و باید پیش از هر تصمیم با دادهٔ زنده، تایم‌فریم بالاتر و مدیریت ریسک تأیید شود."
@@ -417,9 +420,13 @@ object MediaSignalSynthesizer {
     /**
      * Aggregates per-unit results into ONE final signal. Any BUY-vs-SELL split across units
      * degrades to WAIT (never picks a side); the actionable direction must also be the majority
-     * of valid units; levels are the median of the agreeing units.
+     * of valid units under [agreementFloor] (raised by the self-improvement engine after weak
+     * outcomes); levels are the median of the agreeing units.
      */
-    fun aggregate(units: List<MediaSignalUnitResult>): MediaSignalResult {
+    fun aggregate(
+        units: List<MediaSignalUnitResult>,
+        agreementFloor: Double = DEFAULT_AGREEMENT_FLOOR
+    ): MediaSignalResult {
         val valid = units.filter { it.direction != MediaSignalDirection.UNAVAILABLE }
         val buys = valid.filter { it.direction == MediaSignalDirection.BUY }
         val sells = valid.filter { it.direction == MediaSignalDirection.SELL }
@@ -461,7 +468,8 @@ object MediaSignalSynthesizer {
         if (actionable.isEmpty()) {
             return finalWait("انتظار ساختار واضح‌تر", emptyList())
         }
-        if (actionable.size < ceil(valid.size / 2.0)) {
+        val floor = agreementFloor.coerceIn(DEFAULT_AGREEMENT_FLOOR, 0.9)
+        if (actionable.size < ceil(valid.size * floor)) {
             return finalWait(
                 "انتظار ساختار واضح‌تر",
                 listOf(

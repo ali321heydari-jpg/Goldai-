@@ -39,7 +39,12 @@ import com.goldai.analyst.market.Timeframe as MarketTimeframe
 import com.goldai.analyst.signal.AlertDecision
 import com.goldai.analyst.signal.AlertDeduplicator
 import com.goldai.analyst.signal.AlertEvent
+import com.goldai.analyst.signal.InMemorySignalJournalStore
+import com.goldai.analyst.signal.SelfImprovementEngine
 import com.goldai.analyst.signal.SignalAvailability
+import com.goldai.analyst.signal.SignalJournalContracts
+import com.goldai.analyst.signal.SignalJournalEntry
+import com.goldai.analyst.signal.SignalJournalManager
 import com.goldai.analyst.signal.SignalReport
 import com.goldai.analyst.signal.SignalReportFactory
 import com.goldai.analyst.media.FrameTimestamp
@@ -240,6 +245,7 @@ class MainActivity : ComponentActivity() {
     var mediaAiRunning by remember { mutableStateOf(false) }
     var mediaAiStatus by remember { mutableStateOf("تحلیل هوشمند تصاویر هنوز اجرا نشده است.") }
     var mediaAiReports by remember { mutableStateOf<List<String>>(emptyList()) }
+    var learningLines by remember { mutableStateOf<List<String>>(emptyList()) }
     val marketRegistry = remember { MarketDatasetRegistry() }
     val alertDeduplicator = remember { AlertDeduplicator() }
     var lastSignalReport by remember { mutableStateOf<SignalReport?>(null) }
@@ -250,6 +256,17 @@ class MainActivity : ComponentActivity() {
     var chatDraft by remember { mutableStateOf("") }
     val chatGreeting = "سلام. من دستیار محلی PADRA هستم. می‌توانم راهنمای برنامه و خلاصهٔ گزارش CSV را ارائه کنم. اتصال گفت‌وگوی هوش مصنوعی آنلاین هنوز فعال نیست."
     val chatPreferences = remember { context.getSharedPreferences("padra_local_chat", Context.MODE_PRIVATE) }
+    // --- Self-improvement ledger (user requirement 2026-12-29): every signal recorded, later
+    // --- resolved against closed candles, lessons tighten the agreement gate. Read-only.
+    val journalPrefs = remember { context.getSharedPreferences("padra_signal_journal", Context.MODE_PRIVATE) }
+    val signalJournal = remember {
+        val manager = SignalJournalManager(InMemorySignalJournalStore(), { System.currentTimeMillis() })
+        manager.restoreFrom(journalPrefs.getString("journal_rows", "") ?: "")
+        manager
+    }
+    val persistJournal: () -> Unit = {
+        journalPrefs.edit().putString("journal_rows", signalJournal.toJson()).apply()
+    }
     val restoredChat = remember {
         runCatching {
             val raw = chatPreferences.getString("history", null)
@@ -467,6 +484,8 @@ class MainActivity : ComponentActivity() {
                         allCandlesClosed = true
                     )
                     if (write.accepted && write.snapshot != null) {
+                        val newlyResolved = signalJournal.resolveWith(write.snapshot.candles, datasetKey.instrument.name)
+                        if (newlyResolved.isNotEmpty()) persistJournal()
                         liveXauQuote = quote
                         liveXauCandles = write.snapshot.candles
                         pollDelayMillis =
@@ -547,6 +566,8 @@ class MainActivity : ComponentActivity() {
                         allCandlesClosed = true
                     )
                     if (write.accepted && write.snapshot != null) {
+                        val newlyResolved = signalJournal.resolveWith(write.snapshot.candles, datasetKey.instrument.name)
+                        if (newlyResolved.isNotEmpty()) persistJournal()
                         liveMazanehQuote = quote
                         liveMazanehCandles = write.snapshot.candles
                         pollDelayMillis = successDelayMillis
@@ -810,6 +831,40 @@ class MainActivity : ComponentActivity() {
                                     aiStatus = "اجرای درگاه ناموفق بود: ${run.failure}"
                                 } else {
                                     aiSignal = signal
+                                    // Record the live-candle consensus signal in the self-improvement ledger.
+                                    val journalEntry = SignalJournalEntry(
+                                        journalId = "",
+                                        source = SignalJournalContracts.JournalSource.LIVE_CANDLES,
+                                        instrument = instrument.name,
+                                        timeframe = timeframeForRun.name,
+                                        createdAtMillis = signal.generatedAtMillis,
+                                        direction = when (signal.direction) {
+                                            com.goldai.analyst.analysis.AnalysisDirection.BUY -> SignalJournalContracts.JournalDirection.BUY
+                                            com.goldai.analyst.analysis.AnalysisDirection.SELL -> SignalJournalContracts.JournalDirection.SELL
+                                            com.goldai.analyst.analysis.AnalysisDirection.WAIT -> SignalJournalContracts.JournalDirection.WAIT
+                                            com.goldai.analyst.analysis.AnalysisDirection.UNAVAILABLE -> SignalJournalContracts.JournalDirection.UNAVAILABLE
+                                        },
+                                        strategyLabel = "اجماع چندمنبعی چارت زنده",
+                                        referencePrice = signal.referencePrice,
+                                        stopLoss = signal.stopLoss,
+                                        takeProfit1 = signal.takeProfits.getOrNull(0),
+                                        takeProfit2 = signal.takeProfits.getOrNull(1),
+                                        riskRewardRatio = signal.referencePrice?.let { ref ->
+                                            signal.stopLoss?.let { sl -> signal.takeProfits.firstOrNull()?.let { tp1 ->
+                                                val risk = if (signal.direction == com.goldai.analyst.analysis.AnalysisDirection.SELL) sl - ref else ref - sl
+                                                val reward = if (signal.direction == com.goldai.analyst.analysis.AnalysisDirection.SELL) ref - tp1 else tp1 - ref
+                                                if (risk > 0) reward / risk else null
+                                            } }
+                                        },
+                                        providers = signal.acceptedProviders.map { it.name },
+                                        providerSummary = signal.votes.joinToString(" • ") { v ->
+                                            AiSignalIntegrator.providerLabel(v.provider.toProviderMode()) + ": " + AiSignalIntegrator.biasLabel(v.bias)
+                                        },
+                                        evidence = listOf(signal.rationale),
+                                        abstentionReasons = signal.abstentionReasons,
+                                        conflictingEvidence = signal.conflictingEvidence
+                                    )
+                                    if (signalJournal.record(journalEntry) != null) persistJournal()
                                     aiStatus = if (signal.isValid)
                                         "تحلیل چندمدلی اجرا شد؛ سیگنال نسخه‌دار زیر به‌روزرسانی شد."
                                     else
@@ -898,7 +953,33 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (collectedUnits.isNotEmpty()) {
                                     val units = collectedUnits.map { MediaSignalSynthesizer.synthesizeUnit(it) }
-                                    val signal = MediaSignalSynthesizer.aggregate(units)
+                                    val signal = MediaSignalSynthesizer.aggregate(units, signalJournal.currentAgreementFloor())
+                                    // Record the media signal in the self-improvement ledger (photo/video source).
+                                    val journalEntry = SignalJournalEntry(
+                                        journalId = "",
+                                        source = if (unitNoun == "فریم") SignalJournalContracts.JournalSource.MEDIA_VIDEO
+                                        else SignalJournalContracts.JournalSource.MEDIA_IMAGE,
+                                        instrument = instrumentCode,
+                                        timeframe = timeframeCode,
+                                        createdAtMillis = System.currentTimeMillis(),
+                                        direction = when (signal.direction) {
+                                            MediaSignalSynthesizer.MediaSignalDirection.BUY -> SignalJournalContracts.JournalDirection.BUY
+                                            MediaSignalSynthesizer.MediaSignalDirection.SELL -> SignalJournalContracts.JournalDirection.SELL
+                                            MediaSignalSynthesizer.MediaSignalDirection.WAIT -> SignalJournalContracts.JournalDirection.WAIT
+                                            MediaSignalSynthesizer.MediaSignalDirection.UNAVAILABLE -> SignalJournalContracts.JournalDirection.UNAVAILABLE
+                                        },
+                                        strategyLabel = signal.strategyLabel,
+                                        referencePrice = signal.referencePrice,
+                                        stopLoss = signal.stopLoss,
+                                        takeProfit1 = signal.takeProfit1,
+                                        takeProfit2 = signal.takeProfit2,
+                                        riskRewardRatio = signal.riskRewardRatio,
+                                        providerSummary = signal.agreementSummary,
+                                        evidence = signal.evidence,
+                                        abstentionReasons = signal.abstentionReasons,
+                                        conflictingEvidence = signal.conflictingEvidence
+                                    )
+                                    signalJournal.record(journalEntry)?.let { persistJournal() }
                                     out.addAll(0, PadraImageAssessmentFormatter.formatSignalBlock(signal, instrumentCode))
                                 }
                             }.onFailure { error ->
@@ -1408,6 +1489,17 @@ class MainActivity : ComponentActivity() {
                         market == "مظنه آب‌شده" && liveMazanehCandles.isNotEmpty() -> "دریافت شده از HivaEx (فقط‌خواندنی) • " + liveMazanehCandles.size + " کندل بستهٔ " + selectedAnalysisTimeframe.displayName
                         else -> "برای این نماد تأیید نشده"
                     })
+                    Divider()
+                    Text("یادگیری و ارتقای خودکار (دفتر سیگنال‌ها)",fontWeight=FontWeight.Bold,fontSize=18.sp)
+                    Text("هر سیگنال (چارت زنده، عکس، ویدئو) ثبت می‌شود؛ با کندل‌های بعدی نتیجه‌اش مشخص می‌شود (حد سود اول یا حد ضرر)؛ الگوهای تکراریِ خطا درس می‌شوند و آستانهٔ هم‌خوانی سیگنال را سخت‌گیرانه‌تر می‌کنند. هیچ سفارشی ثبت نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)
+                    Button(onClick={learningLines = SelfImprovementEngine.renderReportLines(signalJournal.report())},modifier=Modifier.fillMaxWidth()) {
+                        Text("بررسی یادگیری و درس‌ها")
+                    }
+                    if (learningLines.isNotEmpty()) {
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                            learningLines.forEach { line -> Text(line,fontSize=12.sp) }
+                        }
+                    }
                     Divider()
                     Text("تحلیل هماهنگ سه‌منبعی (موتور محلی PADRA + OpenAI + Gemini)",fontWeight=FontWeight.Bold,fontSize=18.sp)
                     Text("با اجرای دکمه، فقط کندل‌های بسته‌شده و اندیکاتورهای توافق‌شده (EMA20/EMA50/RSI14/ATR14) به درگاه تحلیل خودت می‌رود؛ آرای مدل‌ها با موتور محلی جمع‌بندی و سیگنال نسخه‌دار با سطوح TP/SL اطلاع‌رسانی ساخته می‌شود. هیچ سفارشی به هیچ صرافی یا کارگزاری ارسال نمی‌شود.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)

@@ -268,6 +268,22 @@ class MediaSignalSynthesizerTest {
         assertEquals(2, result.actionableCount)
     }
 
+    @Test
+    fun `raised agreement floor from the self-improvement engine demands stronger agreement`() {
+        val buy = MediaSignalSynthesizer.synthesizeUnit(
+            listOf(assessment("UP", "2350.00", listOf(
+                Triple("حمایت", "2338.00", 0.8), Triple("مقاومت", "2366.00", 0.7), Triple("مقاومت", "2380.00", 0.6)
+            )))
+        )
+        val waiting = MediaSignalSynthesizer.synthesizeUnit(listOf(assessment("UNCLEAR", null)))
+        // Default floor 0.5: two actionable of three conclude BUY.
+        assertEquals(MediaSignalSynthesizer.MediaSignalDirection.BUY,
+            MediaSignalSynthesizer.aggregate(listOf(buy, buy, waiting)).direction)
+        // Floor 0.67 (weak-strategy lesson): ceil(3 × 0.67) = 3 — two actionable are no longer enough.
+        assertEquals(MediaSignalSynthesizer.MediaSignalDirection.WAIT,
+            MediaSignalSynthesizer.aggregate(listOf(buy, buy, waiting), 0.67).direction)
+    }
+
     // ---------- validation invariants ----------
 
     @Test

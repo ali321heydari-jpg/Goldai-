@@ -671,3 +671,45 @@ This checkpoint implements handoff section 4 / implementation-order step 7 as pu
 1. Next autonomous item per the approved order remains **C — Room persistence** (live candles + signal journal incl. media-signal rows so calibration D can later score THIS ledger).
 2. When the user provides keys (decision 6/B): first gateway probe with the small 50-candle envelope, then critic task + envelope v2 per approved decision 2; the media AI narrative gains indicator commentary on top of the deterministic synthesizer (models still never supply prices — votes/observations only).
 3. Full Gradle suite + APK at the next SDK-capable session (install-link policy unchanged: filename + SHA-256 only).
+
+---
+
+## 29. Checkpoint — SELF-IMPROVEMENT LOOP LIVE (journal → outcome resolution → lessons → stricter gates) — 2026-12-29
+
+### 29.1 User instruction and mapping to the approved plan
+
+- User (Persian): «میخوام روز به روز هم تحلیل ها و استراتژی ها و سیگنال ها بهتر بشه حتما خودش خودشو ارتقا بده و اشتباهاتش رو متوجه بشه و تکرار نکنه» — analyses/strategies/signals must improve day by day; the app must upgrade itself, notice its own mistakes and not repeat them.
+- This is exactly approved decisions C+D of the six-decision order (§27): record signals + outcomes (C), wire the evaluation chain (D). Implemented this session as the SIGNAL-LEVEL loop (TP/SL outcome journal + lesson engine); the directional-classification primitives (ForecastEvaluator/ForecastMetricsCalculator) and HistoricalReplayEngine remain the D-layer for backtesting/calibration work.
+
+### 29.2 New pure layer — `signal/SignalJournal.kt` (+25 JVM tests green)
+
+- `SignalJournalEntry` (schema v1): source (LIVE_CANDLES / MEDIA_IMAGE / MEDIA_VIDEO), instrument/timeframe, direction, strategy label, reference/SL/TP1/TP2/RR, horizon (default 72 h), providers, provider summary, evidence, abstention reasons, conflicts, status (OPEN → RESOLVED_TP1 / RESOLVED_SL / EXPIRED; OBSERVATION for WAIT/UNAVAILABLE rows), resolution fields. `validationError()` enforces the §23/§28 level-ordering invariants and requires abstention reasons on WAIT rows.
+- `SignalOutcomeResolver`: resolves an OPEN actionable entry against subsequent CLOSED candles of the same instrument — SL wins AMBIGUOUS TOUCHES (one candle hitting both sides → SL, the conservative §24.3 backtest precedent), first-touch wins otherwise; after the horizon with no touch → EXPIRED with the closing-side note; NO LOOK-AHEAD (candles strictly after createdAt only); WAIT/OBSERVATION rows are never price-resolved.
+- `SignalJournalStore` port + `InMemorySignalJournalStore` (synchronized); `SignalJournalCodec` (org.json) round-trips every entry (tolerant: invalid rows skipped) — persistence across app restarts TODAY via SharedPreferences (`padra_signal_journal`), the Room upgrade replaces only the store implementation (approved decision C, next SDK session).
+- `SignalJournalManager`: record (validate + dedupe), resolveWith(candles, instrument), report(), currentAgreementFloor(), toJson()/restoreFrom().
+
+### 29.3 New pure layer — `signal/SelfImprovementEngine.kt` (the "learn from mistakes" brain)
+
+- Per-strategy × source and per-provider RAW outcome stats (TP-first vs SL-first vs expired, win rate, avg planned RR).
+- Deterministic LESSONS (Persian, Persian digits): strategy ≥6 resolved & win<0.4 → «تأیید اکثریت قوی‌تر لازم است»; ≥10 resolved & win<0.3 → «دوسوم منابع؛ در تکرار، توقف ارائه»; provider ≥6 resolved & win<0.35 → «رأی منبع کم‌اثرتر لحاظ می‌شود» (weight application lands with the critic/weights work, decision 2); dominant abstention reason ≥50% of ≥4 WAIT rows → surfaced as the next improvement priority.
+- MACHINE EFFECT (does not repeat the mistake): `globalAgreementFloor` = 0.5 → 0.67 / 0.75 after weak-strategy outcomes, consumed by `MediaSignalSynthesizer.aggregate(units, agreementFloor)` — weak history makes the app demand stronger multi-source agreement before emitting that verdict again. Floors cap at 0.9 so the app never freezes.
+- HONEST LIMIT (approved decision 3): stats are RAW and every display carries the not-calibrated label («این آمار خام است و هنوز کالیبره نشده…»); calibrated weights remain an offline, versioned, out-of-sample step. HARD BOUNDARY unchanged: bookkeeping only, no orders, no trading socket.
+
+### 29.4 MainActivity wiring (Compose compile-unverified per the standing sandbox constraint)
+
+- Journal singleton + JSON persistence (`padra_signal_journal` prefs) restored at composition.
+- Candle path: every §23 consensus signal recorded (LIVE_CANDLES) with providers, rationale, levels, conflicts, abstentions.
+- Media path: every §28 media signal recorded (MEDIA_IMAGE/MEDIA_VIDEO) — and the synthesizer now receives `signalJournal.currentAgreementFloor()` so lessons immediately affect the NEXT media verdict.
+- Resolution hook: BOTH live poll loops (Biquote XAU + HivaEx mazaneh) call `resolveWith(closedCandles, instrument)` after every accepted dataset write and persist on change — outcomes land as candles flow, exactly "day by day better".
+- New panel in the تحلیل tab: «یادگیری و ارتقای خودکار (دفتر سیگنال‌ها)» with a refresh button rendering stats/lessons/floor changes + the not-calibrated label.
+
+### 29.5 Verification
+
+- Two JVM harnesses, **63/63 green total**: `scripts/build_media_signal.sh` → 38/38 (media layer incl. the new raised-floor aggregation test) and `scripts/build_self_improvement.sh` → 25/25 (journal validation/dedupe, TP/SL/ambiguous/expiry/no-look-ahead resolution, codec round-trips incl. malformed-row tolerance, manager instrument filter, stats, all four lesson rules, floor escalation 0.5→0.67→0.75, Persian-digit rendering with zero ASCII digits in report lines).
+- Two real defects caught during testing: lesson strings embedded ASCII digits (now Persian) and an inverted test expectation (a decided SL group has winRate 0.0, not null — null only when no decided outcomes exist).
+
+### 29.6 Next steps
+
+1. Next SDK-capable session: Room-backed `SignalJournalStore` (same interface, entities/DAO per decision C) + full Gradle suite + APK (filename + SHA-256 only).
+2. Decision D deeper wiring: HistoricalReplayEngine backtests of the named media strategies on stored candles → offline calibration → versioned weight config (decision 3 completion).
+3. Decision B (user keys) unchanged: critic task + envelope v2 after the first probe; per-provider lesson stats become per-provider weight adjustments.
