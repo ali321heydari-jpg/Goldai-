@@ -38,3 +38,11 @@ Z.ai may refactor and improve analysis explanations, indicators, data validation
 - PADRA_LOCAL is proven independent from TechnicalAnalysisEngine and both external providers.
 - Tests and on-device inference evidence are recorded.
 - Documentation never describes a scaffold as a completed AI model.
+
+
+## Current repository progress (2026-12-29)
+- Added `PadraNativeAiRuntime.kt`: independent runtime interface, model metadata, artifact-digest validation and explicit health states.
+- Added `PadraNativeAiRuntimeContractTest.kt`: metadata validation and health-state contract tests.
+- This is a tested-contract target, not a trained model. No model artifact, inference engine, or on-device inference result is claimed yet.
+- Z.ai may continue from this branch, replace/extend the runtime implementation and improve educational analysis components, provided the four-component separation and compatibility rules above are preserved.
+- Next technical milestone: select a genuinely supported Android on-device inference runtime, add a versioned feature/input-output schema, supply a licensed and provenance-documented trained model artifact, then verify offline inference and held-out evaluation on device.
