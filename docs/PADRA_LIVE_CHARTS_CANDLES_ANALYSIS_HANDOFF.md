@@ -836,3 +836,10 @@ Branch: `feature/padra-auto-refresh-chart-signal` (created from the previously r
 - The local analysis and signal-report pipeline already recalculates from selected validated candle data. This change surfaces its current output on the live chart; it does not claim that the external three-provider AI runs automatically.
 - Cloud image analysis still depends on the separately deployed authenticated gateway and configured provider credentials. A no-cost on-device vision model is not yet integrated; do not describe cloud image analysis as available until the gateway is configured and end-to-end tested.
 - CI must verify this branch before build/test success is claimed. No live-device or live-provider end-to-end verification is claimed by this checkpoint.
+
+
+## 34. Secondary live chart consistency — 2026-12-29
+
+- The second live HivaEx mazaneh chart panel now uses the same `LiveSignalChart` component as the primary chart, so its local analysis context is visible there too.
+- The analysis result is sourced from the selected live dataset and selected timeframe in the dashboard state; this UI change does not add a separate or competing analysis calculation.
+- This remains a local descriptive overlay, not an external-AI verdict or an execution signal. CI verification is pending for this follow-up commit.
