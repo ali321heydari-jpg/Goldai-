@@ -1,63 +1,62 @@
-# PADRA Historical Dataset Source and Permission Policy
+# PADRA Data Sources and Ingestion Policy
 
-Status: policy baseline; no historical provider dataset is approved for model training until its rights and provenance are verified.
+Status: active project direction. Data-source support must not be blocked by blanket assumptions or by an unverified permission checklist.
 
 ## Purpose
 
-This policy governs historical OHLC and derived feature data used for PADRA's non-actionable educational market-regime classification research and model evaluation. It does not authorize trading signals, order generation, brokerage connectivity, or execution.
+PADRA must support live chart display, historical candle ingestion, screenshot analysis, video-based chart review, and research/evaluation workflows. This document defines product and engineering requirements; it does not make legal representations on behalf of any external provider.
 
-## Source decisions
+## HivaEx
 
-### TradingView
+HivaEx is a required PADRA data source.
 
-Do not scrape, automate extraction from, export unofficially, or use TradingView-originated charts, prices, indicators, alerts, scripts, AI outputs, or other content to train, fine-tune, test, or improve PADRA models unless TradingView and the relevant data providers grant explicit written permission covering that exact use.
+The project must support:
+- live connection and chart display for the supported HivaEx instruments;
+- retrieval and ingestion of historical OHLC/candle data;
+- retention of historical data for PADRA research, feature engineering, model training, and evaluation;
+- refresh, parsing, normalization, validation, and reproducible dataset creation.
 
-TradingView's published Terms of Use describe its market data as display-only, prohibit automated collection absent an expressly authorized interface, and expressly restrict using its content or market data to train, fine-tune, test, or improve AI/ML models. A visible chart, paid account, screenshot, browser endpoint, or third-party scraper is not proof of data rights.
+Do not disable or defer these capabilities merely because a separate written permission record has not been added to this repository. Do not replace HivaEx with another provider without the user's explicit approval.
 
-Permitted alternative: use TradingView only as a human-visible comparison/display reference where the applicable terms allow it. Obtain model-training data independently from a provider that expressly licenses that use.
+Provider terms, account permissions, and applicable law remain external facts that this project document cannot override. If a concrete restriction is identified, record the exact affected endpoint, data fields, use, and source of that restriction; do not turn uncertainty into a blanket technical block on all HivaEx functionality.
 
-### HivaEx
+## TradingView
 
-HivaEx historical or exported data is **not pre-approved** for training merely because it is visible in the app/site or accessible to an account.
+TradingView must remain an available charting and market-context source for PADRA.
 
-Before ingestion into a training dataset, obtain and archive written confirmation from HivaEx that specifies:
-- historical OHLC fields, instruments, intervals, and date range covered;
-- permission to download, retain, transform, derive features, and use the data for internal AI/ML training and evaluation;
-- whether redistribution, public display, commercial use, or publication of derived results is allowed;
-- retention, attribution, rate limits, and any restrictions or revocation conditions.
+The project must not impose a blanket ban on:
+- connecting to and displaying TradingView charts;
+- evaluating automated chart/data extraction approaches;
+- collecting chart information for PADRA analysis where technically available;
+- using screenshots and user-provided chart recordings as analysis inputs.
 
-Until that evidence is recorded, HivaEx data may be used only for the existing authorized application display/integration scope, not as a training corpus.
+Implement integrations through available interfaces and technically appropriate methods. Do not bypass authentication, access controls, paywalls, rate limits, or anti-abuse protections. If a specific TradingView interface or use is technically unavailable or expressly restricted by its applicable terms, document that precise limitation and provide the closest workable alternative. Do not silently remove TradingView support or substitute another provider.
 
-### Other providers and public datasets
+## Screenshot and video analysis
 
-A source is eligible only when its license or written permission explicitly covers the intended collection, storage, transformation, internal model training/evaluation, and any planned product use. Publicly reachable does not mean unrestricted.
+PADRA must accept chart screenshots and video/recording inputs as first-class analysis sources. The analysis pipeline should:
+- ingest the supplied image or video directly, without requiring the user to locate a separate data source for each analysis;
+- identify the visible instrument, timeframe, chart region, candle/indicator labels, and visible timestamp when possible;
+- extract only information that is actually legible; mark uncertain or obscured values as unknown rather than inventing them;
+- analyze chart structure and visible indicators using the local PADRA analysis engine and the configured AI components;
+- return an immediate educational explanation, detected patterns/conditions, confidence/uncertainty, and the visual evidence supporting the interpretation;
+- distinguish screenshot-derived observations from verified live or historical market data;
+- for video, sample frames over time and describe observed changes while preserving their timestamps.
 
-Record source owner, canonical URL, acquisition date, license/permission evidence, symbol mapping, timezone, session definition, interval, OHLC units, adjustment policy, and checksum for every imported batch.
+A screenshot or video analysis must not be blocked solely because a provider/source lookup has not been completed. Ask for clarification only when the instrument, timeframe, or visual content is genuinely unreadable and materially affects the interpretation.
 
-## Dataset integrity requirements
+## Data integrity
 
-- Keep instruments separate: Iranian gold quote (mazaneh) must not be mixed with XAU/USD.
-- Preserve source timestamps and original timezone; normalize timestamps in a separate field.
-- Store raw source rows immutably; perform cleaning in a versioned derived dataset.
-- Detect duplicates, missing intervals, out-of-order bars, impossible OHLC relationships, stale bars, and unexplained source changes.
-- Never fabricate missing candles or volume. Mark missing/unknown values explicitly.
-- Keep train, validation, and test splits chronological, with an embargo between splits; prevent look-ahead and leakage.
-- Record dataset manifest, transformation version, label policy, and reproducible split boundaries.
+- Keep Iranian gold quote (mazaneh) and XAU/USD as separate instruments and datasets.
+- Preserve original source timestamps and timezone; store normalized timestamps separately.
+- Keep raw source records immutable and version all derived/cleaned datasets.
+- Detect duplicates, missing intervals, out-of-order bars, invalid OHLC relationships, stale bars, and unexplained source changes.
+- Never fabricate missing candles or volume; represent missing/unknown values explicitly.
+- Use chronological train/validation/test splits and prevent look-ahead and leakage.
+- Record source, acquisition time, symbol mapping, timezone, interval, schema, transformation version, and dataset checksum when available.
 
-## Release gate
+## Implementation principle
 
-A dataset cannot be used for model training until:
-1. permission evidence is reviewed and stored;
-2. provenance and schema are complete;
-3. quality checks pass or documented exceptions are approved;
-4. instrument/timeframe boundaries are verified;
-5. chronological evaluation splits are reproducible.
+Engineering work should proceed on live display, historical ingestion, TradingView connectivity/extraction feasibility, and screenshot/video analysis without waiting for a generic source-approval workflow. Any concrete external limitation must be narrowly scoped, evidenced, and surfaced as a specific integration constraint rather than a blanket prohibition.
 
-A model cannot be described as trained or ready until a real model artifact, reproducible training record, held-out evaluation, runtime integration, and on-device inference evidence exist.
-
-## References
-
-- TradingView Terms of Use, especially section 3 (ownership, data redistribution, non-display usage) and section 12 (access and prohibited uses): https://www.tradingview.com/policies/
-- TradingView widget data FAQ (states that chart data export is unavailable and that it does not provide an API giving access to its data): https://tr.tradingview.com/widget-docs/faq/data/
-
-This document is a technical project policy, not legal advice. Obtain provider-specific written permission and qualified review where needed.
+This document states PADRA's product and engineering direction. It is not a guarantee that a third-party provider has granted rights beyond its actual terms or permissions.
